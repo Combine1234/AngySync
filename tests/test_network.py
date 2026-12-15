@@ -8,9 +8,13 @@ import socket
 import subprocess
 import sys
 import time
+from contextlib import ExitStack
 
 import httpx
 import pytest
+
+from angysync.client import Binding, Client
+from angysync.demo import exchange
 
 
 @pytest.fixture
@@ -67,6 +71,29 @@ def command(root, env, *args, stdin=None, code=0):
     return out.stdout.strip()
 
 
+def test_scripted_agent_example(live, tmp_path):
+    url, env = live
+    with ExitStack() as stack:
+
+        def connect(token):
+            c = Client(Binding(tmp_path, url, token))
+            stack.callback(c.close)
+            return c
+
+        admin = connect(env["ANGYSYNC_ADMIN_KEY"])
+        a = admin.post("/workspaces", name="Demo", display="Mai")
+        first = connect(a["token"])
+        b = admin.post("/join", invite=first.post("/invites")["invite"], display="Beam")
+        asyncio.run(exchange(url, [a, b], tmp_path, stack))
+        state = first.get("/state")
+        assert len(state["jobs"]) == len(state["leases"]) == 2
+        assert not state["demo_agents"]
+        activity = first.get("/exchanges/activity")
+        assert len(activity["links"]) == 1
+        assert [e["kind"] for e in activity["exchanges"]] == ["question", "plan"]
+        assert all(e["status"] == "answered" for e in activity["exchanges"])
+
+
 def test_cli_room_across_real_processes(live, tmp_path):
     url, env = live
     a, b = tmp_path / "gitproject", tmp_path / "plain"
@@ -81,9 +108,31 @@ def test_cli_room_across_real_processes(live, tmp_path):
     assert "Folder" in command(b, env, "status")
     command(b, env, "chat", stdin="ทดสอบแชต\n/quit\n")
     assert "ทดสอบแชต" in command(a, env, "messages")
-    job = command(a, env, "start", "Cart", "--id-only")
+    job = command(
+        a,
+        env,
+        "start",
+        "Cart",
+        "--agent",
+        "Codex",
+        "--device",
+        "Studio",
+        "--mode",
+        "Build",
+        "--model",
+        "Test 5",
+        "--id-only",
+    )
+    assert "cli · Studio · Test 5 · Build" in command(b, env, "status")
     command(a, env, "claim", job, "src/cart.py")
     second = command(b, env, "start", "Rounding", "--id-only")
+    sent = json.loads(command(a, env, "ask", job, second, "Which precision?"))
+    assert json.loads(command(b, env, "receive", second))["questions"][0]["id"] == sent["id"]
+    command(b, env, "answer", second, str(sent["id"]), "Two places")
+    assert (
+        json.loads(command(a, env, "exchanges", "--job", job))["exchanges"][0]["answer"]
+        == "Two places"
+    )
     assert json.loads(command(b, env, "claim", second, "src/cart.py", code=3))["blocked"]
     assert not json.loads(command(a, env, "inbox"))["conflicts"]
     assert json.loads(command(b, env, "inbox"))["conflicts"][0]["job"] == second
@@ -136,3 +185,70 @@ def test_mcp_stdio_and_hook_process(live, tmp_path):
     assert "file.py" in command(root, env, "status")
     command(root, env, "hook", "codex", stdin=json.dumps({**event, "hook_event_name": "Stop"}))
     assert "file.py" not in command(root, env, "status")
+
+
+def test_two_independent_mcp_bridges(live, tmp_path):
+    """Two real stdio processes coordinate through the HTTP server without human chat."""
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    _, env = live
+    a, b = tmp_path / "one", tmp_path / "two"
+    a.mkdir()
+    b.mkdir()
+    command(a, env, "init", "Demo", "--as", "Mai")
+    env.pop("ANGYSYNC_ADMIN_KEY")
+    command(b, {**env, "ANGYSYNC_INVITE": command(a, env, "invite")}, "join", "--as", "Beam")
+
+    def bridge(root, device):
+        return stdio_client(
+            StdioServerParameters(
+                command=sys.executable,
+                args=["-m", "angysync", "--root", str(root), "mcp"],
+                env={**env, "ANGYSYNC_DEVICE": device},
+            )
+        )
+
+    async def invoke(session, name, **params):
+        value = await session.call_tool(name, params)
+        assert not value.isError
+        return value.structuredContent
+
+    async def scenario():
+        async with (
+            bridge(a, "Studio") as (ar, aw),
+            ClientSession(ar, aw) as one,
+            bridge(b, "Laptop") as (br, bw),
+            ClientSession(br, bw) as two,
+        ):
+            await one.initialize()
+            await two.initialize()
+            j1 = (await invoke(one, "start_job", title="Build UI", agent="Codex", mode="Build"))[
+                "id"
+            ]
+            j2 = (
+                await invoke(two, "start_job", title="Design API", agent="Claude Code", mode="Plan")
+            )["id"]
+            async with asyncio.timeout(28):
+                while True:
+                    snapshot = await invoke(one, "workspace_status")
+                    if snapshot["exchanges"] and snapshot["exchanges"][0]["status"] == "answered":
+                        break
+                    await asyncio.sleep(0.4)
+            assert [j["device"] for j in snapshot["jobs"]] == ["Studio", "Laptop"]
+            assert all(j["bridge"] for j in snapshot["jobs"])
+            [intro] = snapshot["exchanges"]
+            assert intro["kind"] == "plan" and intro["reply_via"] == "bridge"
+            assert all(t in intro["question"] + intro["answer"] for t in ("Build UI", "Design API"))
+            sent = await invoke(one, "ask_agent", job=j1, to=j2, text="What is the identifier?")
+            incoming = await invoke(two, "agent_inbox", job=j2)
+            assert incoming["questions"][0]["id"] == sent["id"]
+            await invoke(two, "answer_agent", job=j2, question=sent["id"], text="project_id")
+            results = await invoke(one, "agent_inbox", job=j1)
+            assert results["exchanges"][0]["answer"] == "project_id"
+            assert (await invoke(one, "room_messages"))["messages"] == []
+            await invoke(one, "finish_job", job=j1)
+            await invoke(two, "finish_job", job=j2)
+            assert (await invoke(one, "workspace_status"))["jobs"] == []
+
+    asyncio.run(scenario())

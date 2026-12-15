@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, coordination, files, room
+from . import __version__, coordination, exchanges, files, pairing, room
 from .store import CHUNK_BYTES, DEFAULT_QUOTA, Store
 
 
@@ -17,7 +17,7 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
         version=__version__,
         docs_url=None,
         redoc_url=None,
-        description="Coordinate coding agents, send messages and share selected files.",
+        description="Coordinate coding agents, exchange plans and share selected files.",
     )
     app.state.store = Store(data_dir, admin_key, quota)
 
@@ -49,10 +49,15 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": __version__}
+        health = {"status": "ok", "version": __version__}
+        if hasattr(app.state, "instance"):
+            health["instance"] = app.state.instance
+        return health
 
     app.include_router(room.router)
     app.include_router(coordination.router)
+    app.include_router(exchanges.router)
+    app.include_router(pairing.router)
     app.include_router(files.router)
     app.mount(
         "/", StaticFiles(directory=Path(__file__).parent / "web", html=True), name="dashboard"

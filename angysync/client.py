@@ -31,6 +31,20 @@ def home() -> Path:
     return Path(os.getenv("ANGYSYNC_HOME") or Path.home() / ".angysync").expanduser().resolve()
 
 
+def job_origin(
+    source: str, *, device: str | None = None, model: str | None = None, mode: str | None = None
+) -> dict[str, str]:
+    """Only send explicitly shared labels. Never infer them from the machine or prompt."""
+    labels = {"device": device, "model": model, "mode": mode}
+    origin = {"source": source}
+    for key, value in labels.items():
+        if value is None:
+            value = os.getenv("ANGYSYNC_" + key.upper())
+        if value and value.strip():
+            origin[key] = value.strip()
+    return origin
+
+
 def server_url(value: str) -> str:
     try:
         parts = urlsplit(clean_text(value))
@@ -55,11 +69,11 @@ def server_url(value: str) -> str:
     return value.strip().rstrip("/")
 
 
-def private_write(path: Path, data: str):
+def private_write(path: Path, data: str, *, newline: str | None = None):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd, name = tempfile.mkstemp(dir=path.parent)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        with os.fdopen(fd, "w", encoding="utf-8", newline=newline) as f:
             f.write(data)
         os.replace(name, path)
     finally:

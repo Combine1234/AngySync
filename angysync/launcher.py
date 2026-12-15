@@ -49,6 +49,8 @@ def run_server(args):
         with tempfile.TemporaryDirectory(prefix="angysync-demo-") as tmp:
             app = create_app(Path(tmp), issue("temporary"), quota=512 * 1024**2)
             store = app.state.store
+            users = []
+            store.demo_agents = args.agents
             print("Temporary demo · localhost only · 512 MiB · deleted on exit")
             with store.db(write=True) as db:
                 room = new_id()
@@ -58,13 +60,22 @@ def run_server(args):
                 )
                 for name, role in (("Mai", "owner"), ("Beam", "member")):
                     user = add_member(db, room, name, role)
+                    users.append(user)
                     print(
                         f"Open a separate tab for {name}: http://127.0.0.1:{args.port}/#token={user['token']}",
                         flush=True,
                     )
-            uvicorn.run(
-                app, host="127.0.0.1", port=args.port, access_log=False, proxy_headers=False
+            server = uvicorn.Server(
+                uvicorn.Config(
+                    app, host="127.0.0.1", port=args.port, access_log=False, proxy_headers=False
+                )
             )
+            if args.agents:
+                from .demo import with_agents
+
+                with_agents(server, users, Path(tmp))
+            else:
+                server.run()
         return
     if not 0 <= args.quota_gib <= 1000000:
         raise Problem("Choose a non-negative workspace quota in GiB")

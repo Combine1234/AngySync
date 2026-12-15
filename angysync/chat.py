@@ -20,9 +20,14 @@ def state_lines(state: dict) -> list[str]:
         me = " (you)" if member["id"] == state["me"] else ""
         lines.append(f"  {member['id']}  {member['display']}{me}  ·  {member['role']}")
     for job in state["jobs"]:
+        labels = " · ".join(
+            job[key] for key in ("source", "device", "model", "mode") if job.get(key)
+        )
         lines.append(
             f"  #{job['seq']}  {names[job['member']]} / {job['agent']}  ·  {job['title']}  [{job['id']}]"
         )
+        if labels:
+            lines.append(f"    {labels}")
         for lease in state["leases"]:
             if lease["job"] == job["id"]:
                 lines.append(f"    {lease['path']}  [{lease['id']}]")

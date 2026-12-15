@@ -10,6 +10,12 @@ export function signOut() {
   sessionStorage.removeItem("angysync.owned");
   location.replace("/");
 }
+export function takeInvitation() {
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  const invite = fragment.get("invite") || "";
+  if (fragment.has("invite")) history.replaceState(null, "", "/");
+  return /^join_[a-zA-Z0-9_-]{43}$/.test(invite) ? invite : "";
+}
 const fragment = new URLSearchParams(location.hash.slice(1));
 if (fragment.has("token")) {
   const supplied = fragment.get("token");

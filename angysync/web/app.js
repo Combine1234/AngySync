@@ -1,9 +1,10 @@
-import { api, memberToken, post, saveToken, signOut } from "./api.js";
+import { api, memberToken, post, saveToken, signOut, takeInvitation } from "./api.js";
 import {
   $,
   avatar,
   button,
   bytes,
+  connectCommand,
   copyField,
   el,
   empty,
@@ -14,12 +15,14 @@ import {
 } from "./ui.js";
 import { download, history, uploadDialog } from "./transfers.js";
 import { heartbeat, workDialogs } from "./work.js";
+import { agentMap } from "./agent-map.js";
+import { pairPanel } from "./pairing.js";
 
 let state,
   inbox,
   files = [],
   pending = [],
-  view = "room",
+  view = "map",
   direct = null,
   cursor = 0;
 let mode = "login",
@@ -29,7 +32,9 @@ let mode = "login",
 const unread = new Map();
 const member = (id) =>
   state.members.find((m) => m.id === id) || { id, display: "Former member", color: 0 };
-const work = workDialogs({ getState: () => state, member, refresh, navigate });
+const context = { getState: () => state, member, refresh, navigate };
+const work = workDialogs(context);
+const map = agentMap(context, work);
 const browse = () => navigate("files");
 const upload = () => uploadDialog(browse, refresh);
 const labels = {
@@ -37,29 +42,73 @@ const labels = {
     "Member token",
     "angy_…",
     "Open workspace",
-    "Run angysync token in a connected folder. Your session stays in this tab.",
+    "Your session stays in this tab.",
+    "Open your workspace",
+    "Sign in with your private member token.",
   ],
   join: [
     "Single-use invite",
     "join_…",
     "Join workspace",
-    "Get a one-time invite from the workspace owner.",
+    "An invite works once and expires after one hour.",
+    "Join a workspace",
+    "Use the invitation you received from the workspace owner.",
   ],
   create: [
     "Operator key",
     "Provider key",
     "Create workspace",
-    "Only provider operators can create workspaces. You can also run angysync init from the terminal.",
+    "Keep the operator key private. Invite teammates after creating the workspace.",
+    "Create a workspace",
+    "Only the server operator can create workspaces.",
   ],
 };
+$("host").textContent = location.host;
+$("guide").onclick = () => {
+  const fields = modal("CLI guide", "", null);
+  for (const [command, description] of [
+    ["angysync token", "Find your private member token in a connected folder."],
+    [connectCommand, "Link this workspace to your project. Enter your own token when prompted."],
+    ["angysync mcp", "Use this as the stdio command for your coding agent."],
+    ["angysync map --watch", "Follow agent exchanges, tasks and file reservations."],
+    ["angysync demo --agents --port 8845", "Try two scripted agents on this computer."],
+  ]) {
+    fields.append(el("code", "guide-command", command), el("p", "small", description));
+  }
+  fields.append(
+    el(
+      "p",
+      "small",
+      "Hosting with angysync host on this computer? Use angysync --local open to sign in as the owner.",
+    ),
+  );
+};
+$("copyCommand").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(document.querySelector("#commandStep code").textContent);
+    toast("Command copied");
+  } catch {
+    toast("Select the command and copy it manually.");
+  }
+};
+$("otherMode").onclick = () =>
+  document.querySelector(mode === "login" ? '[data-mode="join"]' : '[data-mode="login"]').click();
 document.querySelectorAll("[data-mode]").forEach(
   (btn) =>
     (btn.onclick = () => {
       mode = btn.dataset.mode;
-      const [label, placeholder, action, help] = labels[mode];
-      document
-        .querySelectorAll("[data-mode]")
-        .forEach((b) => b.classList.toggle("selected", b === btn));
+      const [label, placeholder, action, help, title, description] = labels[mode];
+      document.querySelectorAll("[data-mode]").forEach((b) => {
+        b.classList.toggle("selected", b === btn);
+        if (b === btn) b.setAttribute("aria-current", "page");
+        else b.removeAttribute("aria-current");
+      });
+      $("method").textContent = btn.textContent.trim();
+      $("entryTitle").textContent = title;
+      $("entryInfo").textContent = description;
+      $("commandStep").hidden = mode !== "login";
+      $("login").classList.toggle("step", mode === "login");
+      $("otherMode").textContent = mode === "login" ? "Join with an invite" : "Back to sign in";
       $("workspaceField").hidden = mode !== "create";
       $("displayField").hidden = mode === "login";
       $("login").elements.room.required = mode === "create";
@@ -89,7 +138,7 @@ $("login").onsubmit = async (event) => {
     saveToken(token);
     $("login").reset();
     await enter();
-    if (mode !== "login") account(true);
+    if (mode !== "login") account(true, true);
   } catch (error) {
     $("loginError").textContent = error.message;
   } finally {
@@ -97,14 +146,34 @@ $("login").onsubmit = async (event) => {
   }
 };
 
+const narrow = matchMedia("(max-width: 740px)");
 function menu(open) {
-  $("nav").classList.toggle("open", open);
-  $("shade").hidden = !open;
+  const drawer = narrow.matches && open;
+  $("nav").classList.toggle("open", drawer);
+  $("shade").hidden = !drawer;
+  $("menu").setAttribute("aria-expanded", String(drawer));
+  document.querySelector("#app .main").inert = drawer;
+  if (drawer) $("navClose").focus();
+  else if (narrow.matches && $("nav").contains(document.activeElement)) $("menu").focus();
 }
-$("menu").onclick = () => menu(true);
+narrow.addEventListener("change", () => menu(false));
+$("navClose").onclick = () => {
+  if (narrow.matches) menu(false);
+  else {
+    $("app").classList.add("collapsed");
+    $("menu").focus();
+  }
+};
+$("menu").onclick = () => {
+  if (narrow.matches) menu(true);
+  else {
+    $("app").classList.remove("collapsed");
+    $("navClose").focus();
+  }
+};
 $("shade").onclick = () => menu(false);
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") menu(false);
+  if (e.key === "Escape" && !$("modal").open) menu(false);
 });
 document
   .querySelectorAll("[data-view]")
@@ -117,14 +186,19 @@ $("share").onclick = upload;
 $("attach").onclick = upload;
 $("profile").onclick = () => account(false);
 
-function account(first) {
-  const fields = modal(first ? "Save your member token" : "Account and connection", "", null);
+function account(first, joined = false) {
+  const fields = modal(
+    joined ? "Connect your agent" : first ? "Save your member token" : "Account and connection",
+    "",
+    null,
+  );
+  if (joined) pairPanel(context, fields);
   fields.append(
     el("p", "", member(state.me).display + " · " + state.room.name),
     el(
       "p",
       "",
-      "Save this private token before closing the tab. Use it with angysync connect to bind another folder.",
+      "Save your private token before closing this tab. Returning members sign in with their token. To use the CLI, open Connect agent.",
     ),
   );
   if (first) copyField("Private member token", memberToken());
@@ -138,15 +212,37 @@ $("invite").onclick = async () => {
   $("invite").disabled = true;
   try {
     const result = await post("/invites");
+    const origin = state.public_url || location.origin;
     const fields = modal("Invite a teammate", "", null);
     fields.append(
       el(
         "p",
         "",
-        "Share this code privately. It works once and expires in one hour. Your teammate can select Use invite here or run angysync join.",
+        "Send this link privately. Your teammate can open it in a browser or paste it when angysync join prompts them. It works once and expires in one hour.",
       ),
-      el("p", "mono", location.origin),
+      el("p", "mono", origin),
     );
+    if (origin.startsWith("http://"))
+      fields.append(
+        el(
+          "p",
+          "small",
+          "This link is local to this computer. For a remote teammate, use the HTTPS address of your provider.",
+        ),
+      );
+    if (navigator.clipboard)
+      fields.append(
+        button(
+          "Copy invite link",
+          async () => {
+            await navigator.clipboard.writeText(origin + "/#invite=" + result.invite);
+            $("modal").close();
+            toast("Invite link copied");
+          },
+          "primary wide",
+        ),
+      );
+    else copyField("Invite link", origin + "/#invite=" + result.invite);
     copyField("Invite code", result.invite);
   } catch (error) {
     toast(error.message);
@@ -178,7 +274,10 @@ function rail() {
     el("small", "", state.role === "owner" ? "Workspace owner" : "Member"),
   );
   $("jobCount").textContent = state.jobs.length || "";
-  $("roomUnread").textContent = unread.get(null) || "";
+  $("roomUnread").textContent =
+    (view === "room" ? unread.get(null) : [...unread.values()].reduce((a, b) => a + b, 0)) || "";
+  $("directList").hidden = view !== "room";
+  $("questionCount").textContent = state.questions || "";
   const count = inbox.conflicts.length + inbox.available.length + inbox.offers.length;
   $("inboxCount").textContent = count || "";
   $("warning").hidden = !inbox.conflicts.length || view === "inbox";
@@ -201,9 +300,12 @@ function rail() {
     $("people").append(peer);
   }
   if (!$("people").children.length) $("people").append(el("p", "small", "No teammates yet."));
-  document
-    .querySelectorAll("[data-view]")
-    .forEach((btn) => btn.classList.toggle("current", btn.dataset.view === view && !direct));
+  document.querySelectorAll("[data-view]").forEach((btn) => {
+    const current = btn.dataset.view === view && !direct;
+    btn.classList.toggle("current", current);
+    if (current) btn.setAttribute("aria-current", "page");
+    else btn.removeAttribute("aria-current");
+  });
   $("summary").replaceChildren(
     ...state.jobs
       .slice(-3)
@@ -255,7 +357,7 @@ function renderMessages(force = false) {
   const atEnd = history.scrollTop + history.clientHeight >= history.scrollHeight - 70;
   const peer = direct ? member(direct) : null;
   $("welcome").replaceChildren(
-    tagged(peer ? "lock" : "chat"),
+    tagged(peer ? "lock" : "terminal"),
     el("h2", "", peer ? "Chat with " + peer.display : "Welcome to " + state.room.name),
     el(
       "p",
@@ -299,10 +401,12 @@ function render() {
   rail();
   const isRoom = view === "room";
   $("conversation").hidden = !isRoom;
-  $("detail").hidden = isRoom;
+  $("agentMap").hidden = view !== "map";
+  $("detail").hidden = isRoom || view === "map";
   $("rail").hidden = !isRoom;
   const title = {
-    room: direct ? member(direct).display : "Team room",
+    map: "Agent map",
+    room: direct ? member(direct).display : "Team chat",
     work: "Active work",
     files: "Shared files",
     inbox: "Inbox",
@@ -312,6 +416,10 @@ function render() {
   $("subtitle").textContent = direct
     ? "Private conversation"
     : state.room.name + "  ·  " + $("teamSize").textContent;
+  if (view === "map") {
+    map.render();
+    return;
+  }
   if (isRoom) {
     renderMessages();
     return;
@@ -368,14 +476,36 @@ function render() {
   }
 }
 async function sync() {
-  const [next, alerts, page, shared, uploads] = await Promise.all([
+  const [next, alerts, page, shared, uploads, activity] = await Promise.all([
     api("/state"),
     api("/inbox"),
     api("/messages" + (cursor ? "?after=" + cursor : "")),
     api("/files"),
     api("/uploads"),
+    api("/exchanges/activity"),
   ]);
   next.members.forEach((m, i) => (m.color = i));
+  next.exchanges = activity.exchanges;
+  next.links = activity.links;
+  if (state && $("toast").hidden) {
+    const known = new Set(state.members.map((m) => m.id));
+    const joined = next.members.filter((m) => !known.has(m.id));
+    if (joined.length) toast(joined.map((m) => m.display).join(", ") + " joined " + next.room.name);
+    else {
+      const previous = new Set(state.jobs.filter((j) => j.bridge).map((j) => j.id));
+      const connected = next.jobs.find(
+        (j) => j.member !== next.me && j.bridge && !previous.has(j.id),
+      );
+      if (connected) {
+        const who = next.members.find((m) => m.id === connected.member);
+        if (who)
+          toast(
+            [who.display, connected.agent, connected.mode].filter(Boolean).join(" · ") +
+              " connected via MCP",
+          );
+      }
+    }
+  }
   state = next;
   inbox = alerts;
   files = shared.files;
@@ -396,7 +526,11 @@ async function sync() {
   messages = messages.concat(page.messages).slice(-500);
   const sig = JSON.stringify([
     state.members,
-    state.jobs.map((j) => [j.id,j.title]),
+    state.jobs.map((j) => [j.id, j.title, j.bridge]),
+    state.exchanges,
+    state.links,
+    state.questions,
+    state.public_url,
     state.leases.map((l) => l.id),
     inbox,
     files,
@@ -449,7 +583,7 @@ async function enter() {
   await refresh();
   $("gate").hidden = true;
   $("app").hidden = false;
-  renderMessages(true);
+  if (view === "room") renderMessages(true);
   setInterval(() => {
     if (!syncing) refresh().catch(() => {});
   }, 3000);
@@ -458,4 +592,31 @@ async function enter() {
     30000,
   );
 }
+function openInvitation() {
+  const invitation = takeInvitation();
+  if (!invitation) return;
+  if (memberToken())
+    return toast(
+      "Already signed in. To join with another account, open the invite in a private window.",
+    );
+  document.querySelector('[data-mode="join"]').click();
+  $("login").elements.key.value = invitation;
+  $("login").elements.display.focus();
+}
+window.addEventListener("hashchange", openInvitation);
+openInvitation();
+if (!memberToken() || location.hostname === "127.0.0.1")
+  fetch("/health", { cache: "no-store", redirect: "error" })
+    .then((r) => r.json())
+    .then((health) => {
+      if (!health.instance) return;
+      document.querySelector('[data-mode="create"]').hidden = true;
+      if (location.hostname === "127.0.0.1") {
+        context.localHost = true;
+        document.querySelector("#commandStep > p").textContent =
+          "Hosting on this computer? Open the owner dashboard";
+        document.querySelector("#commandStep code").textContent = "angysync --local open";
+      }
+    })
+    .catch(() => {});
 if (memberToken()) enter().catch((e) => ($("loginError").textContent = e.message));

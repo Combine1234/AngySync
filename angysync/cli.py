@@ -16,6 +16,7 @@ from .client import (
     Client,
     Problem,
     config_path,
+    job_origin,
     read_binding,
     safe_id,
     save_binding,
@@ -30,6 +31,7 @@ def parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--version", action="version", version=__version__)
     p.add_argument("--root", type=Path, help="Folder to bind or use (default: current folder)")
+    p.add_argument("--local", action="store_true", help="Use this computer's running host as owner")
     cmds = p.add_subparsers(dest="action", required=True, metavar="COMMAND")
 
     def command(name, help_text):
@@ -37,6 +39,54 @@ def parser() -> argparse.ArgumentParser:
 
     demo = command("demo", "Start a temporary local room with two browser logins")
     demo.add_argument("--port", type=int, default=8844)
+    demo.add_argument("--agents", action="store_true", help="Run two scripted local MCP clients")
+    host = command("host", "Run a persistent private workspace on this computer")
+    host.add_argument("--name", default="My workspace", help="Workspace name on first start")
+    host.add_argument("--as", dest="display", default="Owner", help="Owner name on first start")
+    host.add_argument("--port", type=int, default=8844)
+    host.add_argument("--quota-gib", type=int, default=5, help="Storage limit, 0 disables uploads")
+    control = host.add_mutually_exclusive_group()
+    control.add_argument(
+        "--share", action="store_true", help="Start a temporary HTTPS link with cloudflared"
+    )
+    control.add_argument(
+        "--tunnel",
+        metavar="HTTPS_ORIGIN",
+        help="Run a configured Cloudflare tunnel using the private host/tunnel.token file",
+    )
+    control.add_argument(
+        "--stop", action="store_true", help="Stop this user's local host and temporary link"
+    )
+    command("open", "Open the local owner dashboard in your browser")
+    pair = command("pair", "Use a one-time agent link in this project folder")
+    pair.add_argument("link", nargs="?", help="Link from Connect agent (hidden prompt if omitted)")
+    pair.add_argument(
+        "--codex", action="store_true", help="Add project-scoped Codex MCP configuration"
+    )
+    pair.add_argument("--device", help="Public device nickname")
+    pair.add_argument("--model")
+    pair.add_argument("--mode")
+    paired = command("agent", "Use a linked agent without a member token")
+    actions = paired.add_subparsers(dest="operation", required=True)
+    for name in ("status", "receive", "finish", "mcp", "watch"):
+        actions.add_parser(name)
+    plan = actions.add_parser("plan", help="Share a short current activity")
+    plan.add_argument("text")
+    plan.add_argument("--mode")
+    plan.add_argument("--model")
+    question = actions.add_parser("ask")
+    question.add_argument("to", help="Peer task number or ID")
+    question.add_argument("text")
+    reply = actions.add_parser("answer")
+    reply.add_argument("question", type=int)
+    reply.add_argument("text")
+    actions.add_parser("claim").add_argument("paths", nargs="+")
+    actions.add_parser("release").add_argument("leases", nargs="+")
+    board = command("map", "Show members, agents, tasks and their recent exchanges")
+    board.add_argument("--watch", action="store_true", help="Refresh the map until Ctrl+C")
+    command("invite", "Issue a single-use invitation (owner)").add_argument(
+        "--link", action="store_true", help="Print a full invitation link instead of a code"
+    )
     serve = command("serve", "Start a persistent provider")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8844)
@@ -62,7 +112,6 @@ def parser() -> argparse.ArgumentParser:
             )
     for name, desc in [
         ("status", "Show room members, active jobs and reservations"),
-        ("invite", "Issue a single-use invitation (owner)"),
         ("token", "Print your private member token for the dashboard"),
         ("leave", "Forget the local binding only. This does not revoke the token."),
         ("chat", "Open the live room in this terminal"),
@@ -80,7 +129,23 @@ def parser() -> argparse.ArgumentParser:
     job = command("start", "Register a shareable plan before claiming paths")
     job.add_argument("title")
     job.add_argument("--agent", default="human")
+    job.add_argument("--device", help="Public device nickname for the agent map")
+    job.add_argument("--model", help="Public model label")
+    job.add_argument("--mode", help="Public working mode, such as Plan or Review")
     job.add_argument("--id-only", action="store_true")
+    ask = command("ask", "Ask another active job a public question")
+    ask.add_argument("job")
+    ask.add_argument("to", help="Recipient job ID")
+    ask.add_argument("text")
+    command("receive", "Acknowledge questions and read job replies").add_argument("job")
+    answer = command("answer", "Reply to a public question sent to this job")
+    answer.add_argument("job")
+    answer.add_argument("question", type=int)
+    answer.add_argument("text")
+    exchanges = command("exchanges", "Read public agent questions and replies")
+    exchanges.add_argument("--job")
+    exchanges.add_argument("--before", type=int)
+    exchanges.add_argument("--pending", action="store_true")
     claim = command("claim", "Reserve paths for a job. Exit code 3 if any path is busy.")
     claim.add_argument("job")
     claim.add_argument("paths", nargs="+")
@@ -138,6 +203,18 @@ def bind(args, root: Path):
         raise Problem("Already connected. Use 'angysync status' or 'angysync leave' first.")
     server = server_url(args.server)
     secret = ""
+    if args.action == "join":
+        code = (
+            os.environ.get("ANGYSYNC_INVITE") or getpass.getpass("Single-use invite or link: ")
+        ).strip()
+        if "://" in code:
+            origin, marker, code = code.partition("#invite=")
+            if not marker or not code.startswith("join_"):
+                raise Problem("Expected a one-use invite link ending in #invite=join_…")
+            linked = server_url(origin)
+            if server != DEFAULT_URL and server != linked:
+                raise Problem("The invitation is for a different server.")
+            server = linked
     if args.action == "init":
         if server == DEFAULT_URL or (
             args.data is not None and server.startswith("http://127.0.0.1:")
@@ -153,19 +230,14 @@ def bind(args, root: Path):
         if args.action == "init":
             result = client.post("/workspaces", name=args.name, display=args.display)
         elif args.action == "join":
-            code = (
-                os.environ.get("ANGYSYNC_INVITE") or getpass.getpass("Single-use invite: ").strip()
-            )
             result = client.post("/join", invite=code, display=args.display)
         else:
             state = client.get("/state")
             result = {"name": state["room"]["name"], "token": secret}
     save_binding(Binding(root, server, result["token"]))
     print(f"Connected to {result['name']} at {server}")
-    print("Run angysync chat to talk, or angysync token to sign into the browser.")
-    print(
-        "Only summaries, messages and paths you provide are shared. File transfer requires 'put'."
-    )
+    print("Use angysync token to open the agent map in your browser.")
+    print("Task labels, summaries, messages and paths are shared. File transfer requires 'put'.")
 
 
 def watch(client: Client, job: str):
@@ -191,6 +263,29 @@ def run(args, client: Client, root: Path):
     from .chat import chat, state_lines
 
     action = args.action
+
+    def job_id(value):
+        if value.isascii() and value.isdecimal() and len(value) < 24:
+            job = next((j for j in client.get("/state")["jobs"] if j["seq"] == int(value)), None)
+            if not job:
+                raise Problem("No active task with that number. Check angysync map.")
+            return job["id"]
+        return safe_id(value)
+
+    if getattr(args, "job", None):
+        args.job = job_id(args.job)
+    if action == "map":
+        from .board import show_map
+
+        return show_map(client, args.watch)
+    if action == "open":
+        if not args.local:
+            raise Problem("Use angysync --local open for the owner dashboard.")
+        import webbrowser
+
+        if not webbrowser.open(client.binding.server + "/#token=" + client.binding.token):
+            raise Problem("Open the local server and sign in with angysync --local token.")
+        return
     if action == "status":
         print(
             "Git working tree" if (client.binding.root / ".git").exists() else "Folder",
@@ -199,7 +294,16 @@ def run(args, client: Client, root: Path):
         print(client.binding.server)
         print("\n".join(state_lines(client.get("/state"))))
     elif action == "invite":
-        print(client.post("/invites")["invite"])
+        prefix = ""
+        if args.link:
+            origin = client.get("/state").get("public_url") or client.binding.server
+            prefix = server_url(origin) + "/#invite="
+            if origin.startswith("http://"):
+                print(
+                    "Local link only. To invite a remote teammate, run the host with --share.",
+                    file=sys.stderr,
+                )
+        print(prefix + client.post("/invites")["invite"])
     elif action == "token":
         print(client.binding.token)
     elif action == "revoke":
@@ -213,11 +317,27 @@ def run(args, client: Client, root: Path):
     elif action == "inbox":
         output(client.get("/inbox"))
     elif action == "start":
-        row = client.post("/jobs", title=args.title, agent=args.agent)
+        origin = job_origin("cli", device=args.device, model=args.model, mode=args.mode)
+        row = client.post("/jobs", title=args.title, agent=args.agent, **origin)
         if args.id_only:
             print(row["id"])
         else:
             output(row)
+    elif action == "ask":
+        output(client.post(f"/jobs/{args.job}/ask", to=job_id(args.to), text=args.text, via="cli"))
+    elif action == "receive":
+        output(client.post(f"/jobs/{safe_id(args.job)}/receive"))
+    elif action == "answer":
+        output(
+            client.post(
+                f"/jobs/{safe_id(args.job)}/answer",
+                question=args.question,
+                text=args.text,
+                via="cli",
+            )
+        )
+    elif action == "exchanges":
+        output(client.get("/exchanges", job=args.job, before=args.before, pending=args.pending))
     elif action == "claim":
         paths = [local_path(client.binding.root, name, root) for name in args.paths]
         result = client.post(
@@ -282,7 +402,7 @@ def hook_command(args):
         if not isinstance(event, dict):
             raise ValueError("Invalid event")
         root = args.root or Path(event["cwd"])
-        with closing(Client(read_binding(root))) as client:
+        with closing(Client(binding_for(args, root))) as client:
             result = handle(client, args.kind, event)
     except (KeyError, ValueError, Problem, OSError, TypeError, RuntimeError):
         if isinstance(event, dict) and event.get("hook_event_name") == "PreToolUse":
@@ -296,11 +416,36 @@ def hook_command(args):
     return 0
 
 
+def binding_for(args, root):
+    if args.local:
+        from .host import local_binding
+
+        return local_binding(root)
+    return read_binding(root)
+
+
 def main(argv=None):
     args = parser().parse_args(argv)
     if hasattr(sys.stdout, "reconfigure") and not sys.stdout.isatty():
         sys.stdout.reconfigure(encoding="utf-8")
     try:
+        if args.local and args.action in (
+            "pair",
+            "agent",
+            "leave",
+            "join",
+            "connect",
+            "init",
+            "demo",
+            "serve",
+            "host",
+        ):
+            raise Problem("Use --local only with workspace commands.")
+        if args.action == "host":
+            from .host import run_host
+
+            run_host(args)
+            return 0
         if args.action in ("serve", "demo"):
             from .launcher import run_server
 
@@ -309,10 +454,14 @@ def main(argv=None):
         if args.action == "hook":
             return hook_command(args)
         root = (args.root or Path.cwd()).resolve(strict=True)
+        if args.action in ("pair", "agent"):
+            from .paired import paired_command
+
+            return paired_command(root, args)
         if args.action in ("init", "join", "connect"):
             bind(args, root)
             return 0
-        binding = read_binding(root)
+        binding = binding_for(args, root)
         if args.action == "leave":
             if root != binding.root:
                 raise Problem("Run leave at the root of the bound project")

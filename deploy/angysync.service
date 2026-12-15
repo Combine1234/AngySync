@@ -1,0 +1,18 @@
+[Unit]
+Description=AngySync workspace provider
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/angysync
+ExecStart=%h/.local/share/angysync/current/.venv/bin/angysync serve --host 127.0.0.1 --port 8844 --data %h/.local/share/angysync/data --quota-gib 20
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+NoNewPrivileges=true
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=45s
+
+[Install]
+WantedBy=default.target

@@ -7,12 +7,26 @@ export function el(tag, cls, text) {
   return node;
 }
 const paths = {
+  network: "M2 9h6v6H2zM16 3h6v6h-6zM16 15h6v6h-6zM8 12h4m0 0V6h4m-4 6v6h4",
+  exchange: "M3 8h17l-4-4m5 12H4l4 4",
+  chip: "M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 19v3m6-3v3",
+  spark: "M12 2C11 9 9 11 2 12c7 1 9 3 10 10 1-7 3-9 10-10-7-1-9-3-10-10z",
+  burst: "M12 2v20M2 12h20M5 5l14 14M5 19 19 5M8 3l8 18M3 16l18-8M16 3 8 21M3 8l18 8",
+  code: "M8 6l-6 6 6 6M16 6l6 6-6 6M14 3l-4 18",
+  monitor: "M3 4h18v13H3zM12 17v4M8 21h8",
+  chevron: "M9 6l6 6-6 6",
+  check: "M4 12l5 5L20 6",
+  clock: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7v5l3 2",
+  login: "M13 4h7v16h-7M3 12h12m-5-5 5 5-5 5",
+  copy: "M8 8h12v13H8zM16 5V3H4v13h1",
+  server: "M3 4h18v6H3zM3 14h18v6H3zM6 7h2M6 17h2",
+  panel: "M3 4h18v16H3zM9 4v16M16 9l-3 3 3 3",
+  terminal: "M4 6l6 6-6 6M13 18h7",
   chat: "M5 4h14a2 2 0 012 2v10a2 2 0 01-2 2H9l-6 4V6a2 2 0 012-2M8 9h8m-8 4h5",
   layers: "M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
   folder: "M3 5h7l2 3h9v11H3zM3 11h18",
   bell: "M5 10a7 7 0 0114 0v4l2 4H3l2-4zM10 21h4",
   more: "M5 12h.1M12 12h.1M19 12h.1",
-  menu: "M3 6h18M3 12h18M3 18h18",
   invite: "M14 21v-2a5 5 0 00-5-5H7a5 5 0 00-5 5v2M8 3a4 4 0 100 8 4 4 0 100-8M15 10h7M18.5 6.5v7",
   clip: "M21 11l-8.8 8.8a6 6 0 01-8.5-8.5l9-9a4 4 0 015.6 5.7l-9 9a2 2 0 01-2.8-2.8l8-8",
   send: "M3 3l19 9-19 9 3-9zM6 12h16",
@@ -91,13 +105,13 @@ export function empty(name, heading, desc) {
   wrap.append(tagged(name), el("strong", "", heading), el("p", "", desc));
   return wrap;
 }
-export function field(label, type = "text", options = {}) {
+export function field(label, type = "text", options = {}, target = $("fields")) {
   const wrap = el("label", "", label);
   const node = el(type === "textarea" ? "textarea" : type === "select" ? "select" : "input");
   if (node.tagName === "INPUT") node.type = type;
   Object.assign(node, options);
   wrap.append(node);
-  $("fields").append(wrap);
+  target.append(wrap);
   return node;
 }
 export function modal(title, submit, action) {
@@ -143,4 +157,28 @@ export function copyField(label, value) {
       toast("Copied to clipboard");
     }),
   );
+}
+
+// The command contains the server origin only. Tokens belong in the CLI's hidden prompt.
+export const connectCommand = /^https?:\/\/(?:[a-z0-9.-]+|\[::1\])(?::\d+)?$/i.test(location.origin)
+  ? "angysync connect --server " + location.origin
+  : "angysync connect --server https://your-provider.example";
+
+export function commandRow(command) {
+  const row = el("div", "command guide-row");
+  const copy = button(
+    "",
+    async () => {
+      if (!navigator.clipboard) throw new Error("Select the command and copy it manually.");
+      await navigator.clipboard.writeText(command);
+      copy.replaceChildren(icon("check"));
+      copy.setAttribute("aria-label", "Copied");
+    },
+    "bare",
+  );
+  copy.setAttribute("aria-label", "Copy " + command);
+  copy.title = "Copy command";
+  copy.append(icon("copy"));
+  row.append(el("code", "", command), copy);
+  return row;
 }

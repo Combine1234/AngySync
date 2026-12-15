@@ -12,6 +12,9 @@ __pycache__/
 angysync-data/
 private-data/
 operator.key
+owner.key
+tunnel.token
+cloudflare-tunnel.json
 dist/
 build/
 *.egg-info/

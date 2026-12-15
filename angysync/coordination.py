@@ -1,9 +1,10 @@
 """Sequence prompts independently from first-writer-wins reservations."""
 
+import re
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import AfterValidator, Field
+from pydantic import AfterValidator, Field, field_validator
 
 from .paths import clean_text, key, portable
 from .room import Body, Name
@@ -18,11 +19,26 @@ class Job(Body):
     title: Title
     agent: Name = "human"
     ref: str | None = Field(None, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
+    source: Literal["web", "cli", "mcp", "codex-hook", "api"] | None = None
+    device: Name | None = None
+    model: Name | None = None
+    mode: Name | None = None
+
+    @field_validator("device")
+    @classmethod
+    def device_alias(cls, value: str | None) -> str | None:
+        if value and (
+            re.search(r"[/\\:@]", value) or re.fullmatch(r"(?:\d{1,3}\.){3}\d{1,3}", value)
+        ):
+            raise ValueError("Use a public device nickname without a path or network address")
+        return value
 
 
 class Plan(Body):
     title: Title
     role: Name
+    mode: Name | None = None
+    model: Name | None = None
 
 
 class Claim(Body):
@@ -62,6 +78,11 @@ def begin(s: Session, body: Job) -> dict:
            VALUES(?,?,?,?,?,?,?,?,?)""",
         (job, s.room, s.member, seq, body.title, body.agent, body.ref, s.now, s.now),
     )
+    if body.source or body.device or body.model or body.mode:
+        s.db.execute(
+            "INSERT INTO job_origins(job,source,device,model,mode) VALUES(?,?,?,?,?)",
+            (job, body.source, body.device, body.model, body.mode),
+        )
     return {"id": job, "seq": seq}
 
 
@@ -78,6 +99,13 @@ def plan(job_id: str, body: Plan, access: Auth):
     with access.session(write=True) as s:
         job = s.job(job_id)
         title = f"{body.role} · {body.title}"
+        if body.mode or body.model:
+            s.db.execute(
+                """INSERT INTO job_origins(job,mode,model) VALUES(?,?,?)
+                   ON CONFLICT(job) DO UPDATE SET mode=coalesce(excluded.mode,mode),
+                   model=coalesce(excluded.model,model)""",
+                (job_id, body.mode, body.model),
+            )
         s.db.execute("UPDATE jobs SET title=?,last_seen=? WHERE id=?", (title, s.now, job_id))
         return {"id": job_id, "seq": job["seq"], "title": title}
 

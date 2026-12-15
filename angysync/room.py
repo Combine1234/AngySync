@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from .paths import clean_text
-from .store import INVITE_SECONDS, LEASE_SECONDS, Auth, Store, digest, issue, new_id
+from .store import BRIDGE_SECONDS, INVITE_SECONDS, LEASE_SECONDS, Auth, Store, digest, issue, new_id
 
 router = APIRouter(prefix="/v1", tags=["Workspace"])
 Name = Annotated[str, Field(min_length=1, max_length=64), AfterValidator(clean_text)]
@@ -134,21 +134,36 @@ def state(access: Auth):
             (s.room,),
         )
         jobs = s.db.execute(
-            """SELECT id,member,title,agent,seq,created,last_seen FROM jobs
-               WHERE room=? AND ended IS NULL AND last_seen>? ORDER BY seq""",
-            (s.room, s.now - 3600),
+            """SELECT j.id,j.member,j.title,j.agent,j.seq,j.created,j.last_seen,
+                      o.source,o.device,o.model,o.mode,coalesce(b.last_sync>?,0) AS bridge,
+                      p.expires AS paired_until
+               FROM jobs j LEFT JOIN job_origins o ON o.job=j.id
+               LEFT JOIN agent_bridges b ON b.job=j.id
+               LEFT JOIN agent_sessions p ON p.job=j.id
+               WHERE j.room=? AND j.ended IS NULL AND j.last_seen>? ORDER BY j.seq""",
+            (s.now - BRIDGE_SECONDS, s.room, s.now - 3600),
         )
         leases = s.db.execute(
             """SELECT l.id,l.job,l.path,l.expires,j.member FROM leases l JOIN jobs j ON l.job=j.id
                WHERE l.room=? AND l.expires>? ORDER BY l.path_key""",
             (s.room, s.now),
         )
+        questions = s.db.execute(
+            """SELECT count(*) FROM exchanges e
+               JOIN jobs a ON a.id=e.sender JOIN jobs b ON b.id=e.recipient
+               WHERE e.room=? AND b.member=? AND e.answered IS NULL AND e.kind='question'
+               AND a.ended IS NULL AND b.ended IS NULL AND a.last_seen>? AND b.last_seen>?""",
+            (s.room, s.member, s.now - 3600, s.now - 3600),
+        ).fetchone()[0]
         return {
             "room": dict(room),
+            "demo_agents": s.store.demo_agents,
+            "public_url": s.store.public_url,
             "me": s.member,
             "role": s.role,
             "members": list(map(dict, members)),
             "jobs": list(map(dict, jobs)),
+            "questions": questions,
             "leases": list(map(dict, leases)),
             "lease_seconds": LEASE_SECONDS,
             "storage": s.store.usage(s.db, s.room),

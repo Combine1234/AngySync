@@ -14,6 +14,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 LEASE_SECONDS = 120
+BRIDGE_SECONDS = 20
 INVITE_SECONDS = 3600
 UPLOAD_SECONDS = 86400
 CHUNK_BYTES = 8 * 1024 * 1024
@@ -37,6 +38,34 @@ CREATE TABLE IF NOT EXISTS jobs(
  last_seen REAL NOT NULL, ended REAL, UNIQUE(member,ref), UNIQUE(room,seq)
 );
 CREATE INDEX IF NOT EXISTS active_jobs ON jobs(room,ended);
+CREATE TABLE IF NOT EXISTS job_origins(
+ job TEXT PRIMARY KEY REFERENCES jobs ON DELETE CASCADE,
+ source TEXT, device TEXT, model TEXT, mode TEXT
+);
+CREATE TABLE IF NOT EXISTS agent_bridges(
+ job TEXT PRIMARY KEY REFERENCES jobs ON DELETE CASCADE, last_sync REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS agent_links(
+ digest TEXT PRIMARY KEY, member TEXT NOT NULL REFERENCES members, expires REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS agent_links_member ON agent_links(member);
+CREATE TABLE IF NOT EXISTS agent_sessions(
+ digest TEXT PRIMARY KEY, job TEXT UNIQUE NOT NULL REFERENCES jobs ON DELETE CASCADE,
+ expires REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS exchanges(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT NOT NULL REFERENCES rooms,
+ sender TEXT NOT NULL REFERENCES jobs, recipient TEXT NOT NULL REFERENCES jobs,
+ kind TEXT NOT NULL, via TEXT NOT NULL, question TEXT NOT NULL, created REAL NOT NULL,
+ received REAL, answer TEXT, reply_via TEXT, answered REAL
+);
+CREATE INDEX IF NOT EXISTS room_exchanges ON exchanges(room,id);
+CREATE INDEX IF NOT EXISTS exchange_activity ON exchanges(room,coalesce(answered,received,created),id);
+CREATE INDEX IF NOT EXISTS sent_exchanges ON exchanges(sender,id);
+CREATE INDEX IF NOT EXISTS received_exchanges ON exchanges(recipient,answered,id);
+CREATE UNIQUE INDEX IF NOT EXISTS plan_pair ON exchanges(
+ min(sender,recipient),max(sender,recipient)
+) WHERE kind='plan';
 CREATE TABLE IF NOT EXISTS leases(
  id TEXT PRIMARY KEY, room TEXT NOT NULL REFERENCES rooms, job TEXT NOT NULL REFERENCES jobs,
  path TEXT NOT NULL, path_key TEXT NOT NULL, expires REAL NOT NULL, UNIQUE(room,path_key)
@@ -92,6 +121,8 @@ class Store:
         self.objects.mkdir(exist_ok=True, mode=0o700)
         self.admin_digest = digest(admin_key)
         self.quota = quota
+        self.demo_agents = False
+        self.public_url: str | None = None
         self.clock = time.time
         with self.db() as db:
             db.execute("PRAGMA journal_mode=WAL")
@@ -157,21 +188,56 @@ class Session:
 class Access:
     store: Store
     token: str
+    route: str = ""
+    job: str | None = None
+
+    def _paired(self, db, now):
+        row = db.execute(
+            """SELECT m.*,j.id AS paired_job FROM agent_sessions a
+               JOIN jobs j ON a.job=j.id JOIN members m ON j.member=m.id AND m.room=j.room
+               WHERE a.digest=? AND a.expires>? AND j.ended IS NULL AND m.revoked IS NULL""",
+            (digest(self.token), now),
+        ).fetchone()
+        if not row:
+            raise HTTPException(401, "Agent disconnected. Request a new link from Connect agent.")
+        if self.route in {"/v1/state", "/v1/exchanges", "/v1/exchanges/activity"}:
+            return row
+        if self.job == row["paired_job"] and self.route in {
+            "/v1/inbox",
+            "/v1/jobs/{job_id}/plan",
+            "/v1/jobs/{job_id}/claim",
+            "/v1/jobs/{job_id}/heartbeat",
+            "/v1/jobs/{job_id}/release",
+            "/v1/jobs/{job_id}/finish",
+            "/v1/jobs/{job_id}/ask",
+            "/v1/jobs/{job_id}/receive",
+            "/v1/jobs/{job_id}/answer",
+            "/v1/jobs/{job_id}/sync",
+        }:
+            return row
+        raise HTTPException(403, "This agent can only coordinate its own task")
 
     @contextmanager
     def session(self, *, write: bool = False) -> Iterator[Session]:
         with self.store.db(write=write) as db:
             if not write:
                 db.execute("BEGIN")
-            row = db.execute(
-                "SELECT * FROM members WHERE digest=? AND revoked IS NULL", (digest(self.token),)
-            ).fetchone()
-            if not row:
-                raise HTTPException(401, "Sign in with a valid workspace token")
             now = self.store.clock()
+            paired = self.token.startswith("agent_")
+            if paired:
+                row = self._paired(db, now)
+            else:
+                row = db.execute(
+                    "SELECT * FROM members WHERE digest=? AND revoked IS NULL",
+                    (digest(self.token),),
+                ).fetchone()
+                if not row:
+                    raise HTTPException(401, "Sign in with a valid workspace token")
             if write:
                 db.execute("DELETE FROM leases WHERE room=? AND expires<=?", (row["room"], now))
-            yield Session(db, self.store, row["room"], row["id"], row["role"], now)
+            yield Session(
+                db, self.store, row["room"], row["id"], "agent" if paired else row["role"], now
+            )
 
 
 def get_access(
@@ -182,7 +248,12 @@ def get_access(
 ) -> Access:
     if not credentials:
         raise HTTPException(401, "Bearer token required")
-    return Access(request.app.state.store, credentials.credentials)
+    return Access(
+        request.app.state.store,
+        credentials.credentials,
+        request.scope["route"].path,
+        request.path_params.get("job_id") or request.query_params.get("job"),
+    )
 
 
 Auth = Annotated[Access, Depends(get_access)]

@@ -17,8 +17,9 @@ export async function heartbeat(state) {
 }
 export function workDialogs(ctx) {
   const { refresh, navigate, member, getState } = ctx;
-  function start(job = null) {
+  function start(job = null, onStarted = null) {
     const ref = crypto.randomUUID();
+    const origin = {};
     const fields = modal(
       job ? "Reserve files" : "Start a task",
       job ? "Reserve" : "Start task",
@@ -27,7 +28,20 @@ export function workDialogs(ctx) {
           .split("\n")
           .map((p) => p.trim())
           .filter(Boolean);
-        const task = job || (await post("/jobs", { title: title.value, agent: "Browser", ref }));
+        const labels = Object.fromEntries(
+          Object.entries(origin)
+            .map(([key, input]) => [key, input.value.trim()])
+            .filter(([, value]) => value),
+        );
+        const task =
+          job ||
+          (await post("/jobs", {
+            title: title.value,
+            agent: "Browser",
+            source: "web",
+            ref,
+            ...labels,
+          }));
         remember(task.id);
         if (paths.length) {
           let result;
@@ -52,7 +66,8 @@ export function workDialogs(ctx) {
             );
         }
         await refresh();
-        navigate("work");
+        if (onStarted) onStarted(task.id);
+        else navigate("work");
       },
     );
     const title = job
@@ -70,12 +85,45 @@ export function workDialogs(ctx) {
     const partial = el("input");
     partial.type = "checkbox";
     label.append(partial, "Reserve independent paths even if another is busy");
+    fields.append(label);
+    if (!job) {
+      const details = el("details", "origin-fields");
+      details.append(el("summary", "", "Agent & device · optional"));
+      const grid = el("div", "origin-grid");
+      for (const [key, name, placeholder] of [
+        ["agent", "Agent", "Browser"],
+        ["device", "Device nickname", "Studio laptop"],
+        ["model", "Model", "Model name"],
+        ["mode", "Mode", "Plan, Build, Review"],
+      ]) {
+        origin[key] = field(
+          name,
+          "text",
+          { name: key, maxLength: 64, placeholder, autocomplete: "off" },
+          grid,
+        );
+      }
+      const suggestions = el("datalist");
+      suggestions.id = "agentNames";
+      for (const agent of ["Codex", "Claude Code", "Gemini CLI", "ChatGPT", "Claude", "Gemini"])
+        suggestions.append(new Option(agent, agent));
+      origin.agent.setAttribute("list", suggestions.id);
+      details.append(
+        grid,
+        suggestions,
+        el(
+          "p",
+          "small",
+          "These labels are public in this workspace. Enter a nickname, never an IP or private path.",
+        ),
+      );
+      fields.append(details);
+    }
     fields.append(
-      label,
       el(
         "p",
         "small",
-        "Only the title and paths are shared. This tab renews its reservations every 30 seconds. Finish the task to release them.",
+        "The team can see your plan and paths. This tab renews reservations every 30 seconds. Finish the task to release them.",
       ),
     );
     (title || files).focus();
@@ -98,6 +146,7 @@ export function workDialogs(ctx) {
       leases = state.leases.filter((l) => l.job === job.id);
     const card = el("article", "job"),
       cap = el("div", "card-top");
+    card.dataset.job = job.id;
     cap.append(
       avatar(user, true),
       el("span", "truncate", user.display),

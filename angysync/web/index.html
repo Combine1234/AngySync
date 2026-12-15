@@ -3,96 +3,121 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#000000" />
     <title>AngySync · Workspace</title>
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="/vendor/pixelify-sans-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="stylesheet" href="/app.css" />
+    <link rel="stylesheet" href="/agent-map.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
-    <section id="gate">
-      <div class="entry">
-        <div class="brand"><img src="/mark.svg" alt="" />AngySync</div>
-        <h1>Join your team.</h1>
-        <p class="sub">One room for people, agents and shared files.</p>
-        <div class="tabs" aria-label="Connection method">
-          <button data-mode="login" class="selected">Sign in</button>
-          <button data-mode="join">Use invite</button>
-          <button data-mode="create">Create</button>
+    <section id="gate" aria-label="Workspace connection">
+      <aside class="gate-nav">
+        <div class="brand" aria-label="AngySync">
+          <span aria-hidden="true">&lt;</span>AngySync<span aria-hidden="true"> /&gt;</span>
         </div>
-        <form id="login">
-          <label id="workspaceField" hidden
-            >Workspace name<input name="room" maxlength="64" placeholder="Design studio"
-          /></label>
-          <label id="displayField" hidden
-            >Display name<input
-              name="display"
-              maxlength="64"
-              autocomplete="nickname"
-              placeholder="Your name"
-          /></label>
-          <label
-            ><span id="keyLabel">Member token</span
-            ><input
-              type="password"
-              name="key"
-              required
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="angy_…"
-          /></label>
-          <p id="keyHelp" class="small">
-            Run <code>angysync token</code> in a connected folder. Your session stays in this tab.
-          </p>
-          <p id="loginError" class="error" role="alert"></p>
-          <button type="submit" class="primary wide" id="connect">Open workspace</button>
-        </form>
-        <p class="small hand">Want a local tour? Run <code>angysync demo</code></p>
-      </div>
-      <div class="art" aria-hidden="true">
-        <svg viewBox="0 0 460 385" fill="none">
-          <g stroke="#595a79" stroke-dasharray="4 6">
-            <circle cx="230" cy="195" r="170" />
-            <circle cx="230" cy="195" r="113" />
-            <path d="M65 105L230 195L365 90M230 195L325 330M230 195L90 295" />
-          </g>
-          <g fill="#373751" stroke="#737697">
-            <rect x="47" y="73" width="74" height="74" rx="23" transform="rotate(-12 84 110)" />
-            <rect x="309" y="51" width="85" height="85" rx="25" transform="rotate(11 351 93)" />
-            <rect x="48" y="253" width="84" height="84" rx="25" transform="rotate(8 90 295)" />
-            <rect x="288" y="288" width="76" height="76" rx="23" transform="rotate(-9 326 326)" />
-          </g>
-          <g stroke-linecap="round" stroke-linejoin="round" stroke-width="5">
-            <path d="M71 103l-6 10 11 5m18-20 10 6-6 10m-14-19-1 28" stroke="#cbbaff" />
-            <path d="M334 79l9 3 3 7 24 5-4 18-37-7z" stroke="#ffbd80" />
-            <path d="M75 277l34 5-4 25-19-3-10 7 1-8-6-1z" stroke="#89e8c8" />
-            <path d="M311 322l8 6-6 9m14-3 13-2" stroke="#b3d8ff" />
-          </g>
-          <circle cx="230" cy="195" r="64" fill="#7662ee" />
-          <g stroke="white" stroke-linecap="round" stroke-width="8">
-            <path d="M201 199a29 29 0 0 1 48-26l8 8m-1-16 1 16-16 1" />
-            <path d="M259 191a29 29 0 0 1-48 26l-8-8m1 16-1-16 16-1" />
-          </g>
-          <circle cx="175" cy="163" r="6" fill="#8ae3cc" />
-          <circle cx="308" cy="130" r="6" fill="#ffbf86" />
-          <circle cx="279" cy="265" r="6" fill="#b5a0ff" />
-        </svg>
-        <h2>Coordinate before you collide.</h2>
-        <p>Agree on the work, reserve files and hand off the right version.</p>
+        <nav class="tabs" aria-label="Connection method">
+          <button data-mode="login" class="selected" aria-current="page">
+            <i data-icon="login"></i>Sign in
+          </button>
+          <button data-mode="join"><i data-icon="invite"></i>Use invite</button>
+          <button data-mode="create">
+            <i data-icon="plus"></i><span>Create<span class="desktop-copy"> workspace</span></span>
+          </button>
+        </nav>
+        <div class="endpoint">
+          <i data-icon="server"></i>
+          <div><small>Workspace server</small><span class="mono" id="host"></span></div>
+        </div>
+      </aside>
+      <div class="gate-main">
+        <div class="gate-bar">
+          <span class="crumb">AngySync</span>
+          <span class="slash" aria-hidden="true">/</span>
+          <span id="method">Sign in</span>
+          <button type="button" id="guide" class="secondary">
+            <i data-icon="terminal"></i>CLI guide
+          </button>
+        </div>
+        <div class="entry">
+          <h1 id="entryTitle">Open your workspace</h1>
+          <p class="sub" id="entryInfo">Sign in with your private member token.</p>
+          <div id="commandStep" class="step">
+            <p>Run in your connected project folder</p>
+            <div class="terminal">
+              <div class="window-bar" aria-hidden="true"><span class="dots"></span>Terminal</div>
+              <div class="command">
+                <code>angysync token</code>
+                <button
+                  type="button"
+                  id="copyCommand"
+                  class="bare"
+                  aria-label="Copy command"
+                  title="Copy command"
+                >
+                  <i data-icon="copy"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+          <form id="login" class="step">
+            <label id="workspaceField" hidden
+              >Workspace name<input name="room" maxlength="64" placeholder="Design studio"
+            /></label>
+            <label id="displayField" hidden
+              >Display name<input
+                name="display"
+                maxlength="64"
+                autocomplete="nickname"
+                placeholder="Your name"
+            /></label>
+            <label>
+              <span id="keyLabel">Member token</span>
+              <input
+                type="password"
+                name="key"
+                required
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="angy_…"
+                aria-describedby="keyHelp loginError"
+              />
+            </label>
+            <p id="keyHelp" class="small">Your session stays in this tab.</p>
+            <p id="loginError" class="error" role="alert"></p>
+            <button type="submit" class="primary" id="connect">Open workspace</button>
+          </form>
+          <button class="text" id="otherMode" type="button">Join with an invite</button>
+        </div>
       </div>
     </section>
 
     <div id="app" hidden>
       <button id="shade" aria-label="Close menu" hidden></button>
       <aside id="nav">
-        <div class="brand"><img src="/mark.svg" alt="" />AngySync</div>
+        <div class="nav-top">
+          <div class="brand" aria-label="AngySync">
+            <span aria-hidden="true">&lt;</span>AngySync<span aria-hidden="true"> /&gt;</span>
+          </div>
+          <button id="navClose" class="bare" aria-label="Collapse sidebar" title="Collapse sidebar">
+            <i data-icon="panel"></i>
+          </button>
+        </div>
         <div class="space">
           <span class="tile" id="workspaceInitial"></span>
           <div><strong id="roomName"></strong><small id="teamSize"></small></div>
         </div>
         <nav aria-label="Workspace">
-          <button data-view="room">
-            <i data-icon="chat"></i>Team room<span id="roomUnread"></span>
+          <button data-view="map">
+            <i data-icon="network"></i>Agent map<span id="questionCount"></span>
           </button>
           <button data-view="work">
             <i data-icon="layers"></i>Active work<span id="jobCount"></span>
@@ -102,8 +127,15 @@
             <i data-icon="bell"></i>Inbox<span id="inboxCount"></span>
           </button>
         </nav>
-        <h3>Direct messages</h3>
-        <div id="people"></div>
+        <nav aria-label="Optional messaging" class="chat-link">
+          <button data-view="room">
+            <i data-icon="chat"></i>Team chat<span id="roomUnread"></span>
+          </button>
+        </nav>
+        <div id="directList" hidden>
+          <h3>Direct messages</h3>
+          <div id="people"></div>
+        </div>
         <div class="stretch"></div>
         <div class="usage">
           <p><span>Storage</span><span id="used"></span></p>
@@ -115,17 +147,58 @@
       </aside>
       <div class="main">
         <header>
-          <button id="menu" class="bare" aria-label="Open menu"><i data-icon="menu"></i></button>
+          <button
+            id="menu"
+            class="bare"
+            aria-label="Open menu"
+            aria-controls="nav"
+            aria-expanded="false"
+          >
+            <i data-icon="panel"></i>
+          </button>
           <div class="heading">
             <h1 id="title"></h1>
             <span id="subtitle"></span>
           </div>
           <div id="live" role="status">Live</div>
-          <button class="secondary" id="invite"><i data-icon="invite"></i>Invite</button>
+          <button class="primary" id="invite"><i data-icon="invite"></i>Invite</button>
         </header>
         <button id="warning" hidden></button>
         <div class="body">
-          <section id="conversation">
+          <section id="agentMap" aria-label="Agent map">
+            <div class="map-content">
+              <p class="demo-label" id="demoLabel" hidden>
+                Local demo · Two scripted MCP clients · No external AI account
+              </p>
+              <div class="map-head">
+                <div>
+                  <h2>Connections</h2>
+                  <button id="roster" type="button" title="View workspace members"></button>
+                </div>
+                <div class="map-actions">
+                  <button id="connectAgent" class="secondary">
+                    <i data-icon="terminal"></i>Connect agent
+                  </button>
+                  <button id="startMap" class="primary"><i data-icon="plus"></i>Start task</button>
+                </div>
+              </div>
+              <div class="map-panel">
+                <div id="network"></div>
+                <div id="selection"></div>
+              </div>
+              <section id="exchangeLog" aria-labelledby="exchangeTitle">
+                <div class="map-head">
+                  <h2 id="exchangeTitle"><i data-icon="exchange"></i>Agent exchanges</h2>
+                  <div class="map-actions">
+                    <button class="text" id="historyLog">History<i data-icon="arrow"></i></button>
+                    <button class="secondary" id="askAgent">Ask agent</button>
+                  </div>
+                </div>
+                <div id="recent"></div>
+              </section>
+            </div>
+          </section>
+          <section id="conversation" hidden>
             <div id="history" role="log" aria-label="Room messages" tabindex="0">
               <div id="welcome"></div>
               <div id="feed"></div>
@@ -169,30 +242,36 @@
             </div>
             <div id="cards"></div>
           </section>
-          <aside id="rail">
-            <div class="rail-head">
-              <h2>Active work</h2>
-              <button id="start" title="Start a task" aria-label="Start a task" class="bare">
-                <i data-icon="plus"></i>
-              </button>
-            </div>
-            <div id="summary"></div>
-            <button class="text" id="allWork">View all work <i data-icon="arrow"></i></button>
-            <div class="rule"></div>
-            <div class="rail-head">
-              <h2>Shared files</h2>
-              <button id="share" title="Upload file" aria-label="Upload file" class="bare">
-                <i data-icon="upload"></i>
-              </button>
-            </div>
-            <div id="latest"></div>
-            <button class="text" id="allFiles">Browse files <i data-icon="arrow"></i></button>
+          <aside id="rail" aria-label="Workspace overview" hidden>
+            <section class="rail-pane">
+              <div class="window-bar rail-head">
+                <span class="dots" aria-hidden="true"></span>
+                <h2>Active work</h2>
+                <button id="start" title="Start a task" aria-label="Start a task" class="bare">
+                  <i data-icon="plus"></i>
+                </button>
+              </div>
+              <div id="summary"></div>
+              <button class="text" id="allWork">View all work <i data-icon="arrow"></i></button>
+            </section>
+            <section class="rail-pane">
+              <div class="window-bar rail-head">
+                <span class="dots" aria-hidden="true"></span>
+                <h2>Shared files</h2>
+                <button id="share" title="Upload file" aria-label="Upload file" class="bare">
+                  <i data-icon="upload"></i>
+                </button>
+              </div>
+              <div id="latest"></div>
+              <button class="text" id="allFiles">Browse files <i data-icon="arrow"></i></button>
+            </section>
           </aside>
         </div>
       </div>
     </div>
     <dialog id="modal" aria-labelledby="modalTitle">
-      <div class="modal-head">
+      <div class="window-bar modal-head">
+        <span class="dots" aria-hidden="true"></span>
         <h2 id="modalTitle"></h2>
         <button id="close" type="button" class="bare" aria-label="Close dialog">
           <i data-icon="close"></i>
