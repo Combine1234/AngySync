@@ -101,7 +101,9 @@ def pair(root, args):
     token = result["token"]
     if not re.fullmatch(r"agent_[a-zA-Z0-9_-]{43}", token):
         raise Problem("Provider did not return a task-scoped grant.")
-    private_write(_file(root), json.dumps({"server": url, "token": token, "job": job}))
+    private_write(
+        _file(root), json.dumps({"server": url, "token": token, "job": job, "client": name})
+    )
     print(
         f"Connected {NAMES[name]} as task #{int(result['seq'])}. Access lasts up to 24 hours or until finished."
     )
@@ -115,6 +117,16 @@ def pair(root, args):
             print(
                 "Project MCP configured. Reload the trusted project if tools are not visible yet."
             )
+    if args.flow:
+        from .tracking import setup_flow
+
+        try:
+            path = setup_flow(root, name)
+        except (ValueError, Problem, OSError) as exc:
+            print("CLI ready. Project Flow hooks unchanged:", exc)
+        else:
+            print("Project Flow hooks configured:", path)
+            print("Reload this trusted project. Prompt sharing follows your personal Flow switch.")
     print("MCP stdio:", json.dumps(config, ensure_ascii=False))
     print('Use the same launcher with: angysync agent plan "brief public progress" --mode Build')
     print(

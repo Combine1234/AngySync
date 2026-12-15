@@ -1,4 +1,4 @@
-"""Guard recognized edit calls. Hook inputs (including raw prompts) stay local."""
+"""Guard recognized edit calls. Prompt sharing requires the member's Flow opt-in."""
 
 import hashlib
 import json
@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .client import Client, Problem, home, job_origin, private_write, safe_id
 from .paths import local_path
+from .tracking import observe, prompt_if_enabled
 
 
 def patch_paths(patch: str) -> list[str]:
@@ -93,6 +94,7 @@ def handle(client: Client, kind: str, event: dict) -> dict:
         )["id"]
         private_write(marker, job)
         state = client.get("/state")
+        prompt_if_enabled(client, job, event.get("prompt", ""), state=state, turn=ref)
         return context(
             hook,
             f"AngySync job {job}. Use this job ID for MCP actions. "
@@ -107,6 +109,19 @@ def handle(client: Client, kind: str, event: dict) -> dict:
             job = safe_id(marker.read_text(encoding="utf-8"))
             client.post("/jobs/" + job + "/finish")
             marker.unlink(missing_ok=True)
+        return {}
+    if hook in {"PostToolUse", "PostToolUseFailure"} or (
+        kind == "claude" and hook == "UserPromptSubmit"
+    ):
+        try:
+            if kind == "codex":
+                marker, _ = _marker(client, event)
+                job = safe_id(marker.read_text(encoding="utf-8"))
+            else:
+                job = safe_id(os.environ.get("ANGYSYNC_JOB", ""))
+            observe(client, job, event)
+        except (Problem, ValueError, KeyError, TypeError, OSError, RuntimeError):
+            pass
         return {}
     if hook != "PreToolUse" or tool not in (
         {"apply_patch"} if kind == "codex" else {"Edit", "Write"}

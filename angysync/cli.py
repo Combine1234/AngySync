@@ -71,6 +71,14 @@ def parser() -> argparse.ArgumentParser:
     pair.add_argument("--device", help="Public device nickname")
     pair.add_argument("--model")
     pair.add_argument("--mode")
+    pair.add_argument(
+        "--flow", action="store_true", help="Add project-local Flow hooks for this agent"
+    )
+    observe = command("flow-hook", "Observe one paired agent hook event from stdin")
+    observe.add_argument("kind", choices=["codex", "claude", "gemini"])
+    configure = command("flow-setup", "Configure Flow hooks for a paired client in this project")
+    configure.add_argument("kind", choices=["codex", "claude", "gemini"])
+    configure.add_argument("--remove", action="store_true")
     paired = command("agent", "Use a linked agent without a member token")
     actions = paired.add_subparsers(dest="operation", required=True)
     for name in ("status", "receive", "finish", "mcp", "watch"):
@@ -553,7 +561,20 @@ def main(argv=None):
             return 0
         if args.action == "hook":
             return hook_command(args)
+        if args.action == "flow-hook":
+            from .tracking import flow_hook
+
+            return flow_hook(args.root, args.kind)
         root = (args.root or Path.cwd()).resolve(strict=True)
+        if args.action == "flow-setup":
+            from .tracking import setup_flow
+
+            path = setup_flow(root, args.kind, remove=args.remove)
+            print(
+                "Project Flow hooks removed:" if args.remove else "Project Flow hooks configured:",
+                path,
+            )
+            return 0
         if args.action in ("pair", "agent"):
             from .paired import paired_command
 

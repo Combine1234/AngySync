@@ -1,0 +1,292 @@
+"""Project-local Flow observers. Never log tool arguments, outputs, or model reasoning."""
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+from contextlib import closing
+from pathlib import Path
+from typing import Any, Literal
+
+from .client import Client, Problem, private_write, safe_id
+from .flow_text import WITHHELD, shared_text
+from .paths import portable
+
+LIMIT = 8 * 1024**2
+EXPORTS = "angysync-outputs"
+_HOOKS = {
+    "codex": (
+        ".codex/hooks.json",
+        ("UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "Interrupt"),
+    ),
+    "claude": (
+        ".claude/settings.local.json",
+        ("UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"),
+    ),
+    "gemini": (".gemini/settings.json", ("BeforeAgent", "BeforeTool", "AfterTool", "AfterAgent")),
+}
+
+
+def prompt_if_enabled(client: Client, job: str, text: str, *, state=None, turn=None):
+    """Check the preference before serialization. The server rechecks under its write lock."""
+    if not isinstance(text, str) or not text.strip():
+        return {"shared": False, "reason": "empty"}
+    if not (state if state is not None else client.get("/state")).get("share_prompts"):
+        return {"shared": False, "reason": "off"}
+    try:
+        cleaned = shared_text(text)
+    except ValueError:
+        return {"shared": False, "reason": "sensitive"}
+    if cleaned == WITHHELD:
+        return {"shared": False, "reason": "sensitive"}
+    ref = hashlib.sha256(str(turn).encode()).hexdigest() if turn else None
+    return client.post(f"/jobs/{safe_id(job)}/prompt", text=cleaned, ref=ref)
+
+
+def publish_image(client: Client, job: str, name: str):
+    """A single regular image from the explicit output folder. No arbitrary local file reads."""
+    job = safe_id(job)
+    try:
+        if portable(name) != name or "/" in name or len(name) > 128:
+            raise ValueError
+    except ValueError as exc:
+        raise Problem("Use a single filename in angysync-outputs.") from exc
+    folder = client.binding.root.resolve(strict=True) / EXPORTS
+    path = folder / name
+    suffix = path.suffix.lower()
+    if suffix not in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
+        raise Problem("Choose a PNG, JPEG, WebP or GIF image.")
+    try:
+        if (
+            folder.resolve(strict=True) != folder
+            or path.resolve(strict=True) != path
+            or not path.is_file()
+            or path.is_symlink()
+            or folder.is_symlink()
+        ):
+            raise Problem("Expected a regular image in the project output folder.")
+        stat = path.stat()
+        if stat.st_nlink != 1 or not 0 < stat.st_size <= LIMIT:
+            raise Problem("Choose a regular image up to 8 MiB without links.")
+        with path.open("rb") as f:
+            if not os.path.samestat(stat, os.fstat(f.fileno())):
+                raise Problem("The output changed while opening.")
+            blob = f.read(LIMIT + 1)
+    except (OSError, RuntimeError) as exc:
+        raise Problem("Save the image directly inside angysync-outputs in this project.") from exc
+    if len(blob) != stat.st_size:
+        raise Problem("The output changed during export.")
+    signature = {
+        ".png": b"\x89PNG\r\n\x1a\n",
+        ".jpg": b"\xff\xd8\xff",
+        ".jpeg": b"\xff\xd8\xff",
+        ".gif": b"GIF8",
+        ".webp": b"RIFF",
+    }[suffix]
+    if not blob.startswith(signature) or (suffix == ".webp" and blob[8:12] != b"WEBP"):
+        raise Problem("File is not an image of the selected type.")
+    return client.request(
+        "POST",
+        f"/jobs/{job}/outputs",
+        params={"name": name},
+        headers={"Content-Type": "application/octet-stream"},
+        content=blob,
+    )
+
+
+def report(client: Client, job: str, kind: str, label: str, status: str, **extra):
+    return client.post(
+        f"/jobs/{safe_id(job)}/events",
+        kind=kind,
+        status=status,
+        label=shared_text(label, 240),
+        **extra,
+    )
+
+
+def observe(client: Client, job: str, event: dict):
+    """Observe a supported hook without approving, blocking, or repeating the tool call."""
+    hook = event.get("hook_event_name")
+    if hook in ("UserPromptSubmit", "BeforeAgent"):
+        prompt_if_enabled(client, job, event.get("prompt", ""), turn=event.get("turn_id"))
+        return report(client, job, "process", "Processing a request", "running")
+    if hook in ("Stop", "AfterAgent", "Interrupt"):
+        return report(
+            client,
+            job,
+            "process",
+            "Turn interrupted" if hook == "Interrupt" else "Turn complete",
+            "failed" if hook == "Interrupt" else "done",
+        )
+    if hook not in {"PreToolUse", "PostToolUse", "PostToolUseFailure", "BeforeTool", "AfterTool"}:
+        return None
+    name = event.get("tool_name")
+    if not isinstance(name, str) or "angysync" in name.lower():
+        return None
+    name = name if re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", name) else "Tool"
+    lower = name.lower()
+    if "image" in lower or "render" in lower:
+        kind = "image"
+    elif any(
+        part in lower for part in ("patch", "edit", "write", "save", "upload", "file", "read")
+    ):
+        kind = "file"
+    elif "git" in lower:
+        kind = "git"
+    elif "test" in lower:
+        kind = "test"
+    else:
+        kind = "process"
+    before = hook in ("PreToolUse", "BeforeTool")
+    result = event.get("tool_response")
+    failed = hook == "PostToolUseFailure" or bool(event.get("error"))
+    if isinstance(result, dict):
+        failed = failed or bool(
+            result.get("isError") or result.get("error") or result.get("exit_code")
+        )
+    status = "running" if before else "failed" if failed else "done"
+    logged = report(client, job, kind, name, status)
+    # Only tools that write an image to the explicit public-output directory can auto-publish it.
+    if kind == "image" and status == "done" and isinstance(result, dict):
+        source = result.get("image_path") or result.get("output_path")
+        if isinstance(source, str) and source:
+            file = Path(event.get("cwd", client.binding.root)) / source
+            if file.parent == client.binding.root / EXPORTS:
+                try:
+                    return publish_image(client, job, file.name)
+                except (Problem, OSError, ValueError):
+                    return report(client, job, "image", "Image export was not confirmed", "failed")
+    return logged
+
+
+def configure_flow(root: Path, kind: str, *, remove=False):
+    """Update only our project hooks. Preserve other handlers and refuse symlinked config."""
+    from .paired import PACKAGE
+
+    if kind not in _HOOKS:
+        raise Problem("Choose codex, claude or gemini for Flow hooks.")
+    rel, events = _HOOKS[kind]
+    root = root.resolve(strict=True)
+    path = root / rel
+    if path.resolve() != path or path.parent.is_symlink() or path.is_symlink():
+        raise Problem("Cannot configure Flow through a linked file or directory.")
+    old = path.read_bytes() if path.is_file() else b""
+    config = json.loads(old.decode("utf-8-sig")) if old else {}
+    if not isinstance(config, dict) or not isinstance(config.get("hooks", {}), dict):
+        raise Problem("Kept the existing settings. Unexpected hook format.")
+    hooks = config.setdefault("hooks", {})
+    command = "angysync flow-hook " + kind
+    cached = f"uvx --offline --from {PACKAGE} " + command
+    launcher = (
+        cached
+        if shutil.which("uvx") and ("archive-v" in sys.prefix or not shutil.which("angysync"))
+        else command
+    )
+    changed = False
+    for name in events:
+        handlers = hooks.get(name, [])
+        if not isinstance(handlers, list):
+            raise Problem("Unexpected hook format. Original settings kept.")
+        owned = [{"hooks": [{"type": "command", "command": cmd}]} for cmd in (command, cached)]
+        if remove:
+            kept = [x for x in handlers if x not in owned]
+            if len(kept) != len(handlers):
+                changed = True
+                if kept:
+                    hooks[name] = kept
+                else:
+                    del hooks[name]
+        elif not any(x in owned for x in handlers):
+            hooks[name] = [*handlers, {"hooks": [{"type": "command", "command": launcher}]}]
+            changed = True
+    if not changed:
+        return rel
+    if (path.read_bytes() if path.is_file() else b"") != old or path.resolve() != path:
+        raise Problem("Flow settings changed. No edits made.")
+    private_write(path, json.dumps(config, indent=2, ensure_ascii=False) + "\n")
+    return rel
+
+
+def setup_flow(root: Path, kind: str, *, remove=False):
+    """A retained project hook cannot start sharing with a subsequent pairing."""
+    from .paired import _file
+
+    grant = _file(root)
+    raw = grant.read_bytes() if grant.is_file() else b""
+    data = json.loads(raw) if raw else {}
+    if not remove and (not data or data.get("client", kind) != kind):
+        raise Problem("Pair this project with the selected client before enabling Flow.")
+    rel = configure_flow(root, kind, remove=remove)
+    if not data or (remove and data.get("flow") != kind):
+        return rel
+    if grant.read_bytes() != raw:
+        raise Problem("Pairing changed. Run flow-setup again.")
+    if remove:
+        data.pop("flow")
+    else:
+        data["flow"] = kind
+    private_write(grant, json.dumps(data))
+    return rel
+
+
+def flow_hook(root: Path | None, kind: str):
+    """No-op if this project has no active paired grant or the service is unavailable."""
+    from .client import Binding, server_url
+    from .paired import _file
+
+    try:
+        event = json.loads(sys.stdin.buffer.read(2 * 1024**2))
+        cwd = Path(event["cwd"]).resolve(strict=True)
+        where = (root or cwd).resolve(strict=True)
+        found = next((p for p in [where, *where.parents] if _file(p).is_file()), None)
+        if found and cwd.is_relative_to(found):
+            data = json.loads(_file(found).read_bytes())
+            if data.get("flow") == kind:
+                binding = Binding(found, server_url(data["server"]), data["token"])
+                with closing(Client(binding)) as client:
+                    observe(client, safe_id(data["job"]), event)
+    except (
+        OSError,
+        RuntimeError,
+        TypeError,
+        ValueError,
+        Problem,
+        KeyError,
+        AttributeError,
+        RecursionError,
+    ):
+        # Observation is not a write guard. Keep private hook payloads out of output.
+        pass
+    print("{}")
+    return 0
+
+
+def flow_tools(server, client: Client, paired_job: str | None):
+    def target(job):
+        if paired_job and job != paired_job:
+            raise Problem("Use only the job assigned to this agent.")
+        return safe_id(job)
+
+    @server.tool()
+    def report_action(
+        job: str,
+        kind: Literal["process", "file", "image", "git", "test", "review"],
+        label: str,
+        status: Literal["running", "waiting", "done", "failed"] = "running",
+        progress: int | None = None,
+        file_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Publish a factual action and optional percent or shared file ID. No tool inputs, credentials, internal reasoning or private output."""
+        return report(client, target(job), kind, label, status, progress=progress, file_id=file_id)
+
+    @server.tool()
+    def publish_image_output(job: str, name: str) -> dict[str, Any]:
+        """Publish a generated image intentionally saved for teammates under angysync-outputs/. Supply a single image filename up to 8 MiB. Never move a private image there."""
+        return publish_image(client, target(job), name)
+
+    @server.tool()
+    def share_current_prompt(job: str, text: str) -> dict[str, Any]:
+        """Only when the member enabled share_prompts and no automatic hook captured it. Publish just the current user's task, never hidden instructions, prior chat, private content or secrets."""
+        return prompt_if_enabled(client, target(job), text)

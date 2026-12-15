@@ -10,6 +10,7 @@ let lang = preferredLanguage(params.get("lang"));
 let topic = Object.hasOwn(topics, params.get("topic")) ? params.get("topic") : "sponsor";
 let phase = "connecting",
   busy = false,
+  attempt = null,
   receipt = null;
 const t = (source) => translate(lang, source);
 const form = $("proposal");
@@ -119,6 +120,10 @@ form.onsubmit = async (e) => {
   for (const el of form.elements) el.disabled = true;
   render();
   try {
+    // Retry an unconfirmed delivery once per identical form, even after a language change.
+    const payload = JSON.stringify(data);
+    if (attempt !== payload) receipt = null;
+    attempt = payload;
     receipt ||= Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
       n.toString(16).padStart(2, "0"),
     ).join("");
@@ -142,6 +147,7 @@ form.onsubmit = async (e) => {
     const { reference } = await r.json();
     if (!/^[0-9a-f]{24}$/.test(reference)) throw Error();
     $("reference").textContent = "#" + reference;
+    attempt = receipt = null;
     form.reset();
     phase = "sent";
   } catch {

@@ -18,7 +18,9 @@ from . import (
     flow,
     pairing,
     projects,
+    repository,
     room,
+    studio,
     trash,
 )
 from .store import CHUNK_BYTES, DEFAULT_QUOTA, Store
@@ -39,6 +41,7 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
         if request.method in {"POST", "PATCH", "PUT", "DELETE"}:
             # Bound memory ahead of JSON parsing. Streamed unknown-length bodies are unsupported.
             size = request.headers.get("content-length", "0")
+            # JSON editor submissions may include escaped multi-byte text.
             limit = (
                 CHUNK_BYTES
                 if request.method == "PATCH"
@@ -46,6 +49,8 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
                     re.fullmatch(r"/v1/jobs/[0-9a-f]{24}/outputs", request.url.path)
                     and request.headers.get("content-type") == "application/octet-stream"
                 )
+                else 2 * 1024 * 1024
+                if request.url.path == "/v1/studio/save"
                 else 64 * 1024
             )
             if "transfer-encoding" in request.headers or not size.isdecimal() or len(size) > 10:
@@ -83,6 +88,8 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
     app.include_router(pairing.router)
     app.include_router(files.router)
     flow.install(app)
+    app.include_router(studio.router)
+    repository.install(app)
     community.install(app)
     app.include_router(trash.router)
     app.mount(
