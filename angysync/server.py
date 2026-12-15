@@ -54,5 +54,7 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
     app.include_router(room.router)
     app.include_router(coordination.router)
     app.include_router(files.router)
-    app.mount("/", StaticFiles(directory=Path(__file__).parent / "web", html=True), name="dashboard")
+    app.mount(
+        "/", StaticFiles(directory=Path(__file__).parent / "web", html=True), name="dashboard"
+    )
     return app

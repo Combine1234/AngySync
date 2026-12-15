@@ -139,10 +139,8 @@ def bind(args, root: Path):
     server = server_url(args.server)
     secret = ""
     if args.action == "init":
-        if (
-            server == DEFAULT_URL
-            or (args.data is not None
-            and server.startswith("http://127.0.0.1:"))
+        if server == DEFAULT_URL or (
+            args.data is not None and server.startswith("http://127.0.0.1:")
         ):
             secret = admin_key(data_dir(args.data))
         else:

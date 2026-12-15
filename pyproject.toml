@@ -6,6 +6,7 @@ build-backend = "hatchling.build"
 name = "angysync"
 version = "0.1.0a1"
 description = "A shared terminal workspace for people and coding agents"
+readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]

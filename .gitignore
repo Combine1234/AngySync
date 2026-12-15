@@ -10,6 +10,8 @@ __pycache__/
 *.sqlite*
 .angysync/
 angysync-data/
+private-data/
+operator.key
 dist/
 build/
 *.egg-info/

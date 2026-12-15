@@ -1,0 +1,45 @@
+name: Preview checks
+
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.11"
+          - os: windows-latest
+            python: "3.12"
+          - os: ubuntu-latest
+            python: "3.14"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: "0.13.7"
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked
+      - run: uv run --locked ruff check angysync tests scripts
+      - run: uv run --locked ruff format --check angysync tests scripts
+      - run: uv run --locked pytest -q --ignore=tests/test_dashboard.py
+      - run: uv build
+      - name: Browser integration
+        if: matrix.python == '3.14'
+        run: |
+          uv run --locked --group browser playwright install --with-deps chromium
+          uv run --locked --group browser pytest tests/test_dashboard.py -q
+      - name: Container health check
+        if: matrix.python == '3.11'
+        run: |
+          docker compose up -d --build --wait --wait-timeout 120
+          curl -fsS http://127.0.0.1:8844/health
+          curl -fsS http://127.0.0.1:8844/ | grep -q AngySync
+          docker compose down

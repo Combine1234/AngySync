@@ -1,0 +1,77 @@
+# AngySync API · v1
+
+[Home](../README.md) · [Operating a provider](provider.md)
+
+The HTTP server exposes `GET /health` and a machine-readable [OpenAPI schema](http://127.0.0.1:8844/openapi.json). All paths below start with `/v1`. Use the same origin for every member of a workspace. Remote clients must use HTTPS. Times are Unix seconds. IDs are opaque. Error responses use a `detail` field. Request bodies have a 64 KiB limit, except for upload chunks. Send a fixed Content-Length.
+
+## A complete client in Python
+
+Use a member token from the CLI or the browser account panel. This example asks for the token without writing it to the shell history. It posts only a short description, paths and an optional coordination message.
+
+```python
+from getpass import getpass
+from uuid import uuid4
+import httpx
+
+headers = {"Authorization": "Bearer " + getpass("Member token: ").strip()}
+with httpx.Client(base_url="http://127.0.0.1:8844/v1/", headers=headers) as api:
+    state = api.get("state").raise_for_status().json()
+    print(state["room"]["name"], state["jobs"])
+    job = api.post("jobs", json={
+        "title": "Review cart rounding", "agent": "Example", "ref": uuid4().hex
+    }).raise_for_status().json()
+    prefix = "jobs/" + job["id"]
+    try:
+        result = api.post(prefix + "/claim", json={
+            "paths": ["src/cart.py"], "atomic": True
+        }).raise_for_status().json()
+        if result["ok"]:
+            print("Granted", result["acquired"])
+        else:
+            print("Wait", result["blocked"])
+            print(api.get("inbox", params={"job": job["id"]}).raise_for_status().json())
+    finally:
+        api.post(prefix + "/finish").raise_for_status()
+```
+
+## Identity and messaging
+
+| Request | Contract |
+| --- | --- |
+| `POST /workspaces` | Operator bearer key. JSON `{"name":"Studio","display":"Mai"}`. Returns the owner's `id`, `token`, `room`, `role`, `display` and workspace `name` once. |
+| `POST /invites` | Owner bearer. Returns `invite` and `expires`. The invite expires in an hour or when used. |
+| `POST /join` | No bearer. JSON `{"invite":"…","display":"Beam"}`. Returns a new member token once. |
+| `DELETE /members/{member_id}` | Owner only. Revoke the member and invalidate active reservations. Already downloaded data cannot be recalled. |
+| `GET /state` | Caller identity, members, room, active jobs, live leases, server time and storage usage. |
+| `POST /messages` | JSON `{"text":"Use grandTotal in cents","to":null}`. Use a member ID instead of null for a direct message. Up to 2,000 characters on one line. |
+| `GET /messages` | Latest 60 visible messages by default. Send `after=CURSOR` to read forward. Use `limit` from 1 to 200. Keep the last returned cursor to reconnect. |
+
+Except for provisioning and joining, use `Authorization: Bearer MEMBER_TOKEN`. The server derives the workspace from the member. It never accepts a client-selected workspace for data operations. Names are unique among active members of one workspace. Direct messages are visible through the API only to sender and recipient. They are not end-to-end encrypted.
+
+## Jobs, conflicts and handoffs
+
+| Request | Contract |
+| --- | --- |
+| `POST /jobs` | `{"title":"Build cart","agent":"Codex","ref":"turn-42"}`. Register early. The optional per-member ref is an idempotency key. A fresh human request needs a fresh ref. Returns `id` and workspace-local `seq`. |
+| `POST /jobs/{job}/plan` | `{"role":"Backend","title":"Calculate totals"}`. Publish a short summary without changing prompt order. |
+| `POST /jobs/{job}/claim` | `{"paths":["a","b"],"atomic":true}`. Up to 128 paths. Returns `ok`, `acquired` and `blocked`. Use `atomic:false` for independent edits only. |
+| `GET /inbox` | Live conflicts grouped by job pair, ended waits and pending offers. Use `?job=ID` to limit decisions to the caller's job. Account-wide handoffs are omitted when filtered. |
+| `POST /jobs/{job}/heartbeat` | `{"leases":["LEASE_ID"]}`. Renew only the listed live lease IDs for 120 seconds. Confirm that the response includes each expected ID in `renewed`. |
+| `POST /jobs/{job}/release` | Same input as heartbeat. Release named lease IDs without closing the job. |
+| `POST /jobs/{job}/finish` | Release reservations, clear outgoing waits and close the job. Repeated finish is safe. |
+| `POST /handoffs` | `{"lease":"LEASE_ID","to":"MEMBER_ID"}`. The current holder remains responsible until acceptance or expiry. |
+| `POST /handoffs/{offer}/accept` | Recipient only. Send `{"checked":true}` after checking the local copy. Returns a new job and lease. Old lease IDs are invalid. |
+
+A busy claim intentionally returns HTTP 200 with `ok:false`. Only the `acquired` entries grant permission. A failed atomic batch grants no new paths. Read-only work needs no reservation. All members must agree on matching project roots. Path comparison uses slash separators, Unicode normalization and case folding. The service treats a whole file as a unit, even across Git branches.
+
+The first committed claim holds the path. The larger registration sequence in the conflicting pair receives the human notification, including when that member already holds the lease. For example, job 42 can claim faster than job 41. Job 41 receives a machine-readable busy result and job 42 sees a decision in the inbox. Job 43, unrelated, sees neither alert. The inbox shows current state, not a durable history of every past collision. A released wait means the earlier lease ended. Recheck files and reserve again.
+
+## Versioned file transfer
+
+1. Read `GET /files?path=assets%2Fscene.blend`. Versions are newest first. Review the latest before updating. Omit `path` to get one latest version per path. Page with `limit` (1–500) and `skip`.
+2. Compute the full SHA-256 locally. Send `POST /uploads` with `path`, `size` in bytes, lowercase hexadecimal `sha256`, `base` (0 for new, otherwise the reviewed integer version) and optional 7–64 digit hex Git `revision`. The reply includes `id`, `offset`, `chunk_bytes` and `expires`. Repeating identical metadata as the same member resumes the upload.
+3. Send `PATCH /uploads/{id}` with `Content-Type: application/octet-stream`, `Upload-Offset: N` and up to 8 MiB of bytes. Wait for the returned `offset` before advancing. After a lost response, repeat step 2 instead of guessing. Do not send parallel chunks for a single upload.
+4. Send `POST /uploads/{id}/complete`. Allow time to hash the entire file. Only a matching hash, current base and no competing member's reservation allow publication. The result includes an immutable `id`, path, author, version, digest and size.
+5. Download via `GET /files/{id}` using a member bearer token. Range requests are supported. Verify the complete file against the metadata `sha256` before replacing any local work. `GET /uploads` and `DELETE /uploads/{id}` list and cancel the caller's pending transfers.
+
+Typical failures are 401 for invalid membership, 403 for missing permission or invalid invitation, 404 for inaccessible objects, 409 for stale base or offset, 413 for size or quota, 422 for invalid data or checksum and 507 for storage failure. Never silently retry a stale-base publication with a newer version number.

@@ -1,0 +1,9 @@
+**
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!angysync/
+!angysync/**
+**/__pycache__/
+**/*.pyc
