@@ -1,9 +1,17 @@
 import { api } from "./api.js";
 import { button, el, modal } from "./ui.js";
 import { questionnaire } from "./survey/questions.js";
+import { inquiries } from "./requests.js";
 
 const email = "thanawatsukamporn@gmail.com";
 const officialSurvey = "https://angysync.robotarn.org/survey/";
+const contactSettings = fetch("/v1/contact", {
+  credentials: "omit",
+  redirect: "error",
+  cache: "no-store",
+})
+  .then((r) => (r.ok ? r.json() : null))
+  .catch(() => null);
 const language = () => (document.documentElement.lang.startsWith("th") ? "th" : "en");
 const t = (en, th) => (language() === "th" ? th : en);
 const settings = fetch("/v1/community", {
@@ -30,6 +38,17 @@ function link(href, text, cls = "") {
     a.target = "_blank";
     a.rel = "noopener noreferrer";
   }
+  return a;
+}
+
+function workLink() {
+  const a = link("/sponsor/", t("Sponsor or hire us ↗", "สนับสนุนหรือติดต่องาน ↗"), "work-link");
+  contactSettings.then((options) => {
+    const url = new URL("/sponsor/", options?.open === false ? officialSurvey : location.origin);
+    url.searchParams.set("lang", language());
+    a.href = url.href;
+    a.title = url.hostname;
+  });
   return a;
 }
 
@@ -113,7 +132,18 @@ function team(ctx) {
   contact.append(
     el("h3", "", t("Work & partnerships", "ติดต่องานและความร่วมมือ")),
     link("mailto:" + email, email, "team-email"),
+    workLink(),
   );
+  contactSettings.then(async (config) => {
+    if (!config?.open || ctx?.getState().role !== "owner" || !panel.isConnected) return;
+    const page = await api("/contact/inbox").catch(() => null);
+    if (page && panel.isConnected)
+      contact.append(
+        button(t("Partnership inbox", "กล่องรับเรื่อง") + " (" + page.open + ")", () =>
+          inquiries(),
+        ),
+      );
+  });
   const survey = el("section");
   const formLink = surveyLink();
   const actions = el("div", "team-survey-actions");
@@ -178,6 +208,6 @@ export function communityBar(ctx = null) {
   const bar = el("footer", "community-bar");
   const about = button("", () => team(ctx), "team-link");
   about.append(logo(), el("span", "", t("Team & contact", "ทีมและการติดต่อ")));
-  bar.append(about, surveyLink());
+  bar.append(about, workLink(), surveyLink());
   return bar;
 }

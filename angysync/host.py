@@ -297,7 +297,12 @@ def run_host(args):
             private_write(runtime, json.dumps({"instance": instance, "port": args.port}))
             worker = threading.Thread(target=control, daemon=True)
             worker.start()
-            print(f"AngySync · {name} · {url} · {args.quota_gib} GiB", flush=True)
+            size = (
+                f"{app.state.store.quota / 1e9:g} GB per workspace"
+                if app.state.store.hosted
+                else f"{args.quota_gib} GiB"
+            )
+            print(f"AngySync · {name} · {url} · {size}", flush=True)
             print("Owner dashboard: angysync --local open", flush=True)
             print("Live terminal: angysync --local map --watch", flush=True)
             print("Stop: Ctrl+C or angysync host --stop", flush=True)

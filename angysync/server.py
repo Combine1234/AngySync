@@ -1,5 +1,6 @@
 """AngySync HTTP entry point. A data directory belongs to one running provider."""
 
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -14,6 +15,7 @@ from . import (
     coordination,
     exchanges,
     files,
+    flow,
     pairing,
     projects,
     room,
@@ -36,7 +38,15 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
         if request.method in {"POST", "PATCH", "PUT", "DELETE"}:
             # Bound memory ahead of JSON parsing. Streamed unknown-length bodies are unsupported.
             size = request.headers.get("content-length", "0")
-            limit = CHUNK_BYTES if request.method == "PATCH" else 64 * 1024
+            limit = (
+                CHUNK_BYTES
+                if request.method == "PATCH"
+                or (
+                    re.fullmatch(r"/v1/jobs/[0-9a-f]{24}/outputs", request.url.path)
+                    and request.headers.get("content-type") == "application/octet-stream"
+                )
+                else 64 * 1024
+            )
             if "transfer-encoding" in request.headers or not size.isdecimal() or len(size) > 10:
                 return JSONResponse({"detail": "A fixed content length is required"}, 411)
             if int(size) > limit:
@@ -46,7 +56,7 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+            "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
         )
         return response
 
@@ -71,6 +81,7 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
     app.include_router(exchanges.router)
     app.include_router(pairing.router)
     app.include_router(files.router)
+    flow.install(app)
     community.install(app)
     app.mount(
         "/", StaticFiles(directory=Path(__file__).parent / "web", html=True), name="dashboard"

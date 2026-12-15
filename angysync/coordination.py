@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import AfterValidator, Field, field_validator
 
+from .flow import record
 from .paths import key, portable, public_text
 from .room import Body, Name
 from .store import LEASE_SECONDS, Auth, Session, new_id
@@ -238,6 +239,26 @@ def claim(job_id: str, body: Claim, access: Auth):
         acquired = []
         if not (body.atomic and blocked):
             acquired = [reserve(s, job_id, path, lease) for path, lease in free.values()]
+            new = [path for path, lease in free.values() if not lease]
+            if new:
+                record(
+                    s,
+                    "file",
+                    "Reserved " + str(len(new)) + (" file" if len(new) == 1 else " files"),
+                    job=job_id,
+                    detail="\n".join(new)[:6000],
+                    origin="workspace",
+                )
+        if blocked:
+            record(
+                s,
+                "file",
+                "Waiting for a file reservation",
+                job=job_id,
+                status="waiting",
+                detail="\n".join(item["path"] for item in blocked)[:6000],
+                origin="workspace",
+            )
         return {"acquired": acquired, "blocked": blocked, "ok": not blocked}
 
 

@@ -43,6 +43,13 @@ export function workDialogs(ctx) {
             ...labels,
           }));
         remember(task.id);
+        if (promptText?.value.trim()) {
+          const result = await post("/jobs/" + task.id + "/prompt", {
+            text: promptText.value.trim(),
+            ref,
+          });
+          if (!result.shared) toast("This prompt was kept private.");
+        }
         if (paths.length) {
           let result;
           try {
@@ -70,6 +77,7 @@ export function workDialogs(ctx) {
         else navigate("work");
       },
     );
+    let promptText;
     const title = job
       ? null
       : field("What are you working on?", "text", {
@@ -77,6 +85,15 @@ export function workDialogs(ctx) {
           maxLength: 240,
           placeholder: "Build the cart summary",
         });
+    if (!job && getState().share_prompts) {
+      const shared = el("label", "", "Prompt visible to this workspace (optional)");
+      promptText = el("textarea");
+      promptText.maxLength = 6000;
+      promptText.rows = 3;
+      promptText.placeholder = "Do not include credentials or private information.";
+      shared.append(promptText);
+      fields.append(shared);
+    }
     const files = field("File paths · one per line", "textarea", {
       placeholder: "src/cart.ts\nassets/cart.blend",
       required: !!job,

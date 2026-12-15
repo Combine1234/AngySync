@@ -1,5 +1,5 @@
 import { accountToken, api, projectAccess, switchProject } from "./api.js";
-import { $, button, el, field, icon, modal } from "./ui.js";
+import { $, button, bytes, el, field, icon, modal } from "./ui.js";
 
 export const projectList = async () =>
   (await api("/projects", "GET", null, accountToken())).projects;
@@ -80,7 +80,7 @@ export async function projectMenu(state) {
   const status = el("p", "small", "Loading projects…");
   fields.append(status);
   try {
-    const entries = await projectList();
+    const { projects: entries, slots } = await api("/projects", "GET", null, accountToken());
     if (!status.isConnected) return;
     const actions = el("div", "project-actions");
     const create = button("Create project", () => createProject(entries[0].display), "primary");
@@ -89,6 +89,35 @@ export async function projectMenu(state) {
     join.prepend(icon("login"));
     actions.append(create, join);
     fields.replaceChildren(actions);
+    if (slots) {
+      const size = slots.bytes === 2_000_000_000 ? "2 GB" : bytes(slots.bytes);
+      const full = slots.used >= slots.max;
+      create.disabled = join.disabled = full || !slots.primary;
+      const bar = el("section", "workspace-limits");
+      const text = el("div");
+      text.append(
+        el("strong", "", slots.used + " / " + slots.max + " workspaces"),
+        el("span", "", size + " each"),
+      );
+      const meter = el("progress");
+      meter.max = slots.max;
+      meter.value = slots.used;
+      meter.setAttribute("aria-label", "Workspace slots");
+      bar.append(
+        text,
+        meter,
+        el(
+          "p",
+          "small",
+          !slots.primary
+            ? "Manage workspaces from your primary account."
+            : full
+              ? "All slots are in use. Joined projects also count."
+              : "Your home and joined projects each use one slot.",
+        ),
+      );
+      fields.prepend(bar);
+    }
     const list = el("div", "project-list");
     if (entries.length > 5) {
       const search = field("Search projects", "search", { placeholder: "Name or role" });
@@ -134,6 +163,28 @@ export async function projectMenu(state) {
         icon(current ? "check" : "chevron"),
       );
       list.append(row);
+      if (slots?.primary && project.role === "member" && project.id !== entries[0].id && !current) {
+        const leave = button(
+          "Leave",
+          async () => {
+            if (
+              !confirm(
+                "Leave " +
+                  project.name +
+                  "? Your tasks will end. Shared files will stay, and you’ll need a new invitation to return.",
+              )
+            )
+              return;
+            await api("/projects/" + project.room + "/leave", "POST", {}, accountToken());
+            return projectMenu(state);
+          },
+          "text leave-workspace",
+        );
+        leave.setAttribute("aria-label", "Leave " + project.name);
+        const group = el("div", "joined-project");
+        group.append(row, leave);
+        list.append(group);
+      }
     }
     fields.append(
       el(

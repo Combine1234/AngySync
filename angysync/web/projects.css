@@ -9,6 +9,42 @@
 .project-row:hover {
   background: var(--hover);
 }
+.workspace-limits {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.workspace-limits > div,
+.joined-project {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.workspace-limits span {
+  font-size: 13px;
+  color: #91dece;
+}
+.workspace-limits progress {
+  margin: 0;
+  width: 100%;
+  height: 5px;
+}
+#fields .workspace-limits p {
+  margin: 0;
+}
+.project-actions button:disabled {
+  opacity: 0.44;
+  cursor: default;
+}
+.joined-project .project-row {
+  min-width: 0;
+  flex: 1;
+}
+.leave-workspace {
+  font-size: 13px;
+  color: var(--muted);
+}
 .project-info {
   flex: 1;
   min-width: 0;

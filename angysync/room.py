@@ -9,7 +9,17 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from .paths import public_text
-from .store import BRIDGE_SECONDS, INVITE_SECONDS, LEASE_SECONDS, Auth, Store, digest, issue, new_id
+from .store import (
+    BRIDGE_SECONDS,
+    INVITE_SECONDS,
+    LEASE_SECONDS,
+    Auth,
+    Session,
+    Store,
+    digest,
+    issue,
+    new_id,
+)
 
 router = APIRouter(prefix="/v1", tags=["Workspace"])
 Name = Annotated[str, Field(min_length=1, max_length=64), AfterValidator(public_text)]
@@ -107,6 +117,20 @@ def join(body: Join, request: Request):
         return add_member(db, redeem(db, body.invite, store.clock()), body.display, "member")
 
 
+def end_membership(s: Session, member_id: str):
+    s.db.execute("UPDATE members SET revoked=? WHERE id=?", (s.now, member_id))
+    s.db.execute("UPDATE jobs SET ended=? WHERE member=? AND ended IS NULL", (s.now, member_id))
+    s.db.execute(
+        "DELETE FROM leases WHERE job IN (SELECT id FROM jobs WHERE member=?)", (member_id,)
+    )
+    s.db.execute(
+        "DELETE FROM waits WHERE requester IN (SELECT id FROM jobs WHERE member=?)",
+        (member_id,),
+    )
+    s.db.execute("DELETE FROM offers WHERE recipient=?", (member_id,))
+    s.db.execute("UPDATE uploads SET expires=? WHERE member=?", (s.now, member_id))
+
+
 @router.delete("/members/{member_id}")
 def revoke(member_id: str, access: Auth):
     with access.session(write=True) as s:
@@ -114,17 +138,7 @@ def revoke(member_id: str, access: Auth):
         s.find_member(member_id)
         if s.member == member_id:
             raise HTTPException(409, "The workspace owner cannot revoke themselves")
-        s.db.execute("UPDATE members SET revoked=? WHERE id=?", (s.now, member_id))
-        s.db.execute("UPDATE jobs SET ended=? WHERE member=? AND ended IS NULL", (s.now, member_id))
-        s.db.execute(
-            "DELETE FROM leases WHERE job IN (SELECT id FROM jobs WHERE member=?)", (member_id,)
-        )
-        s.db.execute(
-            "DELETE FROM waits WHERE requester IN (SELECT id FROM jobs WHERE member=?)",
-            (member_id,),
-        )
-        s.db.execute("DELETE FROM offers WHERE recipient=?", (member_id,))
-        s.db.execute("UPDATE uploads SET expires=? WHERE member=?", (s.now, member_id))
+        end_membership(s, member_id)
         return {"revoked": member_id}
 
 
@@ -165,6 +179,8 @@ def state(access: Auth):
             "public_url": s.store.public_url,
             "me": s.member,
             "role": s.role,
+            "share_prompts": s.shares_prompts(),
+            "hosted": s.store.hosted,
             "members": list(map(dict, members)),
             "jobs": list(map(dict, jobs)),
             "questions": questions,

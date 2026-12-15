@@ -17,6 +17,7 @@ owner.pending
 tunnel.token
 cloudflare-tunnel.json
 community.json
+hosted.enabled
 dist/
 build/
 *.egg-info/

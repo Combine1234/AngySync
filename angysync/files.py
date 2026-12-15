@@ -191,6 +191,9 @@ def complete(uid: str, access: Auth):
             return dict(existing)
         row = owned(s, uid)
         check_base(s, row["path_key"], row["base"])
+        if s.store.hosted:
+            # Recheck reservations made before an operator lowered the limit.
+            s.store.check_quota(s.db, s.room, 0, s.now)
         s.db.execute(
             """INSERT INTO files(id,room,member,path,path_key,size,sha256,version,revision,created)
                SELECT id,room,member,path,path_key,size,sha256,base+1,revision,? FROM uploads WHERE id=?""",

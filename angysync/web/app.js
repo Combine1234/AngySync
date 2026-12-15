@@ -276,7 +276,9 @@ function rail() {
       " · Review inbox →";
   }
   const { used, reserved, quota } = state.storage;
-  $("used").textContent = quota ? bytes(used + reserved) + " / " + bytes(quota) : "Off";
+  $("used").textContent = quota
+    ? bytes(used + reserved) + " / " + (quota === 2_000_000_000 ? "2 GB" : bytes(quota))
+    : "Off";
   $("meter").value = quota ? (used + reserved) / quota : 0;
   $("people").replaceChildren();
   for (const user of state.members.filter((m) => m.id !== state.me)) {
@@ -536,6 +538,7 @@ async function sync() {
     files,
     pending,
     state.storage,
+    state.share_prompts,
     direct,
     [...unread],
   ]);

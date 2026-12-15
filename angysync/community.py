@@ -8,6 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from pydantic import Field, field_validator
 
+from . import contact
 from .room import Body
 from .store import Auth, Store, check_browser, digest
 
@@ -59,8 +60,10 @@ def install(app: FastAPI) -> None:
     """Only an operator with access to the private data directory can open a survey."""
     store: Store = app.state.store
     app.state.survey_owner = None
+    app.state.contact_owner = None
     app.state.donation_url = None
     app.include_router(router)
+    app.include_router(contact.router)
     try:
         config = json.loads((store.root / "community.json").read_text(encoding="utf-8-sig"))
     except FileNotFoundError:
@@ -72,6 +75,7 @@ def install(app: FastAPI) -> None:
         return
     if not isinstance(config, dict):
         return
+    contact.configure(app, config.get("contact_owner"))
     handle = config.get("ko_fi")
     if isinstance(handle, str) and re.fullmatch(r"[a-zA-Z0-9_]{1,40}", handle):
         app.state.donation_url = "https://ko-fi.com/" + handle

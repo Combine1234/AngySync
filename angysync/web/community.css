@@ -78,6 +78,66 @@
   color: var(--link);
   text-underline-offset: 4px;
 }
+.team-panel .work-link {
+  display: block;
+  width: fit-content;
+  margin-top: 11px;
+  color: #83e5d6;
+  text-decoration: none;
+}
+.team-panel .work-link + button {
+  margin-top: 12px;
+}
+#modal:has(.partnership-inbox) {
+  width: min(94%, 620px);
+}
+.partnership-inbox {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.partnership-inbox details {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.partnership-inbox summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: 540;
+  line-height: 1.6;
+}
+.partnership-inbox small,
+.partnership-inbox code {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.partnership-inbox code {
+  font-family: var(--mono);
+}
+.partnership-inbox a {
+  display: inline-block;
+  margin-top: 14px;
+  color: var(--link);
+}
+.inquiry-tabs {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.partnership-inbox details .inquiry-tabs {
+  margin-top: 15px;
+}
+#fields .inquiry-message {
+  white-space: pre-wrap;
+  font-size: 15px;
+  color: var(--ink);
+  margin: 14px 0;
+  line-height: 1.6;
+}
 .team-panel .survey-link {
   color: #83e5d6;
   text-decoration: none;

@@ -2,6 +2,7 @@
 
 import hashlib
 import secrets
+import shutil
 import sqlite3
 import time
 from collections.abc import Iterator
@@ -20,6 +21,8 @@ INVITE_SECONDS = 3600
 UPLOAD_SECONDS = 86400
 CHUNK_BYTES = 8 * 1024 * 1024
 DEFAULT_QUOTA = 20 * 1024**3
+HOSTED_BYTES = 2_000_000_000
+HOSTED_WORKSPACES = 3
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS rooms(
@@ -34,6 +37,9 @@ CREATE TABLE IF NOT EXISTS project_links(
  account TEXT NOT NULL REFERENCES members, member TEXT PRIMARY KEY REFERENCES members
 );
 CREATE INDEX IF NOT EXISTS by_account ON project_links(account);
+CREATE TABLE IF NOT EXISTS prompt_settings(
+ member TEXT PRIMARY KEY REFERENCES members, enabled INTEGER NOT NULL, updated REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS project_roots(
  room TEXT PRIMARY KEY REFERENCES rooms, root TEXT NOT NULL REFERENCES rooms
 );
@@ -144,6 +150,8 @@ CREATE TABLE IF NOT EXISTS files(
  path TEXT NOT NULL, path_key TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL,
  version INTEGER NOT NULL, revision TEXT, created REAL NOT NULL, UNIQUE(room,path_key,version)
 );
+CREATE INDEX IF NOT EXISTS by_file_room ON files(room,created);
+CREATE INDEX IF NOT EXISTS by_upload_room ON uploads(room,expires);
 """
 
 
@@ -168,7 +176,10 @@ class Store:
         self.objects = self.root / "objects"
         self.objects.mkdir(exist_ok=True, mode=0o700)
         self.admin_digest = digest(admin_key)
-        self.quota = quota
+        # The operator enables the hosted policy in the private data directory.
+        # A frontend flag, project switch or a CLI restart cannot raise these caps.
+        self.hosted = (self.root / "hosted.enabled").is_file()
+        self.quota = min(HOSTED_BYTES, quota) if self.hosted else quota
         self.demo_agents = False
         self.public_url: str | None = None
         self.clock = time.time
@@ -198,6 +209,22 @@ class Store:
         return row[0] if row else room
 
     def check_quota(self, db: sqlite3.Connection, room: str, size: int, now: float):
+        if self.hosted:
+            usage = self.usage(db, room)
+            if not self.quota or size + usage["used"] + usage["reserved"] > self.quota:
+                raise HTTPException(
+                    413,
+                    "This workspace has insufficient storage. All versions and pending uploads count.",
+                )
+            # Reserve the outstanding bytes across this disk, even for parallel uploads.
+            pending = db.execute(
+                "SELECT coalesce(sum(size-offset),0) FROM uploads WHERE expires>?", (now,)
+            ).fetchone()[0]
+            if shutil.disk_usage(self.objects).free < pending + size + 512 * 1024**2:
+                raise HTTPException(
+                    507, "This host has insufficient free space. Contact the operator."
+                )
+            return
         # Projects draw from their original provider workspace's budget. Do not
         # disclose other projects' file counts or usage in the member dashboard.
         root = self.storage_root(db, room)
@@ -217,7 +244,8 @@ class Store:
             "SELECT coalesce(sum(size),0) FROM files WHERE room=?", (room,)
         ).fetchone()[0]
         reserved = db.execute(
-            "SELECT coalesce(sum(size),0) FROM uploads WHERE room=?", (room,)
+            "SELECT coalesce(sum(size),0) FROM uploads WHERE room=? AND expires>?",
+            (room, self.clock()),
         ).fetchone()[0]
         return {"used": used, "reserved": reserved, "quota": self.quota}
 
@@ -230,6 +258,13 @@ class Session:
     member: str
     role: str
     now: float
+
+    def shares_prompts(self):
+        return bool(
+            self.db.execute(
+                "SELECT 1 FROM prompt_settings WHERE member=? AND enabled=1", (self.member,)
+            ).fetchone()
+        )
 
     def owner_only(self):
         if self.role != "owner":
@@ -276,6 +311,9 @@ class Access:
         if self.job == row["paired_job"] and self.route in {
             "/v1/inbox",
             "/v1/jobs/{job_id}/plan",
+            "/v1/jobs/{job_id}/prompt",
+            "/v1/jobs/{job_id}/events",
+            "/v1/jobs/{job_id}/outputs",
             "/v1/jobs/{job_id}/claim",
             "/v1/jobs/{job_id}/heartbeat",
             "/v1/jobs/{job_id}/release",
