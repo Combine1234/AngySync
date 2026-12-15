@@ -396,7 +396,7 @@ async function sync() {
   messages = messages.concat(page.messages).slice(-500);
   const sig = JSON.stringify([
     state.members,
-    state.jobs.map((j) => j.id),
+    state.jobs.map((j) => [j.id,j.title]),
     state.leases.map((l) => l.id),
     inbox,
     files,

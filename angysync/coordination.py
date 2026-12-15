@@ -20,6 +20,11 @@ class Job(Body):
     ref: str | None = Field(None, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
 
 
+class Plan(Body):
+    title: Title
+    role: Name
+
+
 class Claim(Body):
     paths: list[Relative] = Field(min_length=1, max_length=128)
     atomic: bool = True
@@ -41,11 +46,11 @@ class Accept(Body):
 def begin(s: Session, body: Job) -> dict:
     if body.ref:
         row = s.db.execute(
-            "SELECT id,seq,ended,title,agent FROM jobs WHERE member=? AND ref=?",
+            "SELECT id,seq,ended,agent FROM jobs WHERE member=? AND ref=?",
             (s.member, body.ref),
         ).fetchone()
         if row:
-            if row["ended"] is not None or (row["title"], row["agent"]) != (body.title, body.agent):
+            if row["ended"] is not None or row["agent"] != body.agent:
                 raise HTTPException(409, "Reference belongs to a different or completed job")
             return {"id": row["id"], "seq": row["seq"]}
     job = new_id()
@@ -65,6 +70,16 @@ def start(body: Job, access: Auth):
     """Register a short, shareable plan before deciding which files to edit."""
     with access.session(write=True) as s:
         return begin(s, body)
+
+
+@router.post("/jobs/{job_id}/plan")
+def plan(job_id: str, body: Plan, access: Auth):
+    """Describe existing work without allocating a new prompt sequence."""
+    with access.session(write=True) as s:
+        job = s.job(job_id)
+        title = f"{body.role} · {body.title}"
+        s.db.execute("UPDATE jobs SET title=?,last_seen=? WHERE id=?", (title, s.now, job_id))
+        return {"id": job_id, "seq": job["seq"], "title": title}
 
 
 def reserve(s: Session, job: str, path: str, lease_id: str | None = None) -> dict:
@@ -88,11 +103,12 @@ def claim(job_id: str, body: Claim, access: Auth):
     with access.session(write=True) as s:
         job = s.job(job_id)
         s.db.execute("UPDATE jobs SET last_seen=? WHERE id=?", (s.now, job_id))
-        free, blocked = {}, []
+        free, blocked, seen = {}, [], set()
         for path in body.paths:
             path_key = key(path)
-            if path_key in free or any(key(b["path"]) == path_key for b in blocked):
+            if path_key in seen:
                 continue
+            seen.add(path_key)
             current = s.db.execute(
                 """SELECT l.*, j.member,j.title,j.seq,m.display FROM leases l
                    JOIN jobs j ON j.id=l.job JOIN members m ON m.id=j.member
@@ -258,6 +274,10 @@ def accept(offer_id: str, body: Accept, access: Auth):
         if not row:
             raise HTTPException(404, "Offer expired or not addressed to this member")
         job = begin(s, Job(title="Handoff: " + row["path"][:220]))
+        s.db.execute(
+            "DELETE FROM waits WHERE lease=? AND requester IN (SELECT id FROM jobs WHERE member=?)",
+            (row["id"], s.member),
+        )
         s.db.execute("DELETE FROM leases WHERE id=?", (row["id"],))
         lease = reserve(s, job["id"], row["path"])
         return {"job": job["id"], "lease": lease}

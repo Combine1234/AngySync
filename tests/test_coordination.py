@@ -49,6 +49,37 @@ def test_reversed_order_only_notifies_later_prompt(api, team):
     assert claim(api, a, first, ["src/Total.py"])["acquired"]
 
 
+def test_agent_can_describe_hook_job_without_changing_prompt_order(api, team):
+    a, b, _ = team
+    first = start(api, a, "Codex guarded edit", ref="hook-1", agent="Codex")
+    second = start(api, b)
+    path = f"/v1/jobs/{first}/plan"
+    body = {"title": "Cart API", "role": "Backend"}
+    assert api.post(path, headers=auth(b["token"]), json=body).status_code == 404
+    api.post(path, headers=auth(a["token"]), json=body).raise_for_status()
+    state = api.get("/v1/state", headers=auth(b["token"])).json()
+    assert state["jobs"][0]["title"] == "Backend · Cart API"
+    assert start(api, a, "Codex guarded edit", ref="hook-1", agent="Codex") == first
+    claim(api, b, second, ["cart.py"])
+    claim(api, a, first, ["cart.py"])
+    assert inbox(api, b)["conflicts"][0]["holding"]
+
+
+def test_accept_clears_prior_wait_for_same_recipient(api, team):
+    a, b, _ = team
+    first = start(api, a)
+    second = start(api, b)
+    lease = claim(api, a, first, ["one"])["acquired"][0]["id"]
+    claim(api, b, second, ["one"])
+    offer = api.post(
+        "/v1/handoffs", headers=auth(a["token"]), json={"to": b["id"], "lease": lease}
+    ).json()
+    api.post(
+        "/v1/handoffs/" + offer["id"] + "/accept", headers=auth(b["token"]), json={"checked": True}
+    ).raise_for_status()
+    assert not inbox(api, b)["available"]
+
+
 def test_atomic_no_partial_and_release(api, team):
     a, b, c = team
     ja, jb, jc = start(api, a), start(api, b), start(api, c)
