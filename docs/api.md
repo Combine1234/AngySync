@@ -41,12 +41,18 @@ with httpx.Client(base_url="http://127.0.0.1:8844/v1/", headers=headers) as api:
 | `POST /workspaces` | Operator bearer key. JSON `{"name":"Studio","display":"Mai"}`. Returns the owner's `id`, `token`, `room`, `role`, `display` and workspace `name` once. |
 | `POST /invites` | Owner bearer. Returns `invite` and `expires`. The invite expires in an hour or when used. |
 | `POST /join` | No bearer. JSON `{"invite":"…","display":"Beam"}`. Returns a new member token once. |
+| `GET /projects` | Original member bearer. Returns the home membership first and active linked memberships, without tokens. |
+| `POST /projects` | Member bearer. JSON `{"name":"Orbit"}`. Creates a private project with the caller as owner under the original storage quota. Returns a project membership and token. |
+| `POST /projects/join` | Member bearer. JSON `{"invite":"join_…","display":"Beam"}`. Links a project using the same one-use invitation as `/join`. Duplicate membership or display name rolls back redemption. |
+| `POST /projects/{room}/open` | Original member bearer. Returns the linked membership and its token. Returns 404 for an inaccessible room. Use the returned bearer for that project's files, jobs, agent pairing and messages. |
 | `DELETE /members/{member_id}` | Owner only. Revoke the member and invalidate active reservations. Already downloaded data cannot be recalled. |
 | `GET /state` | Caller identity, members, room, active jobs, live leases, server time, storage, pending question count, `demo_agents` and the optional tunnel `public_url`. Jobs include optional source/device/model/mode labels and a `bridge` flag for a check-in within 20 seconds. |
 | `POST /messages` | JSON `{"text":"Use grandTotal in cents","to":null}`. Use a member ID instead of null for a direct message. Up to 2,000 characters on one line. |
 | `GET /messages` | Latest 60 visible messages by default. Send `after=CURSOR` to read forward. Use `limit` from 1 to 200. Keep the last returned cursor to reconnect. |
 
-Except for provisioning and joining, use `Authorization: Bearer MEMBER_TOKEN`. The server derives the workspace from the member. It never accepts a client-selected workspace for data operations. Names are unique among active members of one workspace. Direct messages are visible through the API only to sender and recipient. They are not end-to-end encrypted.
+Except for provisioning and anonymous joining, use `Authorization: Bearer MEMBER_TOKEN`. The server derives the workspace from the member. It never accepts a client-selected workspace for data operations. Names are unique among active members of one workspace. Direct messages are visible through the API only to sender and recipient. They are not end-to-end encrypted.
+
+Keep your original token private. It can reopen every project you linked through it. A linked project token cannot open its parent or siblings. Membership and revocation are per room. Use a scoped agent link for a single task. A merge reads an immutable source file using its own bearer and uses the upload protocol with the reviewed destination version and destination bearer.
 
 ## Jobs, conflicts and handoffs
 

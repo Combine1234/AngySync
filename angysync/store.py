@@ -29,6 +29,14 @@ CREATE TABLE IF NOT EXISTS members(
  display_key TEXT NOT NULL, role TEXT NOT NULL, digest TEXT UNIQUE NOT NULL, revoked REAL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS active_name ON members(room,display_key) WHERE revoked IS NULL;
+CREATE TABLE IF NOT EXISTS project_links(
+ account TEXT NOT NULL REFERENCES members, member TEXT PRIMARY KEY REFERENCES members
+);
+CREATE INDEX IF NOT EXISTS by_account ON project_links(account);
+CREATE TABLE IF NOT EXISTS project_roots(
+ room TEXT PRIMARY KEY REFERENCES rooms, root TEXT NOT NULL REFERENCES rooms
+);
+CREATE INDEX IF NOT EXISTS by_root ON project_roots(root);
 CREATE TABLE IF NOT EXISTS invites(
  digest TEXT PRIMARY KEY, room TEXT NOT NULL REFERENCES rooms, expires REAL NOT NULL
 );
@@ -143,6 +151,26 @@ class Store:
             raise
         finally:
             db.close()
+
+    @staticmethod
+    def storage_root(db: sqlite3.Connection, room: str) -> str:
+        row = db.execute("SELECT root FROM project_roots WHERE room=?", (room,)).fetchone()
+        return row[0] if row else room
+
+    def check_quota(self, db: sqlite3.Connection, room: str, size: int, now: float):
+        # Projects draw from their original provider workspace's budget. Do not
+        # disclose other projects' file counts or usage in the member dashboard.
+        root = self.storage_root(db, room)
+        total = db.execute(
+            """WITH budget AS (SELECT ? UNION ALL SELECT room FROM project_roots WHERE root=?)
+               SELECT (SELECT coalesce(sum(size),0) FROM files WHERE room IN budget)
+                    + (SELECT coalesce(sum(size),0) FROM uploads WHERE room IN budget AND expires>?)""",
+            (root, root, now),
+        ).fetchone()[0]
+        if not self.quota or total + size > self.quota:
+            raise HTTPException(
+                413, "Shared storage is disabled or the workspace quota would be exceeded"
+            )
 
     def usage(self, db: sqlite3.Connection, room: str) -> dict:
         used = db.execute(

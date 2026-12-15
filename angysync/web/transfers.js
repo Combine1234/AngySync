@@ -8,18 +8,60 @@ function progress(text, done, total) {
   $("transfer").querySelector("p").textContent = text;
   $("transfer").querySelector("progress").value = total ? (100 * done) / total : 100;
 }
-async function transfer(action) {
+async function transfer(action, reportError = false) {
   if (busy) throw Error("A transfer is already in progress.");
   busy = true;
   try {
     await action();
   } catch (error) {
+    if (reportError) throw error;
     toast(error.message);
   } finally {
     busy = false;
     $("transfer").hidden = true;
   }
 }
+async function checksum(file, path) {
+  const hash = sha256.create();
+  const readSize = 2 * 1024 * 1024;
+  for (let offset = 0; offset < file.size; offset += readSize) {
+    progress("Checking " + path, offset, file.size);
+    hash.update(new Uint8Array(await file.slice(offset, offset + readSize).arrayBuffer()));
+  }
+  return hex(hash.digest());
+}
+
+export function publishFile(file, path, base, revision, refresh, reportError = false) {
+  return transfer(async () => {
+    const sum = file.sha256 || (await checksum(file, path));
+    const info = await post("/uploads", {
+      path,
+      size: file.size,
+      sha256: sum,
+      base,
+      revision,
+    });
+    let offset = info.offset;
+    const url = "/uploads/" + info.id;
+    while (offset < file.size) {
+      progress(
+        "Sending " + path + " · " + bytes(offset) + " of " + bytes(file.size),
+        offset,
+        file.size,
+      );
+      const part = await file.slice(offset, Math.min(file.size, offset + info.chunk_bytes));
+      const res = await api(url, "PATCH", part, undefined, { "Upload-Offset": String(offset) });
+      if (!part.size || res.offset !== offset + part.size)
+        throw Error("Unexpected offset. Retry to resume.");
+      offset = res.offset;
+    }
+    progress("Verifying " + path, 1, 1);
+    const result = await post(url + "/complete");
+    await refresh();
+    toast(path + " · version " + result.version + " shared");
+  }, reportError);
+}
+
 export function uploadDialog(openFiles, refresh, existing = null) {
   if (busy) return toast("A transfer is already in progress.");
   const fields = modal(
@@ -31,39 +73,7 @@ export function uploadDialog(openFiles, refresh, existing = null) {
       if (!file || !path) throw Error("Choose a file and a shared path.");
       $("modal").close();
       openFiles();
-      await transfer(async () => {
-        const hash = sha256.create();
-        const readSize = 2 * 1024 * 1024;
-        for (let offset = 0; offset < file.size; offset += readSize) {
-          progress("Checking " + path, offset, file.size);
-          hash.update(new Uint8Array(await file.slice(offset, offset + readSize).arrayBuffer()));
-        }
-        const sum = hash.digest();
-        const info = await post("/uploads", {
-          path,
-          size: file.size,
-          sha256: hex(sum),
-          base: existing?.version || 0,
-          revision: rev.value.trim() || null,
-        });
-        let offset = info.offset;
-        const url = "/uploads/" + info.id;
-        while (offset < file.size) {
-          progress(
-            "Sending " + path + " · " + bytes(offset) + " of " + bytes(file.size),
-            offset,
-            file.size,
-          );
-          const part = file.slice(offset, offset + info.chunk_bytes);
-          const res = await api(url, "PATCH", part, undefined, { "Upload-Offset": String(offset) });
-          if (res.offset !== offset + part.size) throw Error("Unexpected offset. Retry to resume.");
-          offset = res.offset;
-        }
-        progress("Verifying " + path, 1, 1);
-        const result = await post(url + "/complete");
-        await refresh();
-        toast(path + " · version " + result.version + " shared");
-      });
+      await publishFile(file, path, existing?.version || 0, rev.value.trim() || null, refresh);
     },
   );
   fields.append(

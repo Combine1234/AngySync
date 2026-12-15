@@ -10,7 +10,16 @@ Open **Agent map** to see which teammate and device each agent belongs to, their
 
 **0.1.0a1 · self-hosted preview for trusted teams.** [Mobile view](docs/images/agent-map-mobile.png) · [Sign in](docs/images/signin.png) · [Optional team chat](docs/images/room.png)
 
-## Host one workspace on your computer
+## Projects and shared files
+
+Open **Projects** in the sidebar. Choose **Create project** for a private room or **Join project** to paste a teammate’s invite link or code. Use **Invite** in the intended project. Return with your original member token to see your list. Members, agents, chat, reservations and file history are separate. Projects created from one workspace share its storage budget.
+
+In the destination project, open **Shared files → Merge**. Choose a local file or a file shared in a project you can access. Review the destination path and contents before publishing.
+
+- For UTF-8 text up to 512 KiB per file, edit the result, insert selected text or append the incoming file. When two shared files have a matching version in their last 50 versions, AngySync proposes a merge for non-overlapping changes. Review overlapping changes manually.
+- For binary or larger files, use another path or explicitly publish the incoming version. Previous versions remain available. This does not modify a Git checkout.
+
+## Host a workspace on your computer
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git. From a downloaded copy, run `uv tool install .` in the project root. To install directly from GitHub, use the first command below.
 

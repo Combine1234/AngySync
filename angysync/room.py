@@ -35,9 +35,9 @@ class Message(Body):
     to: str | None = Field(default=None, max_length=64)
 
 
-def add_member(db, room, display, role):
-    token = issue("angy")
+def add_member(db, room, display, role, *, token_factory=None):
     member = new_id()
+    token = token_factory(member) if token_factory else issue("angy")
     try:
         db.execute(
             "INSERT INTO members(id,room,display,display_key,role,digest) VALUES(?,?,?,?,?,?)",
@@ -89,18 +89,22 @@ def invite(access: Auth):
         return {"invite": code, "expires": expires}
 
 
+def redeem(db, invite, now):
+    row = db.execute(
+        "DELETE FROM invites WHERE digest=? AND expires>? RETURNING room",
+        (digest(invite), now),
+    ).fetchone()
+    if not row:
+        raise HTTPException(403, "Invalid, used or expired invite")
+    return row["room"]
+
+
 @router.post("/join", status_code=201)
 def join(body: Join, request: Request):
     """Redeem an invitation. The resulting bearer token is shown once."""
     store: Store = request.app.state.store
     with store.db(write=True) as db:
-        row = db.execute(
-            "DELETE FROM invites WHERE digest=? AND expires>? RETURNING room",
-            (digest(body.invite), store.clock()),
-        ).fetchone()
-        if not row:
-            raise HTTPException(403, "Invalid, used or expired invite")
-        return add_member(db, row["room"], body.display, "member")
+        return add_member(db, redeem(db, body.invite, store.clock()), body.display, "member")
 
 
 @router.delete("/members/{member_id}")

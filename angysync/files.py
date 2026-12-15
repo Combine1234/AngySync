@@ -72,8 +72,11 @@ def initialize(body: Upload, access: Auth):
     """Start or resume a private upload. Set base to the version you reviewed (0 for new)."""
     path_key = key(body.path)
     with access.session(write=True) as s:
+        root = s.store.storage_root(s.db, s.room)
         expired = s.db.execute(
-            "SELECT id FROM uploads WHERE room=? AND expires<=?", (s.room, s.now)
+            """SELECT id FROM uploads WHERE expires<=?
+               AND (room=? OR room IN (SELECT room FROM project_roots WHERE root=?))""",
+            (s.now, root, root),
         ).fetchall()
         for row in expired:
             discard(s, row["id"])
@@ -85,11 +88,7 @@ def initialize(body: Upload, access: Auth):
         ).fetchone()
         if row:
             return summary(row)
-        usage = s.store.usage(s.db, s.room)
-        if not usage["quota"] or usage["used"] + usage["reserved"] + body.size > usage["quota"]:
-            raise HTTPException(
-                413, "Shared storage is disabled or the workspace quota would be exceeded"
-            )
+        s.store.check_quota(s.db, s.room, body.size, s.now)
         uid = new_id()
         s.db.execute(
             """INSERT INTO uploads(id,room,member,path,path_key,size,sha256,base,revision,expires)

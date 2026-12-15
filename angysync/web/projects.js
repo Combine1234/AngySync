@@ -1,0 +1,147 @@
+import { accountToken, api, switchProject } from "./api.js";
+import { $, button, el, field, icon, modal } from "./ui.js";
+
+export const projectList = async () =>
+  (await api("/projects", "GET", null, accountToken())).projects;
+export const openProject = (room) => api("/projects/" + room + "/open", "POST", {}, accountToken());
+
+export function inviteCode(value) {
+  const raw = value.trim();
+  if (raw.startsWith("join_")) return raw;
+  try {
+    const link = new URL(raw);
+    if (["http:", "https:"].includes(link.protocol)) {
+      const code = new URLSearchParams(link.hash.slice(1)).get("invite");
+      if (code?.startsWith("join_")) return code;
+    }
+  } catch {
+    // Treat pasted input as data only. Never navigate to a supplied address.
+  }
+  throw Error("Enter a join_ code or an invitation link.");
+}
+
+function canSwitch() {
+  if (!$("transfer").hidden) throw Error("Finish your transfer before switching projects.");
+  if ($("message").value.trim() && !confirm("Switch projects and discard your unsent message?"))
+    return false;
+  return true;
+}
+
+function createProject(display) {
+  const fields = modal("Create project", "Create project", async () => {
+    if (!canSwitch()) return false;
+    const result = await api("/projects", "POST", { name: name.value.trim() }, accountToken());
+    switchProject(result.token);
+  });
+  fields.append(
+    el("p", "", "You’ll own this project as " + display + ". Invite teammates after creating it."),
+  );
+  const name = field("Project name", "text", {
+    placeholder: "e.g. Studio Orbit",
+    maxLength: 64,
+    required: true,
+  });
+  name.focus();
+}
+
+export function joinProject(invitation = "", display = "") {
+  const fields = modal("Join project", "Join project", async () => {
+    if (!canSwitch()) return false;
+    const result = await api(
+      "/projects/join",
+      "POST",
+      {
+        invite: inviteCode(code.value),
+        display: name.value.trim(),
+      },
+      accountToken(),
+    );
+    switchProject(result.token);
+  });
+  fields.append(
+    el(
+      "p",
+      "",
+      "Use a single-use invite from the project owner on this server. Your other projects stay private.",
+    ),
+  );
+  const code = field("Invite link or code", "password", {
+    value: invitation,
+    placeholder: "join_…",
+    required: true,
+    autocomplete: "off",
+  });
+  const name = field("Display name", "text", { required: true, maxLength: 64, value: display });
+  (invitation ? name : code).focus();
+}
+
+export async function projectMenu(state) {
+  const fields = modal("Projects", "", null);
+  const status = el("p", "small", "Loading projects…");
+  fields.append(status);
+  try {
+    const entries = await projectList();
+    if (!status.isConnected) return;
+    const actions = el("div", "project-actions");
+    const create = button("Create project", () => createProject(entries[0].display), "primary");
+    const join = button("Join project", () => joinProject("", entries[0].display), "secondary");
+    create.prepend(icon("plus"));
+    join.prepend(icon("login"));
+    actions.append(create, join);
+    fields.replaceChildren(actions);
+    const list = el("div", "project-list");
+    if (entries.length > 5) {
+      const search = field("Search projects", "search", { placeholder: "Name or role" });
+      search.oninput = () => {
+        const term = search.value.trim().toLowerCase();
+        for (const row of list.children) row.hidden = !row.textContent.toLowerCase().includes(term);
+        status.textContent = list.querySelector("button:not([hidden])")
+          ? ""
+          : "No matching projects.";
+      };
+      status.textContent = "";
+      fields.append(status);
+    }
+    fields.append(list);
+    for (const project of entries) {
+      const current = project.room === state.room.id;
+      const row = button(
+        "",
+        async () => {
+          if (!current && canSwitch()) switchProject((await openProject(project.room)).token);
+          else if (current) $("modal").close();
+        },
+        "project-row",
+      );
+      if (current) row.setAttribute("aria-current", "true");
+      const info = el("span", "project-info");
+      info.append(
+        el("strong", "", project.name),
+        el(
+          "small",
+          "",
+          [
+            project.role === "owner" ? "Owner" : "Member",
+            project.display,
+            project.members + (project.members === 1 ? " member" : " members"),
+          ].join(" · "),
+        ),
+      );
+      row.append(
+        el("span", "tile", Array.from(project.name)[0]),
+        info,
+        icon(current ? "check" : "chevron"),
+      );
+      list.append(row);
+    }
+    fields.append(
+      el(
+        "p",
+        "small",
+        "Sign in with your original token to see this list again. Switching pauses browser task renewals in the project you leave.",
+      ),
+    );
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}

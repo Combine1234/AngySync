@@ -35,7 +35,7 @@ jobs:
         if: matrix.python == '3.14'
         run: |
           uv run --locked --group browser playwright install --with-deps chromium
-          uv run --locked --group browser pytest tests/test_dashboard.py -q
+          uv run --locked --group browser pytest tests/test_dashboard.py tests/test_project_dashboard.py -q
       - name: Container health check
         if: matrix.python == '3.11'
         run: |

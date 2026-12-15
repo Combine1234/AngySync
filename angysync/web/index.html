@@ -16,6 +16,7 @@
     />
     <link rel="stylesheet" href="/app.css" />
     <link rel="stylesheet" href="/agent-map.css" />
+    <link rel="stylesheet" href="/projects.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -111,10 +112,18 @@
             <i data-icon="panel"></i>
           </button>
         </div>
-        <div class="space">
+        <button
+          class="space"
+          id="projects"
+          aria-haspopup="dialog"
+          title="Create, join or switch projects"
+        >
           <span class="tile" id="workspaceInitial"></span>
-          <div><strong id="roomName"></strong><small id="teamSize"></small></div>
-        </div>
+          <span class="project-info"
+            ><strong id="roomName"></strong><small>Projects · <span id="teamSize"></span></small
+          ></span>
+          <i data-icon="chevron"></i>
+        </button>
         <nav aria-label="Workspace">
           <button data-view="map">
             <i data-icon="network"></i>Agent map<span id="questionCount"></span>
@@ -234,7 +243,12 @@
                 <h2 id="sectionName"></h2>
                 <p id="sectionInfo" class="small"></p>
               </div>
-              <button id="action" class="primary"></button>
+              <div class="file-actions">
+                <button id="merge" class="secondary" hidden>
+                  <i data-icon="exchange"></i>Merge
+                </button>
+                <button id="action" class="primary"></button>
+              </div>
             </div>
             <div id="transfer" hidden>
               <p></p>

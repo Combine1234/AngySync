@@ -1,4 +1,6 @@
-import { api, memberToken, post, saveToken, signOut, takeInvitation } from "./api.js";
+import { accountToken, api, memberToken, post, saveToken, signOut, takeInvitation } from "./api.js";
+import { projectMenu, joinProject, inviteCode } from "./projects.js";
+import { mergeDialog } from "./merge.js";
 import {
   $,
   avatar,
@@ -133,7 +135,7 @@ $("login").onsubmit = async (event) => {
       token = (await api("/workspaces", "POST", { name: data.get("room").trim(), display }, key))
         .token;
     else if (mode === "join")
-      token = (await api("/join", "POST", { invite: key, display }, "")).token;
+      token = (await api("/join", "POST", { invite: inviteCode(key), display }, "")).token;
     else await api("/state", "GET", null, key);
     saveToken(token);
     $("login").reset();
@@ -185,6 +187,11 @@ $("start").onclick = () => work.start();
 $("share").onclick = upload;
 $("attach").onclick = upload;
 $("profile").onclick = () => account(false);
+$("projects").onclick = () => {
+  menu(false);
+  projectMenu(state);
+};
+$("merge").onclick = () => mergeDialog(state, refresh);
 
 function account(first, joined = false) {
   const fields = modal(
@@ -201,7 +208,11 @@ function account(first, joined = false) {
       "Save your private token before closing this tab. Returning members sign in with their token. To use the CLI, open Connect agent.",
     ),
   );
-  if (first) copyField("Private member token", memberToken());
+  if (first) {
+    if (accountToken() !== memberToken())
+      fields.append(el("p", "small", "This token opens this project only. Use your original sign-in token to return to your project list."));
+    copyField("Private member token", memberToken());
+  }
   else fields.append(button("Reveal my token", () => account(true)));
   fields.append(
     el("p", "mono", location.origin),
@@ -218,7 +229,7 @@ $("invite").onclick = async () => {
       el(
         "p",
         "",
-        "Send this link privately. Your teammate can open it in a browser or paste it when angysync join prompts them. It works once and expires in one hour.",
+        "Invite someone to “" + state.room.name + "”. They can use Projects → Join project or open this link. It works once and expires in one hour.",
       ),
       el("p", "mono", origin),
     );
@@ -427,6 +438,7 @@ function render() {
   const cards = $("cards");
   cards.replaceChildren();
   $("action").hidden = view === "inbox" || (view === "files" && !state.storage.quota);
+  $("merge").hidden = view !== "files" || !state.storage.quota;
   if (view === "work") {
     $("sectionName").textContent = "Work in progress";
     $("sectionInfo").textContent =
@@ -439,9 +451,9 @@ function render() {
         empty("layers", "No active tasks", "Start one to tell teammates what you plan to change."),
       );
   } else if (view === "files") {
-    $("sectionName").textContent = "Workspace storage";
+    $("sectionName").textContent = "Project storage";
     $("sectionInfo").textContent =
-      "Files you explicitly share. Previous versions count toward your quota.";
+      "Merge files into this project or upload a new file. All versions count toward the shared quota.";
     $("action").textContent = "Upload file";
     $("action").onclick = upload;
     for (const p of pending) {
@@ -608,10 +620,7 @@ async function enter() {
 function openInvitation() {
   const invitation = takeInvitation();
   if (!invitation) return;
-  if (memberToken())
-    return toast(
-      "Already signed in. To join with another account, open the invite in a private window.",
-    );
+  if (memberToken()) return joinProject(invitation);
   document.querySelector('[data-mode="join"]').click();
   $("login").elements.key.value = invitation;
   $("login").elements.display.focus();
@@ -625,7 +634,7 @@ if (!memberToken() || location.hostname === "127.0.0.1")
       if (!health.instance) return;
       document.querySelector('[data-mode="create"]').hidden = true;
       if (location.hostname === "127.0.0.1") {
-        context.localHost = true;
+        context.localHost = accountToken() === memberToken();
         document.querySelector("#commandStep > p").textContent =
           "Hosting on this computer? Open the owner dashboard";
         document.querySelector("#commandStep code").textContent = "angysync --local open";

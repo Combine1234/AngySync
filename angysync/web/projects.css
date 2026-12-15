@@ -1,0 +1,101 @@
+#projects {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  text-align: left;
+  border-radius: 9px;
+}
+#projects:hover,
+.project-row:hover {
+  background: var(--hover);
+}
+.project-info {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+#projects .icon,
+.project-row .icon {
+  color: var(--dim);
+  flex: none;
+}
+#projects .icon {
+  transform: rotate(90deg);
+}
+#projects small {
+  color: var(--link);
+}
+.project-actions,
+.file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.project-actions button {
+  flex: 1 1 auto;
+}
+#fields .project-actions button {
+  margin: 0;
+}
+.project-list {
+  display: grid;
+  gap: 4px;
+  margin: 18px 0;
+}
+.project-row {
+  padding: 12px;
+  gap: 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.project-row small {
+  display: block;
+  color: var(--muted);
+}
+.project-row[aria-current] {
+  background: #101c36;
+  border-color: #294777;
+}
+.project-row[aria-current] .icon {
+  color: var(--link);
+}
+.merge-destination {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--link);
+}
+#modal:has(.merge-panes) {
+  width: min(900px, 95%);
+}
+.merge-panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.merge-panes textarea,
+.merge-edit textarea {
+  font: 14px/1.5 var(--mono);
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+}
+.merge-panes textarea {
+  background: #101010;
+  color: #ccc;
+}
+.merge-edit {
+  margin-bottom: 14px;
+}
+@media (max-width: 620px) {
+  .merge-panes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .merge-panes textarea {
+    height: 125px;
+  }
+  .merge-edit textarea {
+    font-size: 16px;
+  }
+}

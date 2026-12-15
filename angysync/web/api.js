@@ -1,12 +1,26 @@
 const key = "angysync.member";
-export function memberToken() {
+const projectKey = "angysync.project";
+// Keep requests from this page bound to its original project until navigation completes.
+let active = sessionStorage.getItem(projectKey);
+export function accountToken() {
   return sessionStorage.getItem(key) || "";
 }
+export function memberToken() {
+  return active || accountToken();
+}
 export function saveToken(token) {
+  active = null;
+  sessionStorage.removeItem(projectKey);
   sessionStorage.setItem(key, token);
+}
+export function switchProject(token) {
+  if (token === accountToken()) sessionStorage.removeItem(projectKey);
+  else sessionStorage.setItem(projectKey, token);
+  location.replace("/");
 }
 export function signOut() {
   sessionStorage.removeItem(key);
+  sessionStorage.removeItem(projectKey);
   sessionStorage.removeItem("angysync.owned");
   location.replace("/");
 }
@@ -53,9 +67,9 @@ export async function request(
   });
   if (!response.ok) {
     const message = await response.json().catch(() => ({}));
-    if (response.status === 401 && token && token === memberToken()) {
-      sessionStorage.removeItem(key);
-      location.replace("/");
+    if (response.status === 401 && token) {
+      if (token === accountToken()) signOut();
+      else if (token === active) switchProject(accountToken());
     }
     throw Error(message.detail || "Request failed (" + response.status + ")");
   }
