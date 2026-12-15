@@ -162,7 +162,8 @@ def test_terminal_entry_and_sidebar(live):  # noqa: F811
         assert page.locator("#menu").evaluate("e => e === document.activeElement")
         page.locator("#menu").click()
         page.set_viewport_size({"width": 1260, "height": 760})
-        page.locator("#shade").wait_for(state="hidden")
+        # Desktop CSS can hide the backdrop before the media-query handler runs.
+        page.locator("#shade[hidden]").wait_for(state="attached")
         assert not page.locator(".main").evaluate("e => e.inert")
         page.locator("#navClose").click()
         assert page.locator("#nav").is_hidden()
