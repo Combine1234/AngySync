@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from . import __version__, coordination, files, room
 from .store import CHUNK_BYTES, DEFAULT_QUOTA, Store
@@ -53,4 +54,5 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
     app.include_router(room.router)
     app.include_router(coordination.router)
     app.include_router(files.router)
+    app.mount("/", StaticFiles(directory=Path(__file__).parent / "web", html=True), name="dashboard")
     return app

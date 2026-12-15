@@ -1,0 +1,13 @@
+{
+  "name": "angysync-browser-build",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@noble/hashes": "2.5.0",
+    "esbuild": "0.28.2",
+    "prettier": "3.6.2"
+  }
+}

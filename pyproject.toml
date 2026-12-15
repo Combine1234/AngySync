@@ -23,6 +23,9 @@ Repository = "https://github.com/Combine1234/AngySync"
 angysync = "angysync.cli:main"
 
 [dependency-groups]
+browser = [
+    "playwright>=1.66.0",
+]
 dev = [
     "httpx2>=2.18.1",
     "pytest>=8.4,<10",
