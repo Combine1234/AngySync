@@ -270,8 +270,9 @@ def run_host(args):
 
     if not 1 <= args.port <= 65535 or not 0 <= args.quota_gib <= 1000000:
         raise Problem("Choose port 1 to 65535 and a non-negative quota in GiB.")
-    with _exclusive(root), closing(socket.socket()) as listener:
-        listener.bind(("127.0.0.1", args.port))
+    # create_server enables TIME_WAIT reuse on POSIX while retaining Windows'
+    # exclusive bind behavior. Never share a live listener with another host.
+    with _exclusive(root), socket.create_server(("127.0.0.1", args.port)) as listener:
         url = f"http://127.0.0.1:{args.port}"
         instance = new_id()
         app = create_app(root / "data", issue("internal"), quota=args.quota_gib * 1024**3)

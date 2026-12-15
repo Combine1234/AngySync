@@ -20,10 +20,11 @@ from angysync.host import _exclusive, _owner, _read_tunnel, rotate_owner
 
 
 @contextmanager
-def running_host(env, root):
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
+def running_host(env, root, *, port=None):
+    if port is None:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
     url = f"http://127.0.0.1:{port}"
     process = subprocess.Popen(
         [
@@ -67,6 +68,21 @@ def running_host(env, root):
         if process.poll() is None:
             process.terminate()
             process.wait(timeout=15)
+
+
+def test_immediate_host_restart_after_keep_alive(tmp_path):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("ANGYSYNC_")}
+    env.update(ANGYSYNC_HOME=str(tmp_path / "settings"), PYTHONUTF8="1")
+    with httpx.Client(trust_env=False) as client:
+        with running_host(env, tmp_path) as url:
+            port = int(url.rsplit(":", 1)[1])
+            with pytest.raises(OSError), socket.create_server(("127.0.0.1", port)):
+                pytest.fail("An active listener must remain exclusive")
+            # Keep a connection open until shutdown so the host closes first.
+            previous = client.get(url + "/health").json()["instance"]
+        with running_host(env, tmp_path, port=port) as restarted:
+            assert restarted == url
+            assert client.get(url + "/health").json()["instance"] != previous
 
 
 def test_local_host_rejoin_and_public_link(tmp_path):

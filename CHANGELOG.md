@@ -27,6 +27,7 @@
 
 ### Agent pairing and hosting
 
+- A self-hosted workspace can restart on its existing loopback port after closing a browser connection. A second host still cannot take over an active listener.
 - After joining, copy a short-lived link and instructions for Codex, Claude Code, Gemini CLI or another client. The `pair` command creates a task-scoped agent grant, with opt-in project MCP setup for Codex. The `agent` commands work in the current session.
 
 - `angysync host` creates a persistent home workspace on the current computer. Use `--local open`, `--local invite --link` and `--local map --watch` to operate it without a project binding. Optional sharing supports temporary or preconfigured Cloudflare tunnels.
