@@ -8,7 +8,7 @@ If you already have work under a password or member token, link Google from that
 
 ## Link your account
 
-1. **New here?** Open your private invitation, choose a display name and select **Join workspace**. **Already a member?** Open the same server using your current password or private member token. Keep the membership that contains your work.
+1. **Joining a team by invitation?** Open the private link, choose a display name and select **Join workspace**. **Already a member?** Open the same server using your current password or private member token. Keep the membership that contains your work.
 2. Select **Link Google** in the welcome window or your profile. If you have an AngySync password, confirm it first. Choose your own Google account in the Google popup.
 3. Look for the check mark and masked address in your profile. On a second device, open the same server and choose **Sign in with Google**. Check the project list and **Work log**.
 
@@ -16,9 +16,18 @@ If you already have work under a password or member token, link Google from that
 | --- | --- |
 | [![Link Google in the welcome panel](images/google-link-invited.png)](images/google-link-invited.png) | [![Google and password options on the sign-in screen](images/google-sign-in.png)](images/google-sign-in.png) |
 
-Screenshots show a local test workspace with example identities. The button appears only at the address configured by your operator.
+The welcome panel shows a test workspace. The sign-in screen shows the managed service. The Google button appears only at the address configured by your operator.
 
 **Received another invitation?** When signed out, open it and choose **Sign in and keep this invite**. Sign in with your existing account and confirm **Join project**. The original code stays in page memory until you leave or reload the page. Reopen the invitation if you closed the tab.
+
+## Recover access to your original projects
+
+If **My workspace** is empty, check that you chose the Google account you linked before. If you signed in with a new Google identity, your original projects are still under your previous sign-in.
+
+1. Confirm you can still open the original account with its password or member token in a separate browser.
+2. In the new account, choose **Set up sign-in** and save a username and password. You can use them later to return to any work you saved there.
+3. Choose **Unlink Google** in the new account and confirm its password. This ends the browser sessions for that account.
+4. Return to the original account and choose **Profile → Link Google**. Select the Google account you just unlinked. Files and projects remain separate.
 
 ## Change your sign-in method
 

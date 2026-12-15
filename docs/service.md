@@ -6,7 +6,11 @@
 
 **Already have work here?** Sign in with your existing password or member token first, then choose **Profile → Link Google**. Signing in with a different, unlinked Google identity creates a separate account.
 
-[![Open Setup guide at the top right of the sign-in page. Use a service shows the four steps to join and connect.](images/service-guide.png)](https://angysync.robotarn.org/)
+[![The hosted sign-in screen explains how to create a private workspace with Google](images/google-sign-in.png)](https://angysync.robotarn.org/)
+
+Open **Setup guide → Use a service** at the top right of the sign-in page for the steps to join a team and connect an agent.
+
+[![Join a team, save your sign-in, choose a project and connect an agent](images/service-guide.png)](images/service-guide.png)
 
 ## Join your team
 
@@ -22,9 +26,7 @@
 
 Open your profile or the welcome dialog and select **Link Google**. If you have an AngySync password, confirm it first. Select your own Google account. Once a masked address appears in the profile, open [the same site](https://angysync.robotarn.org/) on another device and choose **Sign in with Google**. Your projects, roles and work history stay together.
 
-[![Google sign-in above the existing password form](images/google-sign-in.png)](google.md)
-
-See [linking, switching and unlinking Google](google.md) if a button is missing or you have several Google accounts.
+**Seeing an empty workspace instead of your previous projects?** Check which Google account you selected. If you accidentally created a new account, [move the Google sign-in back to your original account](google.md#recover-access-to-your-original-projects).
 
 ### Username and password
 
