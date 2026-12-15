@@ -33,4 +33,6 @@ Keep passwords, member tokens and operator keys private. For a guided example, [
 
 ## Project direction
 
+[Tell RoboTarn how your team wants to hand off work](https://angysync.robotarn.org/survey/?lang=en) · [ตอบแบบสำรวจภาษาไทย](https://angysync.robotarn.org/survey/?lang=th) · [Contact, data collection and survey results](community.md)
+
 The [provider plan](provider.md#product-path-for-a-managed-service) distinguishes the current self-hosted release from proposals. [Earlier design notes](superpowers/specs/2026-12-15-angysync-self-host-first.md) and the [room prototype](prototypes/angysync-room.html) are historical references.

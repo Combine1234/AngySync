@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#050607" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Tell RoboTarn how your team wants to store, share and hand off work in AngySync."
+    />
+    <title>Workspace survey · AngySync</title>
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/app.css" />
+    <link rel="stylesheet" href="/survey/design.css" />
+    <script type="module" src="/survey/main.js"></script>
+  </head>
+  <body class="survey">
+    <div class="survey-shell">
+      <div class="survey-top">
+        <a class="brand" href="/" aria-label="AngySync"
+          ><span>&lt;</span>AngySync<span> /&gt;</span></a
+        >
+        <div class="survey-language" role="group" aria-label="Language">
+          <button type="button" lang="en" data-language="en">EN</button>
+          <button type="button" lang="th" data-language="th">ไทย</button>
+        </div>
+      </div>
+      <main id="surveyMain">
+        <div class="survey-intro">
+          <span class="survey-kicker" id="kicker">Workspace survey</span>
+          <span id="status" role="status" aria-live="polite"></span>
+        </div>
+        <div id="progress" aria-hidden="true" hidden></div>
+        <h1 id="question" tabindex="-1">Loading survey…</h1>
+        <p id="hint"></p>
+        <form id="surveyForm" method="post" hidden>
+          <fieldset id="choices" aria-labelledby="question" aria-describedby="hint"></fieldset>
+          <p id="feedback" role="alert"></p>
+          <div class="survey-actions">
+            <button id="back" class="text" type="button"></button>
+            <button id="next" class="primary" type="submit"></button>
+          </div>
+        </form>
+        <div id="outcome" hidden></div>
+        <noscript>This survey requires JavaScript. Contact RoboTarn by email below.</noscript>
+      </main>
+      <footer class="survey-foot">
+        <p id="privacy"></p>
+        <div>
+          <a id="contact" href="mailto:thanawatsukamporn@gmail.com">Contact RoboTarn</a>
+          <a id="home" href="/">Open AngySync ↗</a>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

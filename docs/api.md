@@ -53,6 +53,16 @@ For login, logout and requests authenticated with a cookie, send `X-AngySync-Cli
 
 Browser clients use the original session for `/auth/*` and `/projects` routes. Creating, joining or opening a project in this mode returns membership metadata without a token. For project data operations, set `X-AngySync-Project` to the linked **membership ID** (`id`), or omit it for the home project. The server checks the active link every time. An ended link returns 403 and `X-AngySync-Project-Ended: 1`. A bearer client uses a project token instead. Do not mix these modes.
 
+## Community
+
+| Method and path | Purpose | Access |
+| --- | --- | --- |
+| `GET /community` | Returns `survey` and `donation_url`. Defaults are `false` and `null`. | Public |
+| `POST /community/survey` | Counts fixed choices on an enabled host. A repeated receipt within 24 hours returns the same success without adding votes. | Same-origin form with `X-AngySync-Client: web`, no credentials needed |
+| `GET /community/results` | Returns `total` and `counts` grouped by question and choice. Missing choices have zero votes. | Designated owner in the configured project |
+
+The [survey guide](community.md) covers opt-in configuration, rate limits and privacy. The [question labels](../angysync/web/survey/questions.js) and [request schema](../angysync/community.py) use the same choice codes.
+
 ## Identity and messaging
 
 | Request | Contract |

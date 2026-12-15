@@ -1,3 +1,5 @@
+@import url("./community.css");
+
 /* Keep password sign-in and the optional CLI setup visually separate. */
 .sign-in-box {
   border: 1px solid var(--border);

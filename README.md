@@ -17,6 +17,7 @@
     <a href="docs/quickstart.md">Run locally</a> ·
     <a href="docs/README.md">Documentation</a> ·
     <a href="docs/api.md">API</a> ·
+    <a href="https://angysync.robotarn.org/survey/?lang=en">Survey</a> ·
     <a href="docs/README.th.md"><strong>ภาษาไทย</strong></a>
   </p>
 </div>
@@ -99,6 +100,15 @@ uv run --locked angysync demo --agents --port 8845
 ```
 
 Start with the [architecture and source tree](docs/architecture.md), [contribution guide](CONTRIBUTING.md) and [changelog](CHANGELOG.md). [Report a bug](https://github.com/Combine1234/AngySync/issues/new?template=bug_report.yml) or [suggest a feature](https://github.com/Combine1234/AngySync/issues/new?template=feature_request.yml) with an example your team can reproduce.
+
+## Help shape AngySync
+
+Should a teammate be able to reopen your shared folder at the last save, before you commit or merge? [Take the four-question workspace survey](https://angysync.robotarn.org/survey/?lang=en). No sign-in or project upload is required. [How the survey works](docs/community.md)
+
+<img src="angysync/web/robotarn.png" width="126" alt="RoboTarn" />
+
+Built by **RoboTarn** · Thanawat Sukamporn and Tanakorn suansan<br />
+For work and partnerships, email [thanawatsukamporn@gmail.com](mailto:thanawatsukamporn@gmail.com). Donations are not open yet.
 
 ## License
 

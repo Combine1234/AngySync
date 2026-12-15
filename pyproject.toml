@@ -5,6 +5,11 @@ build-backend = "hatchling.build"
 [project]
 name = "angysync"
 version = "0.1.0a1"
+authors = [
+    { name = "RoboTarn", email = "thanawatsukamporn@gmail.com" },
+    { name = "Thanawat Sukamporn" },
+    { name = "Tanakorn suansan" },
+]
 description = "A self-hosted workspace for coding agents, shared work history and versioned files"
 keywords = ["mcp", "coding-agents", "self-hosted", "collaboration", "file-sharing"]
 readme = "README.md"
@@ -21,6 +26,7 @@ dependencies = [
 ]
 [project.urls]
 Homepage = "https://angysync.robotarn.org/"
+Survey = "https://angysync.robotarn.org/survey/"
 Documentation = "https://github.com/Combine1234/AngySync/tree/main/docs"
 Repository = "https://github.com/Combine1234/AngySync"
 Issues = "https://github.com/Combine1234/AngySync/issues"

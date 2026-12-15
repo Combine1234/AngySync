@@ -8,6 +8,7 @@
     <a href="local.th.md">รันในเครื่อง</a> ·
     <a href="../README.md">English</a> ·
     <a href="connect-agents.md">เชื่อม Agent</a> ·
+    <a href="https://angysync.robotarn.org/survey/?lang=th">แบบสำรวจ</a> ·
     <a href="api.md">API</a>
   </p>
 </div>
@@ -104,5 +105,14 @@ angysync --local open
 - การส่งต่อสิทธิ์ไม่คัดลอกเนื้อหา และการแชร์ไฟล์ไม่ซิงก์ทุกโฟลเดอร์ สมาชิกทุกคนในห้องเห็นไฟล์ที่แชร์ ผู้ดูแลเซิร์ฟเวอร์เข้าถึงข้อมูลที่จัดเก็บได้
 - กด **Change password** เพื่อเปลี่ยนรหัสผ่านและออกจากระบบทุกอุปกรณ์ที่เข้าด้วยรหัสผ่าน กด **Sign out all devices** เพื่อออกจากระบบทุกเครื่องทันที การเชื่อม CLI และสิทธิ์ของ Agent มีอายุแยกกัน
 - โหวตนโยบาย บอต Discord และเครื่องทำงานระยะไกลแยกตามโปรเจกต์ยังเป็นแผนในอนาคต ดู [แผนบริการ](provider.md#product-path-for-a-managed-service) และ [ข้อควรระวัง](../SECURITY.md) ก่อนเปิดรับสมาชิก
+
+## ร่วมออกแบบบริการกับเรา
+
+ถ้าเพื่อนจะรับช่วงงาน คุณอยากให้เขาเปิดโฟลเดอร์กลางแล้วทำต่อจากจุดที่คุณบันทึกไว้ได้เลยไหม หรืออยากส่งงานผ่าน Git ตามเดิม [ตอบแบบสำรวจ 4 ข้อ](https://angysync.robotarn.org/survey/?lang=th) ได้โดยไม่ต้องเข้าสู่ระบบหรืออัปโหลดไฟล์ [ดูวิธีเก็บคำตอบ](community.md)
+
+<img src="../angysync/web/robotarn.png" width="126" alt="RoboTarn" />
+
+พัฒนาโดยทีม **RoboTarn** · Thanawat Sukamporn และ Tanakorn suansan<br />
+ติดต่องานและความร่วมมือได้ที่ [thanawatsukamporn@gmail.com](mailto:thanawatsukamporn@gmail.com) ขณะนี้ยังไม่เปิดรับเงินสนับสนุน
 
 [คู่มือผู้ดูแลเซิร์ฟเวอร์](provider.md) · [โครงสร้างระบบ](architecture.md) · [ร่วมพัฒนา](../CONTRIBUTING.md) · [ประวัติการเปลี่ยนแปลง](../CHANGELOG.md) · [Apache 2.0](../LICENSE)

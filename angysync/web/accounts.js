@@ -1,6 +1,7 @@
 import { accountToken, api, post, memberToken, useBrowserSession, signOut } from "./api.js";
 import { $, button, copyField, el, field, icon, modal, toast } from "./ui.js";
 import { pairPanel } from "./pairing.js";
+import { communityBar } from "./community.js";
 
 function readyForPassword() {
   if (!window.isSecureContext)
@@ -8,6 +9,7 @@ function readyForPassword() {
 }
 
 export function signInForm(enter) {
+  document.querySelector(".gate-main").append(communityBar());
   const form = $("passwordLogin");
   const error = $("passwordError");
   const submit = $("passwordSubmit");
@@ -241,4 +243,5 @@ export function account(ctx, joined = false) {
   const actions = el("div", "account-exit");
   actions.append(el("span", "small mono", location.host), exit);
   fields.append(actions);
+  if (!joined) fields.append(communityBar(ctx));
 }

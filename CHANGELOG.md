@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Community
+
+- Find the RoboTarn team and business email under **Team & contact**. Hosts can configure an external Ko-fi link when donations open.
+- Added a [Thai and English workspace survey](docs/community.md) with aggregate results and CSV export for a designated owner. Collection is off by default on self-hosted installations.
+
 ### Accounts and project history
 
 - Set up username and password sign-in for an existing membership. Return from another device, change a password or sign out active browsers.
