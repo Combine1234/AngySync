@@ -61,8 +61,23 @@ def test_private_host_owner_and_guest(tmp_path):
         assert "agent receive" in prompt and "report_progress" in prompt
         guest.get_by_role("button", name="Copy link only").click()
         guest.get_by_role("button", name="Copy link only").wait_for()
-        assert guest.evaluate("window.copied") in prompt
-        guest.locator("#close").click()
+        copied_link = guest.evaluate("window.copied")
+        assert copied_link in prompt
+        pairing = guest.request.post(
+            url + "/v1/agent-pair", data={"code": copied_link.partition("#")[2], "agent": "Codex"}
+        )
+        assert pairing.status == 201
+        guest.get_by_role("button", name="View on Agent map").click()
+        assert "Guest / Codex" in guest.locator("#selection").inner_text()
+        guest.locator(".inspect").click()
+        guest.get_by_role("button", name="Disconnect agent").click()
+        guest.locator(".agent-node").wait_for(state="detached")
+        assert (
+            guest.request.get(
+                url + "/v1/state", headers={"Authorization": "Bearer " + pairing.json()["token"]}
+            ).status
+            == 401
+        )
         guest.locator("#connectAgent").click()
         guest.locator(".manual-mcp summary").click()
         assert "angysync --local" not in guest.locator("#fields").inner_text()
@@ -73,7 +88,7 @@ def test_private_host_owner_and_guest(tmp_path):
         guest.locator("#roster").click()
         assert not guest.locator(".roster-item .remove").count()
         guest.locator("#close").click()
-        owner.get_by_text("Guest joined Pilot", exact=True).wait_for()
+        owner.locator("#roster").get_by_text("2 members").wait_for()
         owner.locator("#roster").click()
         owner.get_by_role("button", name="Remove Guest").click()
         owner.get_by_role("button", name="Cancel").click()

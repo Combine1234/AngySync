@@ -1,0 +1,2051 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>AngySync · Studio Orbit | ตัวอย่างการลงมติและ Cloud แบบออฟไลน์</title>
+    <style>
+      :root {
+        --radius: 14px;
+        --font-sans: "Leelawadee UI", "Noto Sans Thai", "Segoe UI", Tahoma, sans-serif;
+        --font-mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        max-width: 1150px;
+        margin: auto;
+      }
+      .console,
+      dialog {
+        --ink: #000;
+        --pane: #070707;
+        --rule: #242424;
+        --dim: #a7a7a7;
+        --type: #f5f5f5;
+        --mint: #b1caff;
+        --lilac: #d4c5f9;
+        --amber: #ffd28b;
+        --sky: #afc8ff;
+        --blue: #3466ed;
+        --green: #70d8a5;
+        font: 14px/1.55 var(--font-sans);
+        color: var(--type);
+        color-scheme: dark;
+        -webkit-font-smoothing: antialiased;
+        font-synthesis: none;
+      }
+      .console {
+        background: var(--ink);
+        border-radius: var(--radius);
+        overflow: hidden;
+        isolation: isolate;
+        position: relative;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3 {
+        font-weight: 650;
+        line-height: 1.42;
+        color: inherit;
+      }
+      h1 {
+        font-size: 21px;
+      }
+      h2 {
+        font-size: 16px;
+      }
+      h3 {
+        font-size: 14px;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+        min-width: 0;
+      }
+      button {
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        text-align: left;
+        line-height: 1.45;
+        border-radius: 7px;
+        transition:
+          background 0.15s,
+          color 0.15s;
+      }
+      button:hover {
+        color: white;
+        background: #181818;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible,
+      select:focus-visible {
+        outline: 2px solid var(--sky);
+        outline-offset: 2px;
+      }
+      button svg {
+        pointer-events: none;
+      }
+      button[disabled] {
+        cursor: default;
+        opacity: 0.55;
+      }
+      svg {
+        width: 17px;
+        height: 17px;
+        flex: none;
+        vertical-align: middle;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .mono,
+      code,
+      time,
+      .id {
+        font: 13px/1.5 var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+      time,
+      .id {
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .weak,
+      .muted,
+      small {
+        color: var(--dim);
+      }
+      small,
+      .small {
+        font-size: 12px;
+        line-height: 1.58;
+      }
+      .mint {
+        color: var(--mint);
+      }
+      .lilac {
+        color: var(--lilac);
+      }
+      .amber {
+        color: var(--amber);
+      }
+      .sky {
+        color: var(--sky);
+      }
+      .row,
+      .between,
+      .cluster {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .cluster {
+        flex-wrap: wrap;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .end {
+        margin-left: auto;
+      }
+      .ell {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+      }
+      .solid,
+      .line,
+      .quiet,
+      .vote-btn {
+        padding: 8px 13px;
+        min-height: 36px;
+        font-weight: 600;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .solid {
+        background: var(--blue);
+        color: #fff;
+        box-shadow: inset 0 0 0 1px #477bff;
+      }
+      .solid:hover {
+        background: #2656d7;
+        color: white;
+      }
+      .line {
+        background: #101010;
+        color: var(--type);
+        border: 1px solid #363636;
+      }
+      .line:hover {
+        background: #1c1c1c;
+      }
+      .quiet {
+        color: var(--dim);
+      }
+      .icon {
+        height: 36px;
+        width: 36px;
+        color: var(--dim);
+        flex: none;
+      }
+      .und {
+        color: var(--mint);
+        font-weight: 600;
+        text-decoration: underline;
+        text-decoration-color: #33635c;
+        text-underline-offset: 4px;
+      }
+      .pip {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--green);
+        box-shadow: 0 0 7px #70d8a544;
+        flex: none;
+      }
+      .mast {
+        background: var(--pane);
+        padding: 15px 21px;
+        gap: 12px;
+      }
+
+      .slash {
+        font: 20px var(--font-mono);
+        color: #465769;
+      }
+      #space {
+        font-weight: 600;
+        max-width: 37%;
+        padding: 6px 4px;
+      }
+      #space svg {
+        width: 14px;
+        color: var(--dim);
+      }
+      .server {
+        gap: 6px;
+        font: 11px var(--font-mono);
+        color: var(--dim);
+      }
+      .server svg {
+        width: 15px;
+      }
+      nav {
+        height: 52px;
+        display: flex;
+        align-items: stretch;
+        gap: 16px;
+        padding: 0 21px;
+        border-bottom: 1px solid var(--rule);
+        background: #060606;
+      }
+      nav button {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--dim);
+        position: relative;
+        padding: 0 4px;
+        white-space: nowrap;
+        border-radius: 0;
+      }
+      nav button:hover {
+        background: transparent;
+      }
+      nav button[aria-current] {
+        color: #fff;
+      }
+      nav button[aria-current]:after {
+        position: absolute;
+        inset: auto 0 -1px;
+        height: 2px;
+        background: #82a8ff;
+        content: "";
+      }
+      nav .bell {
+        margin-left: auto;
+        width: 34px;
+        align-self: center;
+        height: 36px;
+        border-radius: 8px;
+      }
+      .bell svg {
+        width: 20px;
+        height: 20px;
+      }
+      .dot {
+        background: var(--amber);
+        width: 7px;
+        height: 7px;
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        box-shadow: 0 0 0 2px #060606;
+        border-radius: 50%;
+      }
+      .count {
+        font: 600 11px var(--font-mono);
+        color: var(--amber);
+        background: #372a1a;
+        border-radius: 5px;
+        padding: 2px 5px;
+      }
+      .desk {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(214px, 29%, 299px);
+        min-height: 482px;
+      }
+      #center {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 21px 22px 18px;
+      }
+      #side {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 21px;
+        padding: 23px 18px 18px;
+        border-left: 1px solid var(--rule);
+        background: #030303;
+      }
+      #side .side-foot {
+        margin-top: auto;
+      }
+      .side-heading {
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .person {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 17px 0;
+      }
+      .avatar {
+        display: grid;
+        place-items: center;
+        width: 33px;
+        height: 33px;
+        background: var(--av);
+        color: var(--fg);
+        font: 600 13px var(--font-mono);
+        border-radius: 10px;
+        position: relative;
+        flex: none;
+      }
+      .avatar:after {
+        content: "";
+        position: absolute;
+        bottom: -1px;
+        right: -2px;
+        background: var(--green);
+        border: 2px solid #030303;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+      }
+      .person b {
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .person small {
+        display: block;
+        color: #a9b8cb;
+      }
+      .person .owner {
+        margin-left: 5px;
+        color: var(--dim);
+        font-size: 11px;
+        font-weight: 400;
+      }
+      .divided {
+        border-top: 1px solid var(--rule);
+        padding-top: 17px;
+      }
+      .wide {
+        width: 100%;
+      }
+      .slot {
+        margin-top: 10px;
+      }
+      #side .wide {
+        font-size: 13px;
+      }
+      .lockfile {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 12px;
+        color: var(--sky);
+        font: 12px var(--font-mono);
+      }
+      .statusline {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .fill {
+        margin: 10px 0 5px;
+        height: 6px;
+        border-radius: 2px;
+        background: #252525;
+        overflow: hidden;
+        position: relative;
+      }
+      .fill i {
+        display: block;
+        background: #9abbff;
+        height: 100%;
+      }
+      .fill:after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: repeating-linear-gradient(90deg, transparent 0 8px, #030303 8px 10px);
+      }
+      .heading {
+        margin-bottom: 17px;
+        gap: 6px;
+      }
+      .heading h1 {
+        font: bold 17px/1.4 var(--font-mono);
+        letter-spacing: -0.4px;
+      }
+      .heading h1 svg {
+        width: 20px;
+        height: 20px;
+      }
+      .now {
+        font: 11px var(--font-mono);
+        color: var(--dim);
+      }
+      .feed {
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        gap: 14px;
+        padding: 4px 0 6px;
+        overflow-y: auto;
+        max-height: 416px;
+        scrollbar-width: thin;
+        scrollbar-color: #393939 transparent;
+      }
+      .entry {
+        position: relative;
+        display: grid;
+        grid-template-columns: 38px 24px minmax(0, 1fr);
+        gap: 10px;
+        align-items: start;
+        font-size: 14px;
+        line-height: 1.65;
+      }
+      .entry time {
+        padding-top: 4px;
+      }
+      .entry .node {
+        display: grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        background: var(--ink);
+        border: 1px solid var(--rule);
+        border-radius: 7px;
+        position: relative;
+      }
+      .entry .node svg {
+        width: 14px;
+        height: 14px;
+      }
+      .entry:not(:last-child):before {
+        content: "";
+        position: absolute;
+        top: 24px;
+        bottom: -14px;
+        left: 60px;
+        width: 1px;
+        background: #303030;
+      }
+      .entry > div:last-child {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .entry b {
+        font-weight: 600;
+      }
+      .event {
+        color: #bdbdbd;
+      }
+      .vbox {
+        background: #0d0c0a;
+        border: 1px solid #3e372b;
+        border-radius: 10px;
+        padding: 13px 15px;
+        margin: 12px 0 18px;
+      }
+      .vbox.settled {
+        background: #080f0b;
+        border-color: #254134;
+      }
+      .vbox h3 {
+        margin: 5px 0 8px;
+        font-size: 15px;
+      }
+      .vbox .cluster {
+        gap: 6px;
+      }
+      .vote-btn {
+        background: #1e1b16;
+        color: var(--amber);
+        border: 1px solid #665234;
+        min-height: 31px;
+        padding: 5px 11px;
+      }
+      .vote-btn:hover {
+        color: #171207;
+        background: var(--amber);
+      }
+      .filelink {
+        display: flex;
+        justify-content: flex-start;
+        gap: 11px;
+        padding: 11px 12px;
+        margin-top: 8px;
+        width: 100%;
+        border: 1px solid #323232;
+        background: #0a0a0a;
+        color: var(--type);
+        border-radius: 9px;
+      }
+      .filelink > .cube {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 36px;
+        height: 36px;
+        background: #1b1b1b;
+        color: var(--sky);
+        border-radius: 7px;
+      }
+      .filelink .cube svg {
+        width: 22px;
+        height: 22px;
+      }
+      .filelink .mono {
+        font-weight: 600;
+      }
+      .filelink small {
+        font-size: 11.5px;
+      }
+      .filelink b {
+        color: var(--sky);
+        font-size: 11px;
+        font-weight: 500;
+        margin-left: 6px;
+      }
+      .asklink {
+        border-radius: 3px;
+        display: inline;
+        text-decoration: underline;
+        text-decoration-style: dotted;
+        text-underline-offset: 4px;
+        text-decoration-color: var(--dim);
+        color: var(--type);
+        overflow-wrap: anywhere;
+      }
+      #compose {
+        margin-top: auto;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        background: #0b0b0b;
+        border: 1px solid #373737;
+        border-radius: 10px;
+        padding: 7px 8px 7px 13px;
+      }
+      #compose:focus-within {
+        border-color: var(--mint);
+      }
+      #compose input {
+        background: none;
+        outline: none;
+        border: 0;
+        flex: 1;
+        padding: 4px 0;
+        font-size: 14px;
+      }
+      #compose input::placeholder {
+        color: #8b9dae;
+      }
+      #compose .solid {
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        min-height: 0;
+        flex: none;
+        border-radius: 7px;
+      }
+      #compose .prompt {
+        font: 600 15px var(--font-mono);
+        color: var(--mint);
+      }
+      footer {
+        padding: 9px 21px;
+        background: #060606;
+        border-top: 1px solid var(--rule);
+        font-size: 12px;
+        color: var(--dim);
+        gap: 12px;
+      }
+      footer button {
+        padding: 4px;
+        color: #bfcede;
+      }
+      footer svg {
+        width: 14px;
+        height: 14px;
+      }
+      .solo {
+        display: none;
+      }
+      .section {
+        margin-bottom: 16px;
+      }
+      .section p {
+        margin-top: 5px;
+      }
+      .list {
+        margin: 12px 0;
+        border-top: 1px solid var(--rule);
+      }
+      .list > button,
+      .list > .item {
+        width: 100%;
+        padding: 15px 2px;
+        border-bottom: 1px solid var(--rule);
+        border-radius: 0;
+        display: flex;
+        gap: 11px;
+        justify-content: flex-start;
+        align-items: center;
+      }
+      .list > button strong,
+      .list .item strong {
+        display: block;
+        overflow-wrap: anywhere;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .list small {
+        display: block;
+      }
+      #center .subline {
+        font-size: 13px;
+        margin-bottom: 12px;
+        color: var(--dim);
+        overflow-wrap: anywhere;
+      }
+      .hint {
+        font-size: 13px;
+        line-height: 1.66;
+        color: #c4c4c4;
+      }
+      .box {
+        padding: 13px 14px;
+        border: 1px solid var(--rule);
+        background: #101010;
+        border-radius: 9px;
+        overflow-wrap: anywhere;
+      }
+      .box p + p {
+        margin-top: 5px;
+      }
+      .lane {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 9px 0;
+      }
+      .lane .index {
+        width: 25px;
+        height: 25px;
+        color: var(--mint);
+        background: #15332e;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        flex: none;
+        font: 600 12px var(--font-mono);
+      }
+      dialog {
+        color: var(--type);
+        background: #060606;
+        border: 1px solid #324656;
+        border-radius: 15px;
+        width: min(440px, calc(100% - 24px));
+        max-height: min(552px, calc(100% - 24px));
+        padding: 20px;
+        box-shadow: 0 30px 90px #0009;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #324656 transparent;
+      }
+      dialog::backdrop {
+        background: #000b;
+        backdrop-filter: blur(3px);
+      }
+      dialog h2 {
+        font-size: 19px;
+      }
+      #content {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        margin-top: 12px;
+      }
+      #content label {
+        display: block;
+        color: var(--type);
+        font-size: 13px;
+        font-weight: 600;
+      }
+      #content label > * {
+        margin-top: 5px;
+      }
+      input:not(#message),
+      select,
+      textarea {
+        border-radius: 8px;
+        display: block;
+        background: #060606;
+        width: 100%;
+        padding: 10px 11px;
+        border: 1px solid #383838;
+        resize: vertical;
+        color: var(--type);
+        font-weight: 400;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      #content p {
+        overflow-wrap: anywhere;
+      }
+      #content .list {
+        margin: 0;
+      }
+      #content code {
+        font-size: 12px;
+        overflow-wrap: anywhere;
+      }
+      #content .actions {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+      }
+      #content .actions button {
+        flex: 1;
+      }
+      #content .choice {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        font-weight: 400;
+      }
+      #content .choice input {
+        accent-color: var(--mint);
+        padding: 0;
+        margin-top: 4px;
+        width: 16px;
+        height: 16px;
+        flex: none;
+      }
+      #content .pill {
+        background: #132b27;
+        color: var(--mint);
+        padding: 5px 8px;
+        border-radius: 5px;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 12px;
+      }
+      #content .big {
+        font-size: 17px;
+        font-weight: 600;
+      }
+      #notice {
+        position: absolute;
+        bottom: 52px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 10px 15px;
+        width: max-content;
+        max-width: calc(100% - 22px);
+        background: #171717;
+        border: 1px solid #414141;
+        color: #fff;
+        border-radius: 9px;
+        box-shadow: 0 10px 30px #0007;
+        font-size: 13px;
+        z-index: 4;
+      }
+      @media (min-width: 960px) {
+        .mast {
+          padding: 18px 28px;
+        }
+        nav {
+          padding: 0 28px;
+          gap: 27px;
+        }
+        #center {
+          padding: 26px 32px 24px;
+        }
+        #side {
+          padding: 28px 24px;
+        }
+        .vbox {
+          margin: 20px 0 23px;
+          padding: 17px 19px;
+        }
+        .entry {
+          font-size: 15px;
+        }
+        .feed {
+          gap: 19px;
+        }
+        .entry:not(:last-child):before {
+          bottom: -19px;
+        }
+        .desk {
+          min-height: 536px;
+        }
+        .person {
+          margin: 20px 0;
+        }
+      }
+      @media (max-width: 800px) {
+        .mast {
+          padding: 14px 16px;
+          gap: 9px;
+        }
+        nav {
+          padding: 0 16px;
+          gap: 13px;
+        }
+        #center {
+          padding: 19px 16px 16px;
+        }
+        #side {
+          padding: 20px 14px 16px;
+        }
+        .entry {
+          gap: 8px;
+          grid-template-columns: 34px 23px minmax(0, 1fr);
+        }
+        .entry:not(:last-child):before {
+          left: 53px;
+        }
+        footer {
+          padding: 8px 16px;
+        }
+        .vbox {
+          padding: 12px;
+        }
+        .filelink {
+          padding: 9px;
+        }
+      }
+      @media (max-width: 664px) {
+        .desk {
+          display: block;
+          min-height: 0;
+        }
+        #side,
+        .server,
+        .optional {
+          display: none;
+        }
+        #center {
+          min-height: 468px;
+        }
+        .solo {
+          display: inline-flex;
+        }
+        .mast {
+          gap: 7px;
+        }
+        .mast .solid {
+          margin-left: auto;
+          font-size: 12px;
+          padding: 7px 10px;
+        }
+        .brand {
+          font-size: 17px;
+          gap: 6px;
+        }
+        .brand svg {
+          width: 25px;
+          height: 25px;
+        }
+        #space {
+          font-size: 13px;
+          gap: 4px;
+          max-width: 40%;
+        }
+        nav {
+          gap: 6px;
+          justify-content: space-between;
+          height: 47px;
+        }
+        nav .bell {
+          margin-left: 0;
+        }
+        nav button {
+          gap: 5px;
+          font-size: 13px;
+        }
+        .vbox {
+          margin-top: 14px;
+        }
+        .heading {
+          margin-bottom: 11px;
+        }
+        footer {
+          font-size: 11px;
+          gap: 6px;
+        }
+        footer .row {
+          gap: 5px;
+        }
+      }
+      @media (max-width: 465px) {
+        .mast {
+          padding: 12px;
+        }
+        .mast .solid {
+          width: 35px;
+          height: 35px;
+          padding: 0;
+        }
+        .mast .solid span,
+        nav button:not(.bell) svg,
+        .desktop {
+          display: none;
+        }
+        nav {
+          padding: 0 12px;
+          gap: 3px;
+        }
+        nav button {
+          padding: 0 2px;
+        }
+        #center {
+          padding: 16px 12px 12px;
+        }
+        .heading h1 {
+          font-size: 15px;
+        }
+        .entry {
+          grid-template-columns: 23px minmax(0, 1fr);
+          gap: 9px;
+          font-size: 13.5px;
+        }
+        .entry time {
+          display: none;
+        }
+        .entry:not(:last-child):before {
+          left: 11px;
+        }
+        .feed {
+          gap: 13px;
+        }
+        .filelink .mono {
+          font-size: 12px;
+        }
+        .filelink .cube {
+          width: 30px;
+          height: 33px;
+        }
+        .filelink {
+          gap: 8px;
+        }
+        .vbox h3 {
+          font-size: 14px;
+        }
+        .vbox .between {
+          flex-wrap: wrap;
+          gap: 7px;
+        }
+        .hint {
+          font-size: 12.5px;
+        }
+        footer {
+          padding: 8px 12px;
+        }
+        dialog {
+          padding: 15px;
+        }
+        .section h1 {
+          font-size: 18px;
+        }
+        .brand {
+          font-size: 16px;
+        }
+        .slash {
+          font-size: 16px;
+        }
+      }
+      @media (max-width: 345px) {
+        #space {
+          max-width: 55%;
+        }
+        nav button {
+          font-size: 12px;
+        }
+        .count {
+          padding: 2px 3px;
+        }
+        .heading .now {
+          display: none;
+        }
+        .filelink small {
+          font-size: 10.5px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+      @font-face {
+        font-family: "Pixelify Sans";
+        src: url("../../angysync/web/vendor/pixelify-sans-latin.woff2") format("woff2");
+        font-weight: 400 700;
+        font-display: swap;
+      }
+      .brand {
+        font:
+          670 22px/1.2 "Pixelify Sans",
+          var(--font-mono);
+        letter-spacing: -0.045em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        color: white;
+        flex: none;
+      }
+      .brand b {
+        font-weight: inherit;
+        color: #aaa;
+      }
+      .brand em {
+        font-style: normal;
+      }
+      .mast {
+        border-bottom: 1px solid var(--rule);
+      }
+      .heading h1 {
+        font:
+          600 22px/1.25 "Pixelify Sans",
+          var(--font-mono);
+        letter-spacing: -0.02em;
+      }
+      .heading h1 .mint {
+        color: white;
+      }
+      #side .side-window {
+        border: 1px solid #858585;
+        border-radius: 10px;
+        overflow: hidden;
+        padding: 0 13px 14px;
+        background: #030303;
+      }
+      #side .window-title,
+      #sheet > .between {
+        background: #f3f3f3;
+        color: #0a0a0a;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 600;
+      }
+      #side .window-title {
+        min-height: 34px;
+        margin: 0 -13px 2px;
+        padding: 6px 11px;
+        font-size: 14px;
+      }
+      #side .window-title::before,
+      #sheet > .between::before {
+        content: "";
+        display: block;
+        background: currentColor;
+        width: 7px;
+        height: 7px;
+        box-shadow:
+          11px 0 currentColor,
+          22px 0 currentColor;
+        margin-right: 22px;
+        border-radius: 50%;
+        flex: none;
+      }
+      #side .window-title small {
+        color: #333;
+        margin-left: auto;
+      }
+      #side .avatar {
+        height: 28px;
+        width: 28px;
+        border-radius: 6px;
+      }
+      #side .person {
+        gap: 9px;
+        margin: 15px 0;
+      }
+      #side .person small {
+        font-size: 12px;
+        color: #bbb;
+      }
+      #side .person:last-of-type {
+        margin-bottom: 12px;
+      }
+      #side .divided {
+        border-top: 1px solid #232323;
+      }
+      #side .divided.side-foot {
+        padding-top: 14px;
+      }
+      #side .side-window .lockfile {
+        margin-top: 14px;
+      }
+      #side .side-window .statusline {
+        font-size: 12px;
+      }
+      #side .wide {
+        padding: 7px;
+        white-space: normal;
+      }
+      #side .lockfile {
+        color: #e4e4e4;
+      }
+      #side {
+        padding: 19px 12px 14px;
+        gap: 16px;
+      }
+      #side .side-foot {
+        margin-inline: 2px;
+      }
+      #sheet {
+        padding: 0;
+        border-color: #aaa;
+        border-radius: 11px;
+      }
+      #sheet > .between {
+        padding: 4px 8px 4px 15px;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+      }
+      #sheet > .between > h2 {
+        font-size: 16px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      #sheet > .between .icon {
+        margin-left: auto;
+        color: #141414;
+      }
+      #sheet > .between .icon:hover {
+        background: #ddd;
+      }
+      #content {
+        margin: 0;
+        padding: 18px;
+      }
+      #guide {
+        padding-left: 6px;
+        padding-right: 6px;
+      }
+      #foot {
+        white-space: nowrap;
+      }
+      @media (min-width: 960px) {
+        .console {
+          display: grid;
+          grid-template-columns: 196px minmax(0, 1fr);
+          grid-template-areas: "mast mast" "nav desk" "foot foot";
+        }
+        .mast {
+          grid-area: mast;
+          gap: 15px;
+          padding: 14px 21px;
+        }
+        .brand {
+          width: 158px;
+        }
+        .desk {
+          grid-area: desk;
+          grid-template-columns: minmax(0, 1fr) clamp(245px, 24%, 270px);
+        }
+        #side {
+          padding: 22px 15px;
+        }
+        #center {
+          padding: 25px 26px 21px;
+        }
+        nav {
+          grid-area: nav;
+          display: flex;
+          flex-direction: column;
+          align-items: stretch;
+          height: auto;
+          padding: 22px 12px;
+          gap: 5px;
+          border: 0;
+          border-right: 1px solid var(--rule);
+        }
+        nav button {
+          width: 100%;
+          border-radius: 7px;
+          gap: 11px;
+          padding: 11px 12px;
+          justify-content: flex-start;
+          font-size: 14px;
+          font-weight: 500;
+        }
+        nav button[aria-current] {
+          background: #1a1a1a;
+          color: white;
+        }
+        nav button[aria-current]::after {
+          display: none;
+        }
+        nav button:hover {
+          background: #121212;
+        }
+        nav .bell {
+          margin: 0;
+          width: 100%;
+          height: auto;
+        }
+        nav .bell::after {
+          content: "แจ้งเตือน";
+          font-size: 14px;
+        }
+        nav .dot {
+          right: 15px;
+          top: 17px;
+        }
+        nav .count {
+          margin-left: auto;
+        }
+        footer {
+          grid-area: foot;
+        }
+      }
+      @media (max-width: 800px) {
+        #side {
+          padding-inline: 10px;
+        }
+        .side-window .owner {
+          display: none;
+        }
+        .brand {
+          font-size: 19px;
+        }
+      }
+      @media (max-width: 465px) {
+        .brand {
+          font-size: 16px;
+        }
+        .heading h1 {
+          font-size: 19px;
+        }
+        .mast .brand b {
+          display: none;
+        }
+        #guide svg {
+          display: none;
+        }
+        footer button {
+          white-space: nowrap;
+          padding-inline: 1px;
+        }
+        #foot {
+          font-size: 10px;
+        }
+        #side .side-window {
+          padding-inline: 8px;
+        }
+      }
+      @media (max-width: 345px) {
+        #foot {
+          font-size: 0;
+        }
+        #foot::after {
+          content: "เดโม";
+          font-size: 11px;
+        }
+        .brand {
+          font-size: 15px;
+        }
+        .mast .brand em {
+          display: block;
+        }
+        .slash {
+          display: none;
+        }
+        #space {
+          max-width: 43%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main aria-label="ต้นแบบการลงมติและ Cloud แบบออฟไลน์ของ AngySync">
+      <div class="console">
+        <header class="mast row">
+          <div class="brand"><b>&lt;</b><em>AngySync</em><b> /&gt;</b></div>
+          <span class="slash">/</span
+          ><button id="space" data-act="spaces" title="สลับห้องหรือสร้าง Workspace บน Cloud">
+            <span class="ell" id="name">Studio Orbit</span><span data-ic="down"></span>
+          </button>
+          <span class="server end row"
+            ><span data-ic="server"></span><span id="hosting">Self-hosted</span></span
+          >
+          <button class="solid" data-act="invite" aria-label="เชิญเพื่อน">
+            <i data-ic="invite"></i><span>เชิญเพื่อน</span>
+          </button>
+        </header>
+        <nav aria-label="พื้นที่ทำงาน">
+          <button data-page="room"><i data-ic="terminal"></i>ห้องทีม</button>
+          <button data-page="files"><i data-ic="folder"></i>ไฟล์กลาง</button>
+          <button data-page="questions"><i data-ic="chat"></i>คำถาม</button>
+          <button data-page="decisions">
+            <i data-ic="vote"></i>มติทีม<span id="votes" class="count">1</span>
+          </button>
+          <button class="bell" aria-label="การแจ้งเตือน" data-act="inbox">
+            <i data-ic="bell"></i><span id="bell" class="dot"></span>
+          </button>
+        </nav>
+        <div class="desk">
+          <section id="center" aria-label="เนื้อหาห้อง"></section>
+          <aside id="side" aria-label="สถานะทีม"></aside>
+        </div>
+        <footer class="between">
+          <span class="row"><span class="pip"></span><span id="foot"></span></span>
+          <button data-act="host" class="end" id="guide">
+            <i data-ic="server"></i>วิธีเปิดโฮสต์
+          </button>
+          <button data-act="reset"><i data-ic="reset"></i>เริ่มเดโมใหม่</button>
+        </footer>
+        <div id="notice" role="status" hidden></div>
+      </div>
+    </main>
+    <dialog id="sheet" aria-labelledby="title">
+      <div class="between">
+        <h2 id="title"></h2>
+        <button class="icon" data-act="close" aria-label="ปิดหน้าต่าง">
+          <i data-ic="close"></i>
+        </button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <script>
+      "use strict";
+      const paths = {
+        down: "M6 9l6 6 6-6",
+        right: "M9 5l7 7-7 7",
+        server: "M4 3h16v7H4zM4 14h16v7H4zM7 6.5h1M7 17.5h1",
+        invite:
+          "M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M19 8v6m-3-3h6",
+        terminal: "M4 6l6 6-6 6m9 0h7",
+        folder: "M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18",
+        chat: "M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4V18a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2zM7.5 9h9M7.5 13h5",
+        vote: "M5 3h14a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8 10l3 3 5-6M8 17h8",
+        bell: "M18 9a6 6 0 0 0-12 0c0 6-3 7-3 8h18c0-1-3-2-3-8M10 21h4",
+        reset: "M4 10a8 8 0 1 1 1 7M4 4v6h6",
+        close: "M6 6l12 12M18 6L6 18",
+        send: "M21 3L10 14M21 3l-7 18-4-7-7-4z",
+        lock: "M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM8 11V7a4 4 0 1 1 8 0v4m-4 4v2",
+        cube: "M12 2L3 7v10l9 5 9-5V7zM12 22V12M3 7l9 5 9-5M7.5 4.5l9 5",
+        ai: "M12 2c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10zM20 2v4m-2-2h4",
+        upload: "M12 16V3M6 9l6-6 6 6M4 15v5h16v-5",
+        download: "M12 3v13m-6-6 6 6 6-6M4 16v5h16v-5",
+        join: "M13 4h7v16h-7M3 12h12m-5-5 5 5-5 5",
+        branch:
+          "M6 15V5M6 20a2 2 0 1 0 0-4 2 2 0 1 0 0 4M18 8a2 2 0 1 0 0-4 2 2 0 1 0 0 4M6 16c0-6 12 0 12-8",
+        check: "M4 12l5 5L20 6",
+        plus: "M12 5v14M5 12h14",
+        cloud: "M6 18a4 4 0 0 1 0-8 6 6 0 0 1 12-.5A4.3 4.3 0 1 1 18 18H6z",
+        link: "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 1 0 7 7l2-2",
+        users:
+          "M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17 4a4 4 0 0 1 0 7M22 21v-2a5 5 0 0 0-4-5",
+      };
+      const $ = (id) => document.getElementById(id);
+      const icon = (name, cls = "") =>
+        `<svg aria-hidden="true" class="${cls}" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`;
+      document.querySelectorAll("[data-ic]").forEach((el) => (el.outerHTML = icon(el.dataset.ic)));
+      const esc = (s) =>
+        String(s)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;");
+      const btn = (action, label, cls = "line", symbol = "") =>
+        `<button type="button" data-act="${action}" class="${cls}">${symbol ? icon(symbol) : ""}${label}</button>`;
+      const people = [
+        {
+          name: "Mai",
+          app: "Codex",
+          mode: "Code",
+          source: "ตั้งเอง",
+          bg: "#14223d",
+          fg: "#aac5ff",
+        },
+        {
+          name: "Beam",
+          app: "Claude Code",
+          mode: "Plan",
+          source: "ตั้งเอง",
+          bg: "#231b31",
+          fg: "#e3d4ff",
+        },
+        {
+          name: "Pim",
+          app: "Gemini CLI",
+          mode: "ไม่ระบุโหมด",
+          source: "ไม่ส่งโหมด",
+          bg: "#11241f",
+          fg: "#b8f0db",
+        },
+        {
+          name: "Ton",
+          app: "เว็บ",
+          mode: "ยังไม่เชื่อม AI",
+          source: "",
+          bg: "#422e20",
+          fg: "#ffd391",
+        },
+      ];
+      function newRoom(hosted = false, name = "Studio Orbit", rule = "team") {
+        return {
+          hosted,
+          name,
+          rule,
+          me: {
+            ...people[0],
+            ...(hosted ? { app: "เว็บ", mode: "ยังไม่เชื่อม AI", source: "" } : {}),
+          },
+          members: hosted ? 1 : 3,
+          invited: false,
+          posts: [],
+          unread: true,
+          ballot: null,
+          showVote: !hosted,
+          upload: "empty",
+          folder: "assets",
+          voters: hosted ? 1 : 3,
+          questions: hosted
+            ? []
+            : [
+                {
+                  q: "โค้ด a31f09c ต้องใช้ฉากไหน?",
+                  by: "Beam",
+                  answer: "ใช้ orbit.blend v8 ครับ รุ่นก่อนยังใช้ตำแหน่งไฟเดิม",
+                  author: "Mai",
+                  file: true,
+                },
+                { q: "ใครรับช่วงปรับแสงต่อได้บ้าง?", by: "Pim", answer: "", file: false },
+              ],
+        };
+      }
+      let local, cloud, room, page, noticeTimer, lastTrigger;
+      function reset() {
+        local = newRoom();
+        cloud = null;
+        room = local;
+        page = "room";
+        render();
+      }
+      function notify(text) {
+        $("notice").textContent = text;
+        $("notice").hidden = false;
+        clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(() => ($("notice").hidden = true), 3600);
+      }
+      function popup(title, html) {
+        const dlg = $("sheet");
+        if (!dlg.open) lastTrigger = document.activeElement;
+        $("title").textContent = title;
+        $("content").innerHTML = html;
+        if (!dlg.open) dlg.showModal();
+        dlg.scrollTop = 0;
+        dlg.querySelector("[data-act='close']").focus({ preventScroll: true });
+      }
+      function closeSheet() {
+        if ($("sheet").open) $("sheet").close();
+      }
+      $("sheet").addEventListener("close", () => {
+        if (lastTrigger && lastTrigger.isConnected) lastTrigger.focus({ preventScroll: true });
+        else document.querySelector("[aria-current]")?.focus({ preventScroll: true });
+      });
+      function go(dest) {
+        closeSheet();
+        page = dest;
+        render();
+      }
+      function roster() {
+        let team = [
+          room.me,
+          ...(room.hosted ? [] : people.slice(1, 3)),
+          ...(room.invited ? [people[3]] : []),
+        ];
+        return `<div class="side-window"><div class="window-title">ออนไลน์<small>${room.members} คน</small></div>${team.map((p, i) => `<div class="person"><div class="avatar" style="--av:${p.bg};--fg:${p.fg}">${p.name[0]}</div><div class="grow"><b>${p.name}</b>${i === 0 ? '<span class="owner">คุณ · เจ้าของ</span>' : ""}<small>${esc(p.app)} · ${esc(p.mode)}</small></div></div>`).join("")}
+ ${btn("ai", room.me.app === "เว็บ" ? "เชื่อม AI" : "ตั้งค่า AI ของฉัน", "line wide lilac", "ai")}</div>
+ ${room.hosted ? "" : `<div class="side-window"><h3 class="window-title">กำลังจองไฟล์</h3><div class="lockfile">${icon("lock")}<span class="ell">lighting/key.json</span></div><div class="statusline slot">Pim · ปรับแสงในฉาก</div></div>`}
+ <div class="divided side-foot"><div class="between"><h3>พื้นที่ห้อง</h3><span class="id">${used()} / 20 GiB</span></div>
+ <div class="fill" aria-hidden="true"><i style="width:${used() * 5}%"></i></div>
+ <small>รวมเวอร์ชันเก่าและงานค้าง</small></div>`;
+      }
+      function entry(t, name, color, body) {
+        return `<div class="entry"><time>${esc(t)}</time><span class="node ${color}">${icon(name)}</span><div>${body}</div></div>`;
+      }
+      function fileButton() {
+        return `<button class="filelink" data-act="file"><span class="cube">${icon("cube")}</span><span class="grow"><span class="mono">orbit.blend</span><b>v8</b><br><small class="mono">2.4 GiB · ${icon("branch")} a31f09c</small></span>${icon("right", "muted")}</button>`;
+      }
+      function decision() {
+        if (!room.showVote) return "";
+        const done = room.ballot !== null;
+        return `<div class="vbox ${done ? "settled" : ""}">
+ <div class="cluster ${done ? "mint" : "amber"} small">${icon(done ? "check" : "vote")}<b>${!done ? "รอคุณตัดสินใจ" : room.ballot ? "ผ่านแล้ว · ใช้กฎใหม่" : "ไม่ผ่าน · คงกฎเดิม"}</b><span class="id end">P-07</span></div>
+ <h3>ต้องจองไฟล์ก่อนเผยแพร่เวอร์ชันใหม่ไหม?</h3>
+ <div class="between"><span class="small weak">${ruleText()} · ${votesText()}</span>${btn("vote", done ? "ดูผล" : "ดูข้อเสนอ", done ? "line" : "vote-btn")}</div></div>`;
+      }
+      const ruleText = () => (room.rule === "owner" ? "เจ้าของตัดสิน" : "ทีมโหวต");
+      function votesText() {
+        const owner = room.rule === "owner",
+          yes = (owner || room.voters === 1 ? 0 : 1) + (room.ballot === true ? 1 : 0);
+        return `เห็นชอบ ${yes}/${owner ? 1 : room.voters}`;
+      }
+      function logView() {
+        const recent = room.posts
+          .map((row) => entry(row.time, row.icon, row.cls, row.text))
+          .join("");
+        return `<div class="between heading"><h1 class="row"><span class="mint">${icon("terminal")}</span>${room.hosted ? "~/cloud" : "~/studio-orbit"}</h1>
+ <span class="now desktop">วันนี้ · 15 ธ.ค.</span>${btn("roster", room.members + " ออนไลน์", "solo line", "users")}</div>
+ <div class="feed" id="log" role="log" aria-label="กิจกรรมล่าสุด">${
+   room.hosted
+     ? entry(
+         "14:00",
+         "cloud",
+         "mint",
+         `<b>Mai</b> สร้างห้อง ${esc(room.name)} แล้ว<br><span class="muted">${ruleText()} · พื้นที่ส่วนตัว 20 GiB</span>`,
+       ) +
+       (!room.invited
+         ? `<div class="box"><h3>ชวนคนแรกเข้าห้อง</h3><p class="hint slot">เพื่อนใช้ Git เดิมและเลือกไฟล์ที่จะส่งให้ทีมได้</p><div class="cluster slot">${btn("invite", "เชิญเพื่อน", "solid", "invite")}${btn("ai", "เชื่อม AI", "line", "ai")}</div></div>`
+         : "")
+     : entry(
+         "13:54",
+         "join",
+         "mint",
+         '<span class="event"><b class="mint">Beam</b> เข้าร่วมห้อง</span>',
+       ) +
+       entry(
+         "13:55",
+         "ai",
+         "lilac",
+         '<span class="event">Beam เชื่อม <b class="lilac">Claude Code</b> · Plan</span> <span class="small muted">(ตั้งเอง)</span>',
+       ) +
+       entry(
+         "13:57",
+         "chat",
+         "lilac",
+         '<b class="lilac">Beam</b> <button class="asklink" data-act="q0">โค้ด a31f09c ต้องใช้ฉากไหน?</button>',
+       ) +
+       entry(
+         "13:59",
+         "upload",
+         "sky",
+         '<b class="mint">Mai</b> ใช้ v8 ครับ ผมส่งไฟล์ให้แล้ว' + fileButton(),
+       )
+ }${recent}</div>
+ ${decision()}
+ <form id="compose"><span class="prompt">&gt;_</span><input aria-label="ข้อความถึงทีม" id="message" maxlength="400" autocomplete="off" placeholder="ส่งข้อความถึงทีม…" required>
+ <button type="submit" class="solid" aria-label="ส่งข้อความ">${icon("send")}</button></form>`;
+      }
+      const openSide = () => btn("roster", room.members + " คน", "line solo", "users");
+      const used = () =>
+        Number(((room.hosted ? 0 : 8.4) + (room.upload === "empty" ? 0 : 1.5)).toFixed(1));
+      function filesView() {
+        const root = room.folder === "root",
+          hasFile = room.upload === "done";
+        const resume = room.upload === "paused";
+        const extra = hasFile
+          ? `<button data-act="newFile">${icon("cube", "mint")}<span class="grow"><strong class="mono">probe.blend</strong><small>Mai · v1 · 1.5 GiB</small></span><span class="id">bf204bd</span>${icon("right", "muted")}</button>`
+          : "";
+        const listing = root
+          ? `<button data-act="assets">${icon("folder", "mint")}<span class="grow"><strong>assets /</strong><small>${(room.hosted ? 0 : 2) + Number(hasFile)} ไฟล์ล่าสุด</small></span>${icon("right", "muted")}</button>`
+          : (room.hosted
+              ? ""
+              : `<button data-act="file">${icon("cube", "sky")}<span class="grow"><strong class="mono">orbit.blend</strong><small>Mai · v8 · 2.4 GiB</small></span><span class="id">a31f09c</span>${icon("right", "muted")}</button>
+ <button data-act="texture">${icon("cube", "lilac")}<span class="grow"><strong class="mono">sky.exr</strong><small>Pim · v2 · 480 MiB</small></span><span class="id">831bc0d</span>${icon("right", "muted")}</button>`) +
+            extra;
+        return `<div class="between section"><h1>ไฟล์กลาง</h1>${openSide()}</div>
+ <div class="row subline">${icon("folder", "mint")}<button class="und ell" data-act="root"><span class="ell">${esc(room.name)}</span></button><span>/</span>${root ? "" : "assets /"}</div>
+ <p class="hint">เฉพาะไฟล์ที่ทีมเลือกแชร์ ทุกคนในห้องดูประวัติและเลือกเวอร์ชันที่จะรับได้</p>
+ ${listing ? `<div class="list">${listing}</div>` : '<p class="box slot">ยังไม่มีไฟล์ที่เผยแพร่ในโฟลเดอร์นี้</p>'}
+ ${resume ? `<div class="box slot"><b class="amber">การส่งหยุดชั่วคราว</b><p class="hint">probe.blend · ส่งแล้ว 512 MiB จาก 1.5 GiB</p><div class="fill"><i style="width:33.33%"></i></div></div>` : ""}
+ <div class="cluster slot">${hasFile ? "" : btn(resume ? "resumeUpload" : "demoUpload", resume ? "ส่งต่อจากจุดเดิม" : "ลองส่งไฟล์ใหญ่", "solid", "upload")}${btn("upload", "วิธีใช้ CLI", "line", "terminal")}</div>
+ <p class="hint slot">${used()} / 20 GiB รวมเวอร์ชันเก่าและไฟล์ที่กำลังส่ง</p>`;
+      }
+      function questionRows(search = "") {
+        return (
+          room.questions
+            .map((q, i) => [q, i])
+            .filter(([q]) =>
+              [q.q, q.by, q.author, q.answer, q.file ? "orbit.blend" : " "]
+                .join(" ")
+                .toLowerCase()
+                .includes(search.toLowerCase()),
+            )
+            .map(
+              ([q, i]) =>
+                `<button data-act="q${i}">${icon("chat", q.answer ? "mint" : "amber")}<span class="grow"><strong>${esc(q.q)}</strong><small>${q.by} · ${q.answer ? "มีคำตอบแล้ว" : "รอคำตอบ"}</small></span>${icon("right", "muted")}</button>`,
+            )
+            .join("") || '<p class="hint slot">ไม่พบคำถาม ลองเปลี่ยนคำค้นหรือตั้งคำถามใหม่</p>'
+        );
+      }
+      function questionsView() {
+        return `<div class="between section"><h1>ประวัติคำถาม</h1>${btn("ask", "ถามทีม", "solid", "plus")}</div>
+ <input type="search" id="filter" placeholder="ค้นคำถาม คำตอบ หรือชื่อไฟล์" aria-label="ค้นประวัติคำถาม"><div class="list" id="results">${questionRows()}</div>
+ <p class="hint">เฉพาะเรื่องที่เลือกบันทึกในห้อง แชตส่วนตัวของคุณกับ AI ยังคงอยู่ในแอปที่ใช้</p>`;
+      }
+      function decisionsView() {
+        return `<div class="between section"><h1>มติทีม</h1>${openSide()}</div><div class="box"><h3>${ruleText()}</h3>
+ <p class="hint slot">${room.rule === "owner" ? "เจ้าของห้องเป็นผู้อนุมัติ สมาชิกเสนอเรื่องได้" : "ใช้เสียงเกินครึ่งของผู้มีสิทธิ์ตอนเปิดเรื่อง คนละหนึ่งเสียง"}</p></div>
+ ${room.showVote ? decision() : `<p class="hint slot">ยังไม่มีเรื่องรออนุมัติ</p><div class="slot">${btn("simulate", "ลองเสนอให้จองก่อนส่งไฟล์", "line", "vote")}</div>`}
+ <div class="divided slot"><div class="statusline">${icon("lock")} กฎที่ใช้อยู่</div><p class="slot">${room.ballot === true ? "ต้องจองไฟล์ก่อนเผยแพร่เวอร์ชันถัดไป" : "อัปเดตไฟล์ที่ไม่มีผู้อื่นจองได้"}</p></div>`;
+      }
+      function render() {
+        $("name").textContent = room.name;
+        $("hosting").textContent = room.hosted ? "Cloud" : "Self-hosted";
+        $("foot").textContent = room.hosted ? "Cloud · เดโม" : "Self-hosted · เดโม";
+        $("guide").hidden = room.hosted;
+        $("bell").hidden = !room.unread;
+        $("votes").hidden = !(room.showVote && room.ballot === null);
+        document.querySelectorAll("[data-page]").forEach((el) => {
+          if (el.dataset.page === page) el.setAttribute("aria-current", "page");
+          else el.removeAttribute("aria-current");
+        });
+        $("side").innerHTML = roster();
+        $("center").innerHTML = {
+          room: logView,
+          files: filesView,
+          questions: questionsView,
+          decisions: decisionsView,
+        }[page]();
+        if ($("log")) $("log").scrollTop = $("log").scrollHeight;
+        if ($("filter"))
+          $("filter").oninput = (e) => ($("results").innerHTML = questionRows(e.target.value));
+        if ($("compose"))
+          $("compose").onsubmit = (e) => {
+            e.preventDefault();
+            const input = $("message");
+            if (!input.value.trim()) return;
+            addPost("chat", "mint", "<b class='mint'>Mai</b> " + esc(input.value.trim()));
+            render();
+            $("message").focus({ preventScroll: true });
+          };
+      }
+      function addPost(symbol, cls, text) {
+        room.posts.push({
+          time: "14:" + String((room.posts.length + 1) % 60).padStart(2, "0"),
+          icon: symbol,
+          cls,
+          text,
+        });
+      }
+      function question(i) {
+        const q = room.questions[i];
+        popup(
+          "คำถามของ " + q.by,
+          `<p class="big">${esc(q.q)}</p>
+ ${
+   q.answer
+     ? `<div class="box"><b class="mint">${q.author} · คำตอบที่ทีมบันทึก</b><p class="slot">${esc(q.answer)}</p>${q.file ? fileButton() : ""}</div>`
+     : `<label>ตอบให้ทีมเห็น<textarea id="answer" maxlength="500" rows="3" placeholder="สรุปคำตอบสั้น ๆ"></textarea></label>${btn("answer" + i, "บันทึกคำตอบ", "solid", "check")}`
+ }
+ ${btn("allquestions", "ดูประวัติคำถาม", "line", "chat")}`,
+        );
+      }
+      function version(isTexture) {
+        let v = isTexture ? 2 : 8,
+          name = isTexture ? "sky.exr" : "orbit.blend";
+        const meta = isTexture
+          ? [
+              ["480 MiB", "831bc0d"],
+              ["392 MiB", "511de91"],
+            ]
+          : [
+              ["2.4 GiB", "a31f09c"],
+              ["2.1 GiB", "6ec0821"],
+            ];
+        popup(
+          name,
+          `<p class="hint">เลือกเวอร์ชันที่ตรงกับโค้ดของคุณ Git commit มาจากผู้เผยแพร่</p>
+ <div class="list">${meta
+   .map(
+     (
+       [size, hash],
+       i,
+     ) => `<button data-act="receipt" data-label="${name}" data-version="${v - i}" data-hash="${hash}">
+ ${icon("cube", i === 0 ? "mint" : "muted")}<span class="grow"><strong>v${v - i} · ${size} ${i === 0 ? " · ล่าสุด" : ""}</strong><small class="mono">Git ${hash}</small></span><span class="small">เลือกรับ</span>${icon("download")}</button>`,
+   )
+   .join("")}</div>
+ <p class="hint">ตรวจ SHA-256 และบันทึกเป็นไฟล์ใหม่ทุกครั้ง ในเดโมไม่มีการรับส่งไบต์จริง</p>`,
+        );
+      }
+      function showVote() {
+        const pending = room.ballot === null,
+          owner = room.rule === "owner",
+          need = owner ? 1 : Math.floor(room.voters / 2) + 1;
+        popup(
+          pending ? "ลงมติเรื่อง P-07" : "ผลการตัดสินใจ P-07",
+          `<p class="big">ต้องจองไฟล์ก่อนเผยแพร่เวอร์ชันใหม่ไหม?</p>
+ <div class="box"><p><b class="muted">เดิม</b> อัปเดตไฟล์ได้เมื่อไม่มีคนอื่นจอง</p><p><b class="mint">เสนอ</b> ผู้ส่งต้องมีสิทธิ์จองที่ยังไม่หมดอายุ</p></div>
+ <p class="hint">มีผลกับการออกเวอร์ชันถัดไปในห้อง รวมถึงไฟล์ที่กำลังส่งอยู่ การอ่านไฟล์และ Git ของทีมยังใช้ได้ตามเดิม</p>
+ <div><b class="${pending ? "amber" : "mint"}">${ruleText()} · ${votesText()}</b>
+ <p class="hint">${owner ? "เฉพาะ Mai ในฐานะเจ้าของห้อง" : `ผ่านเมื่อเห็นชอบ ${need} เสียงจาก ${room.voters} คน`}${pending ? " · ปิดใน 24 ชั่วโมง" : ""}</p></div>
+ ${pending ? `<div class="actions">${btn("no", "ไม่เห็นชอบ", "line")}${btn("yes", "เห็นชอบ", "solid", "check")}</div>` : `<p class="box">${room.ballot ? "ผ่านแล้ว · ใช้กฎใหม่" : "ไม่ผ่าน · ใช้กฎเดิมต่อ"}</p>${btn("allvotes", "ดูกฎที่ใช้อยู่", "line")}`}`,
+        );
+      }
+      function vote(yes) {
+        if (room.ballot !== null) return;
+        room.ballot = yes;
+        room.unread = false;
+        closeSheet();
+        render();
+        notify(yes ? "ผ่านแล้ว · เดโมใช้กฎจองไฟล์ก่อนเผยแพร่" : "ไม่ผ่าน · ห้องยังใช้กติกาเดิม");
+      }
+      function aiSetup() {
+        popup(
+          "เชื่อม AI ของฉัน",
+          `<p class="hint">จำลองการเชื่อมเท่านั้น เลือกชื่อที่จะแสดงกับทีมและตรวจสิทธิ์ก่อนเริ่ม</p>
+ <label>เครื่องมือ<select id="provider">${["Codex", "Claude Code", "Gemini CLI", "ChatGPT", "Claude", "Gemini"].map((n) => `<option ${room.me.app === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+ <div class="box hint" id="setupText"></div>
+ <label>โหมดที่แชร์กับทีม (ระบุเอง)<select id="mode"><option>ไม่ระบุโหมด</option><option>Plan</option><option>Code</option><option>Review</option></select></label>
+ <label class="choice"><input type="checkbox" id="consent"> ให้ตัวเชื่อมดูสถานะงานและส่งสรุปงานในห้องนี้ พร้อมแสดงชื่อเครื่องมือให้ทีมเห็น</label>
+ <p class="hint">การเชื่อมนี้ไม่มีสิทธิ์อ่าน DM เปิดไฟล์ ลงมติ หรือรันคำสั่งบนโฮสต์</p>
+ <div class="actions">${room.me.app === "เว็บ" ? "" : btn("disconnect", "หยุดแชร์", "line")}<button class="solid" data-act="connect" id="linkAgent" disabled>จำลองเชื่อมสำเร็จ</button></div>`,
+        );
+        function explain() {
+          const localClient = $("provider").selectedIndex < 3;
+          $("setupText").innerHTML = localClient
+            ? "ผูกโฟลเดอร์กับห้อง แล้วตั้งค่า MCP ในเครื่องให้เรียก <code>angysync mcp</code> ตรวจการเชื่อมต่อก่อนแสดงสถานะ"
+            : "ต้องตั้งค่า Remote MCP ผ่านแอปที่รองรับและอนุมัติการเข้าถึงก่อน ขึ้นกับบัญชี แผน และพื้นที่ให้บริการ หากเชื่อมไม่ได้ให้ใช้ CLI หรือเว็บห้องทีม";
+        }
+        explain();
+        $("provider").onchange = explain;
+        $("mode").value = room.me.mode === "ยังไม่เชื่อม AI" ? "ไม่ระบุโหมด" : room.me.mode;
+        $("consent").onchange = () => {
+          $("linkAgent").disabled = !$("consent").checked;
+        };
+      }
+      function simulateInvite() {
+        popup(
+          "เชิญเพื่อนเข้า " + room.name,
+          `<p class="hint">การเปิดหน้าตั้งค่ายังไม่ทำให้ใครเข้าห้อง ทั้งสามขั้นนี้เป็นข้อมูลจำลอง</p>
+ <div class="box"><div class="lane"><span class="index">1</span><b>ส่งหน้าตั้งค่าให้เพื่อน</b></div>
+ <code class="mint">https://${room.hosted ? "cloud" : "team"}.example.org/connect</code>
+ <p class="hint slot">วางในแชต AI ได้ หน้านี้ไม่มีสิทธิ์เข้าห้อง</p></div>
+ <div class="lane"><span class="index">2</span><div><b>ส่งรหัสให้เพื่อนทางส่วนตัว</b><p class="hint">ใช้ครั้งเดียวภายใน 1 ชั่วโมง อย่าวางรหัสในแชต AI</p></div></div>
+ <div class="lane"><span class="index">3</span><div><b>เพื่อนยืนยันเข้าห้อง</b><p class="hint">จึงจะแจ้งเพื่อนเข้าร่วม แยกจากเหตุการณ์เชื่อม AI</p></div></div>
+ ${room.invited ? '<p class="mint">Ton เข้าห้องตัวอย่างแล้ว</p>' : btn("joined", "จำลอง Ton เข้าห้อง", "solid", "join")}`,
+        );
+      }
+      function spacePicker() {
+        popup(
+          "Workspace ของฉัน",
+          `<div class="list">${[local, cloud]
+            .filter(Boolean)
+            .map(
+              (r) =>
+                `<button data-act="${r.hosted ? "cloud" : "local"}">${icon(r.hosted ? "cloud" : "server", "mint")}<span class="grow"><strong>${esc(r.name)}</strong><small>${r.hosted ? "AngySync Cloud · จำลอง" : "Self-hosted · เก็บบนเครื่องเจ้าของ"}</small></span>${r === room ? icon("check", "mint") : icon("right")}</button>`,
+            )
+            .join("")}</div>
+ ${cloud ? "" : `<p class="hint">ลองเส้นทาง Cloud ในอนาคตได้ด้วยบัญชีตัวอย่าง โดยไม่ต้องใช้ข้อมูลจริง</p>${btn("login", "ลองเข้าสู่ระบบ Cloud", "solid", "cloud")}`}`,
+        );
+      }
+      function showInbox() {
+        room.unread = false;
+        $("bell").hidden = true;
+        popup(
+          "การแจ้งเตือน",
+          `<div class="list">
+ ${room.upload === "done" ? `<button data-act="newFile">${icon("cube", "sky")}<span class="grow"><strong>probe.blend v1</strong><small>Mai เผยแพร่แล้ว</small></span>${icon("right", "muted")}</button>` : ""}
+ ${room.showVote ? `<button data-act="vote">${icon("vote", "amber")}<span class="grow"><strong>กฎจองไฟล์ก่อนเผยแพร่</strong><small>${room.ballot === null ? "รอคุณตัดสินใจ" : room.ballot ? "ผ่านแล้ว" : "ไม่ผ่าน"}</small></span>${icon("right")}</button>` : ""}
+ ${room.invited ? '<div class="item"><span class="mint">Ton</span> เข้าร่วมห้องแล้ว</div>' : ""}
+ ${
+   !room.hosted
+     ? `<button data-act="file">${icon("cube", "sky")}<span class="grow"><strong>orbit.blend v8</strong><small>Mai เผยแพร่แล้ว</small></span>${icon("right")}</button>
+ <div class="item">${icon("ai", "lilac")} Beam เชื่อม Claude Code · Plan</div>`
+     : '<div class="item">สร้างห้องสำเร็จแล้ว</div>'
+ }</div>
+ <p class="hint">เฉพาะเรื่องของคุณและกิจกรรมที่แชร์กับทีม ข้อความส่วนตัวไม่ส่งไป Discord</p>`,
+        );
+      }
+      function textField(id) {
+        const input = $(id);
+        input.setCustomValidity(input.value.trim() ? "" : "กรอกข้อความก่อนบันทึก");
+        input.oninput = () => input.setCustomValidity("");
+        return input.reportValidity() ? input.value.trim() : "";
+      }
+      const actions = {
+        host: () =>
+          popup(
+            "โฮสต์ห้องบนเครื่องตัวเอง",
+            `<p class="hint">ตัวอย่างสำหรับเครื่องที่ติดตั้ง AngySync แล้ว คำสั่งด้านล่างไม่ได้ทำงานอัตโนมัติ</p>
+  <div class="box"><b>1. เปิดบริการบนเครื่องเจ้าของ</b><p class="slot"><code class="mint">angysync serve</code></p><p class="hint">ค่าเริ่มต้นเปิดให้เครื่องนี้เข้าถึงได้เท่านั้น</p></div>
+  <div class="box"><b>2. เปิด Terminal อีกหน้าที่โฟลเดอร์งาน</b><p class="slot"><code class="mint">angysync init "Studio Orbit" --as Mai</code><br><code class="mint">angysync invite</code></p></div>
+  <div class="box"><b>3. ทดสอบจากเครื่องเพื่อน</b><p class="hint slot">ตั้ง HTTPS ผ่านเครือข่ายส่วนตัวหรือ gateway ก่อน เปลี่ยนโดเมนตัวอย่างเป็นของทีม แล้วกรอกรหัสเมื่อ CLI ถาม</p>
+  <p class="slot"><code class="mint">angysync join --as Beam --server https://team.example.org</code></p></div>
+  ${btn("invite", "ลองเชิญเพื่อนในเดโม", "solid", "invite")}`,
+          ),
+        root: () => {
+          room.folder = "root";
+          render();
+        },
+        assets: () => {
+          room.folder = "assets";
+          render();
+        },
+        demoUpload: () =>
+          popup(
+            "ลองส่งไฟล์ใหญ่",
+            `<div class="box"><div class="row">${icon("cube", "sky")}<b>assets/probe.blend</b></div>
+  <p class="hint slot">ไฟล์ตัวอย่าง 1.5 GiB · v1 · Git bf204bd</p></div>
+  <p>เมื่อเริ่มส่ง ระบบจองพื้นที่เต็มขนาดไฟล์ไว้ก่อน เพื่อนจะเห็นไฟล์เมื่อส่งครบและตรวจสอบผ่านแล้ว</p>
+  <p class="hint">เดโมจะจำลองการหลุดระหว่างส่ง ไม่มีการอ่านไฟล์จริงจากเครื่อง</p>
+  ${btn("pauseUpload", "เริ่มส่งไฟล์ตัวอย่าง", "solid", "upload")}`,
+          ),
+        pauseUpload: () => {
+          room.upload = "paused";
+          room.folder = "assets";
+          go("files");
+          notify("จำลองเน็ตหลุดที่ 512 MiB · ส่งต่อได้");
+        },
+        resumeUpload: () =>
+          popup(
+            "ส่งต่อจากจุดเดิม",
+            `<p>เลือกไฟล์ต้นฉบับเดิมเพื่อตรวจว่าตรงกับรายการที่ค้างไว้</p>
+  <div class="box"><b class="mono">assets/probe.blend</b><div class="fill"><i style="width:33.33%"></i></div>
+  <p class="hint">เหลืออีก 1 GiB · จองพื้นที่ไว้แล้ว</p></div>
+  ${btn("publishDemo", "จำลองส่งจนครบและตรวจแฮช", "solid", "check")}`,
+          ),
+        publishDemo: () => {
+          if (room.upload !== "paused") return;
+          room.upload = "done";
+          room.unread = true;
+          addPost(
+            "upload",
+            "sky",
+            'Mai เผยแพร่ <button class="und" data-act="newFile">probe.blend v1</button> · 1.5 GiB',
+          );
+          go("files");
+          notify("จำลองตรวจแฮชผ่าน · สมาชิกเห็น v1 แล้ว");
+        },
+        newFile: () =>
+          popup(
+            "probe.blend",
+            `<div class="box"><b class="mint">${icon("check")} เผยแพร่แล้ว</b><p class="hint slot">assets/probe.blend · v1 · 1.5 GiB · Git bf204bd</p></div><button data-act="receipt" data-label="probe.blend" data-version="1" data-hash="bf204bd" class="solid">${icon("download")} เลือกรับ v1</button>`,
+          ),
+        close: closeSheet,
+        reset: () => {
+          closeSheet();
+          reset();
+          notify("คืนค่าข้อมูลตัวอย่างแล้ว");
+        },
+        roster: () => popup("คนในห้อง", roster()),
+        invite: simulateInvite,
+        ai: aiSetup,
+        vote: showVote,
+        yes: () => vote(true),
+        no: () => vote(false),
+        allvotes: () => go("decisions"),
+        allquestions: () => go("questions"),
+        inbox: showInbox,
+        spaces: spacePicker,
+        local: () => {
+          room = local;
+          go("room");
+        },
+        cloud: () => {
+          room = cloud;
+          go("room");
+        },
+        file: () => version(false),
+        texture: () => version(true),
+        receipt: (el) => {
+          const { label, version, hash } = el.dataset;
+          popup(
+            "ตรวจสอบก่อนรับ",
+            `<div class="box"><div class="row mint">${icon("cube")}<b>${esc(label)} · v${version}</b></div><p class="hint slot">อ้างอิง Git ${hash}</p></div>
+   <p>ปลายทางใหม่</p><code>~/Downloads/${esc(label.replace(".", "-v" + version + "."))}</code>
+   <p class="hint">ระบบจริงต้องตรวจแฮชและปฏิเสธหากมีไฟล์ชื่อนี้อยู่แล้ว เดโมจะไม่เขียนไฟล์ลงเครื่อง</p>
+   <div class="actions">${btn("close", "ยกเลิก", "line")}${btn("received", "จำลองรับไฟล์", "solid", "download")}</div>`,
+          );
+        },
+        received: () => {
+          closeSheet();
+          notify("จำลองตรวจ SHA-256 ผ่าน · ไม่มีการเขียนไฟล์");
+        },
+        upload: () =>
+          popup(
+            "แชร์ไฟล์ใหญ่",
+            `<p>เลือกไฟล์เอง ระบุชื่อในห้อง และแจ้งเวอร์ชันตั้งต้นที่ตรวจแล้ว</p>
+ <div class="box"><p class="small muted">ตัวอย่างคำสั่งในโฟลเดอร์ที่ผูกกับห้องแล้ว</p><code class="mint">angysync put scene.blend --as assets/scene.blend --revision a31f09c</code></div>
+ <p class="hint">คำสั่งนี้ใช้สำหรับไฟล์ใหม่ ปรับชื่อกับ commit ให้ตรงกับงานจริง เมื่อส่งขาดช่วงให้เลือกไฟล์และรายละเอียดเดิมเพื่อส่งต่อ</p>${btn("close", "เข้าใจแล้ว", "solid")}`,
+          ),
+        joined: () => {
+          if (!room.invited) {
+            room.invited = true;
+            room.members++;
+            room.unread = true;
+            addPost("join", "mint", "<b class='mint'>Ton</b> เข้าร่วมห้อง · ยังไม่เชื่อม AI");
+          }
+          go("room");
+          notify("Ton เข้าห้องแล้ว");
+        },
+        connect: () => {
+          if (!$("consent").checked) return;
+          room.me.app = $("provider").value;
+          room.me.mode = $("mode").value;
+          addPost(
+            "ai",
+            "lilac",
+            `Mai เชื่อม <b class="lilac">${esc(room.me.app)}</b> · ${esc(room.me.mode)}${room.me.mode === "ไม่ระบุโหมด" ? "" : " (ตั้งเอง)"}`,
+          );
+          go("room");
+          notify("จำลองการเชื่อมแล้ว");
+        },
+        disconnect: () => {
+          room.me.app = "เว็บ";
+          room.me.mode = "ยังไม่เชื่อม AI";
+          addPost("ai", "lilac", "Mai หยุดแชร์สถานะ AI");
+          go("room");
+        },
+        ask: () =>
+          popup(
+            "บันทึกคำถามให้ทีม",
+            `<label>คำถามที่สมาชิกทุกคนจะเห็น<textarea id="askText" rows="3" maxlength="250" placeholder="เช่น ควรใช้ฉากเวอร์ชันไหน?"></textarea></label>
+ <p class="hint">ใส่เฉพาะข้อมูลที่ต้องการให้ทีมเห็น หลีกเลี่ยงรหัสผ่านและข้อความส่วนตัว</p>${btn("saveAsk", "บันทึกคำถาม", "solid", "check")}`,
+          ),
+        saveAsk: () => {
+          const q = textField("askText");
+          if (!q) return;
+          const i = room.questions.push({ q, by: "Mai", answer: "", file: false }) - 1;
+          addPost(
+            "chat",
+            "mint",
+            `<b class="mint">Mai</b> <button class="asklink" data-act="q${i}">${esc(q)}</button>`,
+          );
+          go("questions");
+          notify("บันทึกคำถามในห้องแล้ว");
+        },
+        login: () =>
+          popup(
+            "เข้าสู่ระบบ Cloud",
+            `<p class="hint">ตัวอย่างบริการที่ AngySync ดูแลพื้นที่และ API ให้ทีม ข้อมูลในการทดลองอยู่ในหน้านี้เท่านั้น</p>
+ <div class="box"><b>Mai · บัญชีตัวอย่าง</b><p class="hint">ไม่มีการเชื่อมต่อบัญชีภายนอก</p></div>${btn("createForm", "ใช้บัญชีตัวอย่าง", "solid", "join")}`,
+          ),
+        createForm: () =>
+          popup(
+            "สร้าง Workspace",
+            `<label>ชื่อห้อง<input id="newName" value="Lunar Lab" maxlength="40" autocomplete="off"></label>
+ <label>เมื่อเปลี่ยนนโยบายสำคัญ<select id="rule"><option value="owner">เจ้าของตัดสินคนเดียว</option><option value="team">ทีมโหวตเกินครึ่ง</option></select></label>
+ <p class="hint">พื้นที่จำลอง 20 GiB ต่อห้อง สมาชิกใหม่ได้สิทธิ์เฉพาะห้องที่เชิญ</p>${btn("create", "สร้างห้องตัวอย่าง", "solid", "plus")}`,
+          ),
+        create: () => {
+          const n = textField("newName");
+          if (!n) return;
+          cloud = newRoom(true, n, $("rule").value);
+          room = cloud;
+          go("room");
+          notify("สร้างห้อง Cloud จำลองแล้ว");
+        },
+        simulate: () => {
+          room.showVote = true;
+          room.voters = room.members;
+          room.unread = true;
+          render();
+          showVote();
+        },
+      };
+      document.addEventListener("click", (e) => {
+        const el = e.target.closest("button");
+        if (!el || el.disabled) return;
+        if (el.dataset.page) {
+          go(el.dataset.page);
+          return;
+        }
+        const action = el.dataset.act || "";
+        if (/^q\d+$/.test(action)) {
+          question(Number(action.slice(1)));
+          return;
+        }
+        if (/^answer\d+$/.test(action)) {
+          const answer = textField("answer");
+          if (!answer) return;
+          const i = Number(action.slice(6)),
+            q = room.questions[i];
+          q.answer = answer;
+          q.author = "Mai";
+          go("questions");
+          question(i);
+          return;
+        }
+        if (Object.hasOwn(actions, action)) actions[action](el);
+      });
+      reset();
+    </script>
+  </body>
+</html>

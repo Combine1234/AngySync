@@ -28,10 +28,15 @@ For an installed Chrome channel set `ANGYSYNC_BROWSER=chrome` in your environmen
 
 ## Where to make a change
 
+- `angysync/host.py` runs the personal host. `pairing.py` handles one-time grants and `paired.py` stores the agent binding outside the project. Keep authorization tests for other jobs, roles and expired links when adding routes.
+- `angysync/exchanges.py` stores public job questions and replies. `board.py` and `web/agent-map.js` show the same activity in the terminal and browser.
+
 - `angysync/store.py` owns the serialized write boundary, identities, schema and server clock. `room.py` handles membership and messages. `coordination.py` separates prompt ordering from lease acquisition.
 - `angysync/files.py` publishes explicit versions. `transfer.py` is the streaming CLI. Changes to this flow need tests for interruptions, stale bases, digest mismatches and cross-team access.
 - `angysync/cli.py` and `chat.py` handle terminal commands. `client.py` locates the nearest bound folder. `bridge.py` exposes MCP tools and `hooks.py` translates local events.
 - `angysync/web/` contains browser modules, HTML and CSS served from the same origin. No Node runtime or CDN is required to run the dashboard. To rebuild the vendored browser SHA-256 module use `npm ci --ignore-scripts` followed by `npm run build` in `scripts/web`. Commit the generated JS and copyright notice together. Do not place user data in HTML strings.
+
+The local [Pixelify Sans Latin font](angysync/web/vendor/pixelify-sans-latin.woff2) comes from [Google Fonts](https://fonts.gstatic.com/s/pixelifysans/v3/CHylV-3HFUT7aC4iv1TxGDR9Jn0Eiw.woff2). Keep the [OFL notice](angysync/web/vendor/pixelify-sans-OFL.txt) with it. The JavaScript build does not regenerate this font. Check the wheel contains both files and that the dashboard loads with external requests disabled.
 
 ## Pull requests
 

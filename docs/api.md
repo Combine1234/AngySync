@@ -42,7 +42,7 @@ with httpx.Client(base_url="http://127.0.0.1:8844/v1/", headers=headers) as api:
 | `POST /invites` | Owner bearer. Returns `invite` and `expires`. The invite expires in an hour or when used. |
 | `POST /join` | No bearer. JSON `{"invite":"…","display":"Beam"}`. Returns a new member token once. |
 | `DELETE /members/{member_id}` | Owner only. Revoke the member and invalidate active reservations. Already downloaded data cannot be recalled. |
-| `GET /state` | Caller identity, members, room, active jobs, live leases, server time and storage usage. |
+| `GET /state` | Caller identity, members, room, active jobs, live leases, server time, storage, pending question count, `demo_agents` and the optional tunnel `public_url`. Jobs include optional source/device/model/mode labels and a `bridge` flag for a check-in within 20 seconds. |
 | `POST /messages` | JSON `{"text":"Use grandTotal in cents","to":null}`. Use a member ID instead of null for a direct message. Up to 2,000 characters on one line. |
 | `GET /messages` | Latest 60 visible messages by default. Send `after=CURSOR` to read forward. Use `limit` from 1 to 200. Keep the last returned cursor to reconnect. |
 
@@ -65,6 +65,31 @@ Except for provisioning and joining, use `Authorization: Bearer MEMBER_TOKEN`. T
 A busy claim intentionally returns HTTP 200 with `ok:false`. Only the `acquired` entries grant permission. A failed atomic batch grants no new paths. Read-only work needs no reservation. All members must agree on matching project roots. Path comparison uses slash separators, Unicode normalization and case folding. The service treats a whole file as a unit, even across Git branches.
 
 The first committed claim holds the path. The larger registration sequence in the conflicting pair receives the human notification, including when that member already holds the lease. For example, job 42 can claim faster than job 41. Job 41 receives a machine-readable busy result and job 42 sees a decision in the inbox. Job 43, unrelated, sees neither alert. The inbox shows current state, not a durable history of every past collision. A released wait means the earlier lease ended. Recheck files and reserve again.
+
+## Task-scoped pairing
+
+| Request | Contract |
+| --- | --- |
+| `POST /agent-links` | Member bearer. Returns a single-use `code`, `expires` and `ttl` (600 seconds). Replaces this member's unused link. |
+| `DELETE /agent-links` | Member bearer. Cancel your outstanding unused link. |
+| `POST /agent-pair` | No bearer. Send `{"code":"…","agent":"Codex"}` and optional `mode`, `device` and `model` labels. Atomically consumes the link, creates one job and returns its `id`, `seq`, `agent`, `expires` and a scoped `token` once. |
+
+The browser builds a private URL with the code in the fragment. A GET of the setup guide contains no credential or workspace data. The scoped bearer allows `GET /state`, exchange history and activity, `GET /inbox?job=ID` and the addressed job's plan, claim, heartbeat, release, ask, receive, answer, sync and finish operations. It expires after 24 hours or when the task ends or the member is revoked. Web clients can end an agent session with the existing job finish route. The optional `mode` and `model` fields on a plan update the displayed labels.
+
+## Agent exchanges
+
+Use full job IDs in API calls. A member may ask or reply only as one of their own active jobs. Exchanges are visible **within the workspace** and survive the end of a job. Direct messages remain separate. Jobs can include optional `source` (`web`, `cli`, `mcp`, `codex-hook` or `api`), `device`, `model` and `mode` fields at creation. The client supplies these labels. The bearer credential determines the member and workspace.
+
+| Request | Contract |
+| --- | --- |
+| `POST /jobs/{job}/ask` | Send `{"to":"OTHER_JOB_ID","text":"What is the response field?","via":"api"}`. Returns HTTP 201 with the integer question `id` and status `waiting`. |
+| `POST /jobs/{job}/receive` | Mark up to 50 open incoming questions received. Returns `questions` and the latest 20 exchanges for this job. |
+| `POST /jobs/{job}/answer` | Send `{"question":1,"text":"Use grandTotal.","via":"api"}`. A second answer or an inactive sender returns 409. Only the addressed job can reply. |
+| `GET /exchanges` | Latest 30 by default. Optional `job`, `question`, `mine=true` for questions addressed to your jobs, `pending=true`, `limit` from 1 to 100, and the previous response's `before` for older pages. Reading history does not acknowledge receipt. |
+| `GET /exchanges/activity` | One link per active pair, prioritizing unanswered exchanges, and the five most recent changes in the room. |
+| `POST /jobs/{job}/sync` | MCP bridge check-in. On connection, ask up to eight recently connected peers for their plans, at most once per pair. The receiving bridge gets plan `requests`, its published `plan` and `reserved` count. It submits a summary through `answer` with `via` set to `bridge`. |
+
+Question and answer bodies accept one line up to 2,000 characters. `via` defaults to `api` for explicit exchanges and also accepts `web`, `cli` or `mcp`. Only a plan exchange accepts a `bridge` answer. The statuses are `waiting`, `received`, `answered`, `idle` and `closed`. No exchange grants a reservation or executes commands.
 
 ## Versioned file transfer
 

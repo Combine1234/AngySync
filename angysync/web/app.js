@@ -493,20 +493,24 @@ async function sync() {
     if (joined.length) toast(joined.map((m) => m.display).join(", ") + " joined " + next.room.name);
     else {
       const previous = new Set(state.jobs.filter((j) => j.bridge).map((j) => j.id));
+      const seen = new Set(state.jobs.map((j) => j.id));
       const connected = next.jobs.find(
-        (j) => j.member !== next.me && j.bridge && !previous.has(j.id),
+        (j) =>
+          j.member !== next.me &&
+          ((j.bridge && !previous.has(j.id)) || (j.paired_until && !seen.has(j.id))),
       );
       if (connected) {
         const who = next.members.find((m) => m.id === connected.member);
         if (who)
           toast(
             [who.display, connected.agent, connected.mode].filter(Boolean).join(" · ") +
-              " connected via MCP",
+              (connected.bridge ? " connected via MCP" : " linked an agent"),
           );
       }
     }
   }
   state = next;
+  context.pairStatus?.(state);
   inbox = alerts;
   files = shared.files;
   pending = uploads.uploads;
@@ -526,7 +530,16 @@ async function sync() {
   messages = messages.concat(page.messages).slice(-500);
   const sig = JSON.stringify([
     state.members,
-    state.jobs.map((j) => [j.id, j.title, j.bridge]),
+    state.jobs.map((j) => [
+      j.id,
+      j.title,
+      j.bridge,
+      j.device,
+      j.source,
+      j.mode,
+      j.model,
+      j.paired_until,
+    ]),
     state.exchanges,
     state.links,
     state.questions,
