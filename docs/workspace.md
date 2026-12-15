@@ -18,15 +18,19 @@ Follow a small team through one change. Mai owns the upload API, Beam builds the
 
 ## Switch projects
 
-Choose the project name in the sidebar. **Create project** gives you an empty project that you own. **Join project** accepts a private invitation from another project on the same server. Use the menu again to switch.
+Choose the project name in the sidebar to expand the list directly beneath it. The current project stays at the top. Select another row to switch, use the arrow keys to move through the options, or press **Esc** to close the list. A search field appears if you have more than five projects. **Create** gives you an empty project that you own. **Join** accepts a private invitation from another project on the same server.
 
-<p align="center"><img src="images/projects.png" width="595" alt="Studio Orbit is selected. Material Library and Render Lab are available in the same account." /></p>
+Choose **English**, **简体中文**, **ไทย** or **日本語** on the sign-in screen or below the sidebar navigation. The choice is saved in this browser. Project names, chat, file paths and agent reports stay in their original language.
+
+<p align="center"><a href="images/projects.png"><img src="images/projects.png" width="960" alt="The project list expands below Studio Orbit alongside a parent AI and its two reported subtasks." /></a></p>
 
 Each project has its own roster, roles, tasks, decisions and files. You can own one project and be a member of another. Use **Invite** inside the intended project. A link works once within one hour. Existing members should join from the project menu while signed in to keep their projects together.
 
 Switching stops this tab's browser renewals for the old project. Finish or hand off work first. A separate, active MCP client can keep renewing its own reservations.
 
 ## Connect a coding agent
+
+Expand the subagent list below a parent in **Agent map** to see assignments, status and the latest progress. Children appear when the client reports them. [Configure optional hooks or report progress through MCP or the CLI](connect-agents.md#show-delegated-work-under-its-parent).
 
 1. From **Agent map**, select **Connect agent** and choose a client.
 2. Use **Copy for Codex** or the equivalent button for your client. Paste it into your private coding session in the intended checkout. Review the command and the client's permission requests.
@@ -76,3 +80,13 @@ In this example, the two projects started with identical `scene.ini` files. Stud
 - All versions and incomplete transfers count against the storage budget. [Transfer files from the CLI](quickstart.md#share-a-large-file) for resumable uploads and verified downloads.
 
 A merge publishes a new version in shared storage. It leaves Git commits, branches and both local working directories untouched.
+
+## Recover or remove a shared file
+
+1. In **Shared files**, use the trash icon beside the file. All its versions move together. **Undo** restores them immediately. Members cannot download those versions while they are in Trash.
+2. Open **Trash** to see the original path, version count, total size, deletion time and who moved it. **Restore** returns every version to its original path. If someone has reused the path, review the newer file first. Recovery never overwrites it.
+3. To free the storage, choose **Delete permanently**. Check the path and version count before confirming. Permanent deletion removes every version for the whole project. It leaves any copies already downloaded to other devices untouched.
+
+Only the project owner or the member who uploaded every version of the file can perform these actions. Other members can see the list. Finish or cancel pending uploads and resolve competing reservations before moving or restoring a file.
+
+[![The Trash tab shows an entire file history with Restore and Delete permanently controls](images/recover-files.png)](images/recover-files.png)

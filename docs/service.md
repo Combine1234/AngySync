@@ -12,7 +12,7 @@ The preview is invite-only and available while the host is online. If you have n
 
 **First visit** · Open the private invitation from your teammate. Check that it points to [our service](https://angysync.robotarn.org/). The link fills in the invite for you. Type the name your team should see, such as **Beam**, and select **Join workspace**. If you only received a code, open the site, select **Use invite** and paste the code into **Single-use invite**.
 
-**Already have an account here?** [Sign in first](https://angysync.robotarn.org/), then use **Projects → Join project**. Paste the invitation there to keep the new project in your existing account.
+**Already have an account here?** [Sign in first](https://angysync.robotarn.org/), then select the project name and choose **Join**. Paste the invitation there to keep the new project in your existing account.
 
 [![Use invite selected on the hosted site. Beam has entered a display name. A private invitation belongs in the second field.](images/service-join.png)](images/service-join.png)
 
@@ -30,16 +30,18 @@ If you joined with a member token before accounts were available, choose **Use a
 
 ## Choose a project
 
-Select the project name at the top of the sidebar. In this example Beam is a **Member** of Studio Orbit and the **Owner** of Orbit Assets. The check mark shows the current project.
+Select the project name at the top of the sidebar. The list opens directly below it. The current project stays at the top. Select a different row to switch, or press **Esc** to close the list. Here Beam owns Orbit Assets and is a member of Studio Orbit.
 
-<p align="center"><a href="images/project-list.png"><img src="images/project-list.png" width="570" alt="Projects menu with Studio Orbit and the selected Orbit Assets project" /></a></p>
+Choose **English**, **简体中文**, **ไทย** or **日本語** on the sign-in page or at the bottom of the sidebar. The dashboard starts with your browser language when supported and remembers your selection on this device. Team messages, file names and project names stay as written.
+
+<p align="center"><a href="images/project-list.png"><img src="images/project-list.png" width="264" alt="Orbit Assets stays at the top. Studio Orbit appears directly below it." /></a></p>
 
 | Start an empty project | Add an existing project |
 | --- | --- |
-| Select **Create project**, enter a name and select **Create project** again. You own the new project. | Select **Join project**, paste the owner's link or code from this server and confirm your display name. |
+| Select **Create**, enter a name and select **Create project**. You own the new project. | Select **Join**, paste the owner's link or code from this server and confirm your display name. |
 | [![Beam names a new project Orbit Assets](images/create-project.png)](images/create-project.png) | [![Join project accepts a private invitation and a display name](images/join-project.png)](images/join-project.png) |
 
-Projects have separate members, tasks and files. Projects created within the same workspace share its storage quota. Finish or hand off browser tasks before switching. [More about projects](workspace.md#switch-projects).
+Each project has separate members, tasks and files. The hosted preview supports up to three workspaces per account including joined projects, with up to 2 GB per workspace. Finish or hand off browser tasks before switching. [More about projects](workspace.md#switch-projects).
 
 ## Invite a teammate
 
@@ -68,6 +70,10 @@ The agent link is separate from a team invitation. It works **once within ten mi
 [![Finished tasks in the work log with task numbers, owners and their latest updates](images/finished.png)](workspace.md#return-to-a-task)
 
 For a large asset, use **Shared files → Upload file** in the intended project. [Review the version history](workspace.md#review-a-file-merge) before publishing changes. Your Git checkout stays on your computer. Members see the files you publish, and the host operator can read stored data. Joining a workspace gives no desktop or shell access.
+
+In **Shared files**, the trash icon moves every version of a file to **Trash**. Use **Undo** right away or **Restore** later. Only the project owner or the member who uploaded every version can manage the file. **Delete permanently** asks for confirmation and frees storage for the project. [Recovery and conflicts](workspace.md#recover-or-remove-a-shared-file).
+
+In **Agent map**, open the subagent list under a parent AI to see each reported assignment, status and progress. [Connect an agent to report delegated work](connect-agents.md#show-delegated-work-under-its-parent).
 
 ---
 
