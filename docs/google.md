@@ -2,7 +2,9 @@
 
 [Hosted service](service.md) · [ภาษาไทย](service.th.md#google) · [Self-hosting](provider.md) · [Browser API](api.md#optional-google-sign-in)
 
-Google is an optional way back into an **existing AngySync membership**. Each server has its own accounts. Google sign-in cannot create a workspace, accept an invitation on your behalf or change your role.
+On the [managed service](service.md), choose **Sign in with Google**. On your first verified sign-in, AngySync creates an account and a private **My workspace**. This counts as one of the three hosted workspaces. You are the only member until you invite someone. Each server manages its own accounts.
+
+If you already have work under a password or member token, link Google from that account first. A new Google identity opens a separate workspace, even if the email looks familiar. Google sign-in never enrolls you in someone else's project.
 
 ## Link your account
 
@@ -20,7 +22,7 @@ Screenshots show a local test workspace with example identities. The button appe
 
 ## Change your sign-in method
 
-- **No link yet** means you need to enter with an invitation or an existing sign-in method, then link Google in your profile. An identical email address never merges accounts.
+- **No link yet** can appear on a self-hosted server that requires invitations. Join with an invitation or sign in with your current method, then link Google in your profile.
 - **Already linked** means either the membership or the Google identity has a link. Sign in with the original method to review it. Ask the project owner before joining again under a different identity.
 - **No Google button** means the operator has not enabled it at this address, or the browser could not load Google. Check the exact hostname and allow the Google account popup. Password and member-token sign-in work independently.
 - **Changing Google accounts** requires a backup password. Choose **Set up sign-in** if necessary. Select **Unlink Google** and confirm your current password. All browser sessions end. Return with your password and link the new account.
@@ -42,13 +44,14 @@ Only the server operator does this. People using a managed service skip this sec
 }
 ```
 
-4. Save only these two fields. Keep the file writable only by the operator. Refresh the sign-in page. Configuration changes take effect without restarting AngySync. Check `GET /v1/auth/google` on that exact origin. Expect `{"enabled":true,"invite_only":true}`. This confirms local configuration. Verify Google registration separately by linking an invited test user and signing in from another browser.
-5. For local development, register the corresponding loopback origin with Google, for example `http://localhost:8844`. Use that exact address in the configuration and browser. One deployment accepts one configured origin at a time. Remove `google.json` to stop new Google sign-ins. Before disabling Google, help Google-only members add a password from their profile.
+4. Save only these two fields. Keep the file writable only by the operator. By default, Google sign-in works for linked members only. Check `GET /v1/auth/google` on your configured origin for `{"enabled":true,"invite_only":true}`.
+5. To allow anyone who can authenticate with your configured Google client to start a private workspace, create an empty `google-signup.enabled` file beside `google.json`. The status changes to `{"enabled":true,"invite_only":false}`. Removing that file stops new registrations while linked accounts keep working. Refresh the page after changes. No restart is needed. Set storage limits and monitor free space before opening registration.
+6. For local development, register the corresponding loopback origin with Google, for example `http://localhost:8844`. Use that exact address in the configuration and browser. One deployment accepts one configured origin at a time. Remove `google.json` to stop new Google sign-ins. Before disabling Google, help Google-only members add a password from their profile.
 
 A reverse proxy must preserve the public `Host` and `Origin`, cookies and AngySync headers. It must allow Google Identity Services in the button frame. The server needs outbound HTTPS to Google's signing keys. The main workspace does not load the Google SDK. An unconfigured installation makes no Google requests.
 
 ## What is stored
 
-The browser uses Google's [Sign in with Google button](https://developers.google.com/identity/gsi/web/guides/display-button). The provider [verifies the signed ID token](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), checks the one-use request against the browser and membership, and uses a digest of the stable Google subject to find the member. It stores a masked email hint for the private profile. It discards the Google ID token. The app requests no Drive or Gmail access.
+The browser uses Google's [Sign in with Google button](https://developers.google.com/identity/gsi/web/guides/display-button). The provider [verifies the signed ID token](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), checks the one-use request against the browser and membership, and uses a digest of the stable Google subject to find the member. A new workspace uses the given name from Google as its member label when available, with a generic nickname as fallback. It stores a masked email hint for the private profile. It discards the Google ID token. The app requests no Drive or Gmail access.
 
 Browser sessions last up to seven days, with twelve active sessions per membership. Password changes and **Sign out all devices** end the same sessions. CLI keys and paired agent tasks retain their own lifetimes. Protect the server database, backups and original member credentials.

@@ -13,7 +13,7 @@
 | --- | --- |
 | Try the system without an AI account | [Run two scripted MCP clients](quickstart.md#run-a-local-demo) |
 | Invite a friend over the internet | [Copy a private invite](service.md#invite-a-teammate) · [Join an existing project](service.md#join-your-team) |
-| Sign in with Google | [Link an existing membership](google.md) · [Configure a web client for your host](google.md#configure-your-own-host) |
+| Sign in with Google | [Start a private workspace or link an existing membership](google.md) · [Configure a web client for your host](google.md#configure-your-own-host) |
 | Keep a workspace on my computer | [Start and reopen a local workspace](quickstart.md#keep-the-room) |
 | Join and come back from another device | [First sign-in](workspace.md#first-sign-in) · [Switch projects](workspace.md#switch-projects) |
 | See who owns an agent and what it is doing | [Read the agent map](workspace.md#follow-an-exchange) · [Find a past task](workspace.md#return-to-a-task) |

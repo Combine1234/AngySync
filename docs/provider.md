@@ -78,7 +78,7 @@ A Git remote never grants membership. The same relative path in different rooms 
 
 For browser sign-in, preserve the public `Host`, `Origin`, `Cookie` and `Set-Cookie` headers. Forward the dashboard's `X-AngySync-Client`, `X-AngySync-Member` and `X-AngySync-Project` headers. Use a dedicated HTTPS origin. A temporary change of hostname requires a new browser sign-in. Accounts and work are stored by the provider.
 
-To offer [Google sign-in](google.md#configure-your-own-host), register one web client for your origin and put `google.json` beside `workspace.sqlite`. It is optional. An unconfigured host loads no Google scripts. Enabling Google keeps the invitation requirement and existing storage limits.
+To offer [Google sign-in](google.md#configure-your-own-host), register a web client for your origin and put `google.json` beside `workspace.sqlite`. New installations only accept linked memberships. For automatic account creation, also create `google-signup.enabled` in the same directory. Each verified new Google identity receives its own workspace. Other people's projects always require an invitation.
 
 ## Storage policy
 
@@ -109,7 +109,7 @@ Keep one open protocol and client. Offer a hosted endpoint for teams that want s
 
 | Milestone | What customers gain | Required before opening access |
 | --- | --- | --- |
-| Workspace and API · available | Invite-only accounts, project switching, task history, MCP exchanges, file versions and a CLI | Operate with trusted teams, verify backups and set quotas |
+| Workspace and API · available | Optional Google signup, private workspaces, project switching, task history, MCP exchanges, file versions and a CLI | Operate with trusted teams, verify backups and set quotas |
 | Hosted files and Flow · available | Selective GitHub imports, versioned editing, file conversions, task outputs and opt-in prompts | Plan for disk space, review access and test recovery on an isolated copy |
 | Team decisions · proposed | A policy change dialog with an owner-only or team vote | Save the proposed change, eligible voters, approval threshold and outcome before applying any policy |
 | Notifications · proposed | Opt-in Discord notifications for joins, questions, handoffs and decisions | Deliver only approved event fields, protect webhook credentials, retry safely and avoid duplicate messages |

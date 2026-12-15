@@ -17,7 +17,7 @@
 
 ### Accounts and project history
 
-- Link [Google sign-in](docs/google.md) to an existing membership on a configured host. A new member still needs an invitation. Returning members can keep a pending invitation while signing in.
+- The managed service creates a private workspace on first verified [Google sign-in](docs/google.md). Existing members can link their account from the profile. New self-hosted installations can enable automatic registration separately. A team invitation still requires confirmation.
 - Set up username and password sign-in for an existing membership. Return from another device, change a password or sign out active browsers.
 - Search **Work log** for earlier tasks and public milestones. Follow a closed question into a new task while retaining the original discussion.
 - Create, join and switch projects. Password sessions keep the same memberships across devices without replacing CLI project keys.

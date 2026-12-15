@@ -50,7 +50,7 @@ The hosted preview includes **3 workspaces per account** (home, created and join
 
 ### Use the service
 
-Open your private invite, enter a display name and choose **Join workspace**. From your profile, choose [**Link Google**](docs/google.md) when available or **Set up sign-in** for a password. Returning members can [sign in](https://angysync.robotarn.org/) and select **Projects** to create or join a project. The hosted preview is invite-only. All you need is a browser.
+[Sign in with Google](https://angysync.robotarn.org/) to get a private **My workspace** on your first visit. Returning users open their existing projects. To keep work from an older account, sign in with your usual method first, then [link Google in your profile](docs/google.md). To join a teammate's workspace, open their invitation and confirm **Join project**.
 
 ### Run locally
 

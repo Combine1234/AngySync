@@ -73,6 +73,13 @@ def add_member(db, room, display, role, *, token_factory=None):
     }
 
 
+def create_home(db, name: str, display: str, now: float):
+    """Provision a standalone room and its owner inside the caller's transaction."""
+    room = new_id()
+    db.execute("INSERT INTO rooms(id,name,created) VALUES(?,?,?)", (room, name, now))
+    return add_member(db, room, display, "owner")
+
+
 @router.post("/workspaces", status_code=201)
 def create_workspace(body: Workspace, access: Auth):
     """Operator key only. Returns an owner token once."""
@@ -80,11 +87,7 @@ def create_workspace(body: Workspace, access: Auth):
     if not secrets.compare_digest(digest(access.token), store.admin_digest):
         raise HTTPException(403, "Operator key required to provision a workspace")
     with store.db(write=True) as db:
-        room = new_id()
-        db.execute(
-            "INSERT INTO rooms(id,name,created) VALUES(?,?,?)", (room, body.name, store.clock())
-        )
-        return add_member(db, room, body.display, "owner")
+        return create_home(db, body.name, body.display, store.clock())
 
 
 @router.post("/invites", status_code=201)

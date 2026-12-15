@@ -103,6 +103,29 @@ def account_shot(page, name):
     page.screenshot(path=folder / (name + ".png"), clip=bounds)
 
 
+def test_google_signup_creates_private_home_once_without_invitation(api, origin, pages):
+    (api.app.state.store.root / "google-signup.enabled").touch()
+    page = pages(360)
+    page.goto(origin)
+    page.locator("#gateLanguage").select_option("th")
+    page.locator("#entryInfo").get_by_text("พื้นที่ทำงานส่วนตัว", exact=False).wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    chooser(page).click()
+    page.locator("#agentMap").wait_for()
+    page.locator("#subtitle").get_by_text("My workspace", exact=False).wait_for()
+    assert not page.evaluate("sessionStorage.getItem('angysync.member')")
+    assert not page.locator("#modal").is_visible()
+    another = pages()
+    another.goto(origin)
+    chooser(another).click()
+    another.locator("#agentMap").wait_for()
+    another.locator("#profile").click()
+    another.get_by_text("2 browser sessions", exact=False).wait_for()
+    with api.app.state.store.db() as db:
+        assert db.execute("SELECT count(*) FROM rooms").fetchone()[0] == 1
+        assert db.execute("SELECT count(*) FROM members").fetchone()[0] == 1
+
+
 def test_google_invitation_link_sign_in_from_mobile_and_join_another_workspace(api, origin, pages):
     first = workspace(api, "RoboTarn Lab")
     page = pages()

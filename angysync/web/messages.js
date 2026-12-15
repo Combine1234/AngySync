@@ -15,6 +15,21 @@ export const messages = {
   or: ["或", "หรือ", "または"],
   Continue: ["继续", "ดำเนินการต่อ", "続ける"],
   "Sign in with Google": ["使用 Google 登录", "เข้าสู่ระบบด้วย Google", "Google でログイン"],
+  "Your first Google sign-in creates a private workspace.": [
+    "首次使用 Google 登录会自动创建私人工作区。",
+    "เข้าใช้ด้วย Google ครั้งแรก ระบบจะสร้างพื้นที่ทำงานส่วนตัวให้ทันที",
+    "Google で初めてログインすると、自分専用のワークスペースが作成されます。",
+  ],
+  "Already have work here? Sign in as usual and link Google in your profile to keep it together.": [
+    "已有项目？请先用原来的方式登录，再到个人资料中关联 Google，以便继续使用原有项目。",
+    "มีงานเดิมอยู่แล้วใช่ไหม เข้าด้วยวิธีเดิมก่อน แล้วเชื่อม Google ในโปรไฟล์เพื่อใช้งานบัญชีเดิม",
+    "既に作業中のプロジェクトがある場合は、以前の方法でログインしてプロフィールから Google を連携してください。",
+  ],
+  "Your private workspace is ready.": [
+    "已创建你的私人工作区。",
+    "สร้างพื้นที่ทำงานส่วนตัวเรียบร้อยแล้ว",
+    "専用のワークスペースができました。",
+  ],
   "Link Google": ["关联 Google 账号", "เชื่อมบัญชี Google", "Google を連携"],
   "Unlink Google": ["解除 Google 关联", "ยกเลิกการเชื่อม Google", "Google の連携を解除"],
   "Loading Google…": ["正在加载 Google…", "กำลังโหลด Google…", "Google を読み込んでいます…"],
@@ -1003,11 +1018,11 @@ export const messages = {
     "ยังไม่มีโปรเจกต์อื่น",
     "他のプロジェクトはありません。",
   ],
-  "Your provider runs the server and manages its domain. All you need to join is a browser and a private invitation.":
+  "When Google signup is available, sign in to create your own private workspace. Joining someone else's workspace requires their invitation.":
     [
-      "服务提供方负责服务器和域名。你只需浏览器和私人邀请即可加入。",
-      "ผู้ให้บริการดูแลเซิร์ฟเวอร์และโดเมนให้ เข้าร่วมได้ด้วยเบราว์เซอร์และคำเชิญส่วนตัว",
-      "サーバーとドメインはプロバイダーが管理します。参加にはブラウザーと個別の招待が必要です。",
+      "如果服务提供方已开放 Google 注册，登录即可创建私人工作区。加入他人的工作区需要邀请。",
+      "หากเปิดรับสมัครด้วย Google ให้เข้าสู่ระบบเพื่อสร้างพื้นที่ส่วนตัวได้เลย การเข้าร่วมพื้นที่ของคนอื่นต้องใช้คำเชิญจากเจ้าของ",
+      "Google 登録に対応している場合は、ログインすると専用のワークスペースが作成されます。他の人のワークスペースには招待が必要です。",
     ],
   "Join your team": ["加入团队", "เข้าร่วมทีม", "チームに参加"],
   "Open the owner's invite link, choose a display name and select Join workspace. Already a member? Sign in on the same server.":

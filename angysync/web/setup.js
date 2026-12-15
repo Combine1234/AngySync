@@ -16,7 +16,7 @@ function serviceSteps() {
       "p",
       "setup-intro",
       t(
-        "Your provider runs the server and manages its domain. All you need to join is a browser and a private invitation.",
+        "When Google signup is available, sign in to create your own private workspace. Joining someone else's workspace requires their invitation.",
       ),
     ),
     step(

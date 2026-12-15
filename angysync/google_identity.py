@@ -13,6 +13,7 @@ import jwt
 from fastapi import HTTPException, Request
 from pydantic import SecretStr
 
+from .paths import public_text
 from .store import digest, session_cookie
 
 _CERTS = "https://www.googleapis.com/oauth2/v3/certs"
@@ -129,6 +130,17 @@ class GoogleKeys:
 class GoogleIdentity:
     subject: str
     email_hint: str
+    given_name: str | None
+
+
+def _given_name(value) -> str | None:
+    # This is a public display label. Never derive it from a private email address.
+    if isinstance(value, str) and len(value) <= 64 and "@" not in value:
+        try:
+            return public_text(value)
+        except ValueError:
+            pass
+    return None
 
 
 def verify(keys: GoogleKeys, credential: SecretStr, client_id: str, nonce: str) -> GoogleIdentity:
@@ -167,4 +179,8 @@ def verify(keys: GoogleKeys, credential: SecretStr, client_id: str, nonce: str) 
         raise HTTPException(403, _INVALID) from exc
     # Only a masked reminder is needed on the private account screen.
     local, domain = email.split("@")
-    return GoogleIdentity(digest("google/" + subject), f"{local[0]}•••@{domain}")
+    return GoogleIdentity(
+        digest("google/" + subject),
+        f"{local[0]}•••@{domain}",
+        _given_name(claims.get("given_name")),
+    )

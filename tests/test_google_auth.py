@@ -81,6 +81,92 @@ def sign_in(browser, issuer, **claims):
     return browser.post(GOOGLE + "/login", json=challenge(browser, issuer, claims=claims))
 
 
+def test_open_signup_creates_one_private_home_and_preserves_quota(tmp_path, issuer):
+    root = tmp_path / "hosted"
+    root.mkdir()
+    configure(root)
+    (root / "hosted.enabled").touch()
+    marker = root / "google-signup.enabled"
+    marker.touch()
+    app = create_app(root, ADMIN)
+    with TestClient(app) as api, device(api) as first, device(api) as second:
+        assert first.get(GOOGLE).json() == {"enabled": True, "invite_only": False}
+        assert sign_in(first, issuer, email_verified=False).status_code == 403
+        with app.state.store.db() as db:
+            assert db.execute("SELECT count(*) FROM rooms").fetchone()[0] == 0
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(
+                pool.map(lambda client: sign_in(client, issuer, given_name="มะลิ"), (first, second))
+            )
+        assert all(result.is_success for result in results)
+        member = results[0].json()["member"]
+        assert all(
+            result.json()["member"] == member and "token" not in result.text for result in results
+        )
+        assert sum(bool(result.json().get("created")) for result in results) == 1
+        state = first.get("/v1/state").json()
+        assert state["role"] == "owner" and state["room"]["name"] == "My workspace"
+        assert state["members"] == [{"id": member, "display": "มะลิ", "role": "owner"}]
+        assert first.get("/v1/auth/session").json()["devices"] == 2
+        assert first.get("/v1/projects").json()["slots"] == {
+            "used": 1,
+            "max": 3,
+            "bytes": 2_000_000_000,
+            "primary": True,
+        }
+        for name in ("Art", "Audio"):
+            assert first.post("/v1/projects", json={"name": name}).status_code == 201
+        assert first.post("/v1/projects", json={"name": "Excess"}).status_code == 409
+        assert second.post("/v1/auth/logout").is_success
+        marker.unlink()
+        assert second.get(GOOGLE).json()["invite_only"]
+        assert sign_in(second, issuer, given_name="Changed").json() == {"member": member}
+        assert second.get("/v1/state").json()["members"] == state["members"]
+        assert len(second.get("/v1/projects").json()["projects"]) == 3
+        assert sign_in(second, issuer, sub="new").status_code == 403
+
+
+def test_signup_isolated_until_explicit_invitation(api, browser, team, issuer):
+    owner, invited, _ = team
+    marker = api.app.state.store.root / "google-signup.enabled"
+    marker.touch()
+    assert link(browser, issuer, invited).is_success
+    assert sign_in(browser, issuer).json() == {"member": invited["id"]}
+    assert browser.post("/v1/auth/logout").is_success
+    # The same email on a different verified subject cannot inherit a team membership.
+    fresh = sign_in(browser, issuer, sub="independent", given_name="mai@example.test").json()
+    assert fresh["created"] and fresh["member"] != invited["id"]
+    personal = browser.get("/v1/state").json()
+    assert personal["room"]["id"] != owner["room"]
+    assert "example.test" not in str(personal) and len(personal["members"]) == 1
+    assert (
+        browser.get("/v1/state", headers={"X-AngySync-Project": invited["id"]}).status_code == 403
+    )
+    joined = browser.post(
+        "/v1/projects/join", json={"display": "New", "invite": invite(api, owner)}
+    )
+    assert joined.json()["role"] == "member" and "token" not in joined.text
+    assert len(browser.get("/v1/projects").json()["projects"]) == 2
+
+
+def test_signup_rolls_back_when_session_cannot_start(api, browser, issuer, monkeypatch):
+    from fastapi import HTTPException
+
+    from angysync import accounts
+
+    def unavailable(*args):
+        raise HTTPException(503, "Try again")
+
+    (api.app.state.store.root / "google-signup.enabled").touch()
+    with monkeypatch.context() as patch:
+        patch.setattr(accounts, "begin_session", unavailable)
+        assert sign_in(browser, issuer).status_code == 503
+    with api.app.state.store.db() as db:
+        for table in ("rooms", "members", "google_identities", "browser_sessions"):
+            assert db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
+    assert sign_in(browser, issuer).json()["created"]
+
+
 def test_disabled_by_default_dynamic_config_and_origin(api, team):
     with device(api) as client:
         root = api.app.state.store.root

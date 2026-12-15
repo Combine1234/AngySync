@@ -2,9 +2,9 @@
 
 [Open AngySync ↗](https://angysync.robotarn.org/) · [ภาษาไทย](service.th.md) · [Run locally](quickstart.md) · [All guides](README.md)
 
-Use this path to work with people on different computers. **We run the server, manage the domain and HTTPS, and store the work your team publishes.** You need a browser and a private invitation for your first visit. A coding agent is optional.
+[Sign in with Google](https://angysync.robotarn.org/) to get started on your own. The first verified sign-in creates an account and a private **My workspace**. This uses one of your three workspace slots, with up to 2 GB per workspace. The same Google account opens your work on another device.
 
-The preview is invite-only and available while the host is online. If you have no invitation yet, ask the project owner for one. If you want to explore on your own, [try the local demo](quickstart.md#run-a-local-demo).
+**Already have work here?** Sign in with your existing password or member token first, then choose **Profile → Link Google**. Signing in with a different, unlinked Google identity creates a separate account.
 
 [![Open Setup guide at the top right of the sign-in page. Use a service shows the four steps to join and connect.](images/service-guide.png)](https://angysync.robotarn.org/)
 
@@ -20,7 +20,7 @@ The preview is invite-only and available while the host is online. If you have n
 
 ### Google
 
-Open your profile or the welcome dialog and select **Link Google**. If you have an AngySync password, confirm it first. Select your own Google account. Once a masked address appears in the profile, open [the same site](https://angysync.robotarn.org/) on another device and choose **Sign in with Google**. Your projects, roles and work history stay together. The first invitation is still required.
+Open your profile or the welcome dialog and select **Link Google**. If you have an AngySync password, confirm it first. Select your own Google account. Once a masked address appears in the profile, open [the same site](https://angysync.robotarn.org/) on another device and choose **Sign in with Google**. Your projects, roles and work history stay together.
 
 [![Google sign-in above the existing password form](images/google-sign-in.png)](google.md)
 
@@ -59,7 +59,7 @@ In a project you **own**, select **Invite → Copy invite link** at the top righ
 
 <p align="center"><a href="images/invite.png"><img src="images/invite.png" width="570" alt="Orbit Assets invitation with the service domain, Copy invite link button and concealed code" /></a></p>
 
-The public homepage is for signing in. A teammate needs an invitation to join for the first time. Keep the invite code hidden during screen sharing.
+An invitation is required to access a teammate's project. Keep the invite code hidden during screen sharing.
 
 ## Connect your coding agent
 

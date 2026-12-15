@@ -36,7 +36,7 @@ with httpx.Client(base_url="http://127.0.0.1:8844/v1/", headers=headers) as api:
 
 ## Browser accounts
 
-These endpoints support the [dashboard sign-in flow](workspace.md#first-sign-in). Accounts attach to an existing membership. Provision a workspace or redeem an invitation first. There is no anonymous account registration endpoint.
+These endpoints support the [dashboard sign-in flow](workspace.md#first-sign-in). Password setup requires an existing membership. A provider can allow first-time Google sign-in to provision an independent owner membership. Joining an existing project requires an invitation.
 
 | Endpoint | Request and response |
 | --- | --- |
@@ -59,9 +59,9 @@ Use the [configured dashboard](google.md) on the registered origin. Send `X-Angy
 
 | Endpoint | Request and response |
 | --- | --- |
-| `GET /auth/google` | Returns `enabled` for this origin and `invite_only: true`. |
+| `GET /auth/google` | Returns `enabled` for this origin. When `enabled` is true and `invite_only` is false, verified Google identities can create private workspaces. |
 | `POST /auth/google/start` | Sets a temporary HttpOnly cookie and returns `client_id` and `nonce` for the Google button. |
-| `POST /auth/google/login` | Send `nonce` and Google's signed `credential`. A linked active member receives a browser cookie and `member`. Unlinked accounts receive 403. |
+| `POST /auth/google/login` | Send `nonce` and Google's signed `credential`. A linked member receives a browser cookie and `member`. On first sign-in, a host with registration enabled creates a private workspace and also returns `created: true`. Invitation-only hosts return 403 for unlinked accounts. |
 | `POST /auth/google/link/start` | Authenticate as the original member. Send `current` with the existing password or `{}` if there is no password. Returns a challenge bound to that sign-in. |
 | `POST /auth/google/link` | With the same membership and browser, send `nonce` and `credential`. Returns `linked` and `email_hint`. Duplicate links return 409. |
 | `POST /auth/google/unlink` | Confirm `current` with the existing password. This removes the link and ends every browser session. It also works when the provider has been disabled. |

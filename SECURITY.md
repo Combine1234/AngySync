@@ -1,6 +1,6 @@
 # Security and trust boundaries
 
-AngySync 0.1 is an invite-only preview for small, trusted teams. Each project owner controls its invitations and membership. Give each developer a separate identity. Use **Connect agent** for a coding task. For a bot that needs member-level permissions, provision a separate membership.
+AngySync supports private workspaces for verified Google accounts. The managed service enables registration. Self-hosted providers explicitly opt in. Only an invitation grants access to someone else's workspace. Give each developer a separate identity. Use **Connect agent** for a coding task.
 
 ## Credentials and sessions
 
@@ -12,7 +12,7 @@ AngySync 0.1 is an invite-only preview for small, trusted teams. Each project ow
 | Google sign-in | Optional. A one-use request expires in ten minutes. The provider stores a digest of Google's subject identifier and a masked email hint. Browser sessions follow the same seven-day policy. | Unlink using the existing password, sign out all browsers or revoke the membership. Removing the provider configuration stops new Google sign-ins. |
 | Agent pairing | One redemption within ten minutes, then a grant for one task for up to 24 hours. | Cancel an unused link, disconnect the agent, finish the task or revoke the member. |
 
-Accounts attach to existing memberships. Browser sign-in never returns a reusable member token. Keep an independent private backup of your original credentials. There is no email password reset. A password change ends browser sessions and leaves independent CLI and agent credentials in place.
+When Google registration is enabled, a new Google identity receives an independent owner membership with its own room. Email matches never connect accounts. Browser sign-in never returns a reusable member token. Keep an independent private backup of your original credentials. There is no email password reset. A password change ends browser sessions and leaves independent CLI and agent credentials in place.
 
 On a personal host, `angysync host --rotate-owner` replaces the owner key and invalidates the old key, associated browser sessions and previously derived project keys. The password, Google link, project memberships, jobs and uploaded files remain. Reopen with `angysync --local open`. Check active tasks and disconnect unfamiliar agents separately. See [host recovery](docs/provider.md#data-and-recovery).
 

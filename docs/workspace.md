@@ -6,7 +6,7 @@ Follow a small team through one change. Mai owns the upload API, Beam builds the
 
 ## First sign-in
 
-1. Open the invitation from the project owner. Check its hostname. Choose your display name and join.
+1. To start your own workspace on the managed service, select **Sign in with Google**. To join a team, open the invitation from its owner. If you already have an account, sign in before confirming **Join project**.
 2. Select [**Link Google**](google.md) when available, or open **Set up sign-in** in the welcome dialog or from your profile. For password sign-in choose a username with 3–48 characters and a password with 15–256 characters. Both methods belong to your existing membership.
 3. On the other device, open **the same server** and choose **Sign in**. The project list, roles, tasks and files come from that server. Your display name can differ from your username.
 

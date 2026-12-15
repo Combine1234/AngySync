@@ -63,6 +63,12 @@ export function googleLogin(signedIn) {
     root.append(host);
     const config = await api(endpoint, "GET", null, "").catch(() => null);
     if (!config?.enabled || !host.isConnected || hidden()) return;
+    if (config.invite_only === false) {
+      $("entryInfo").textContent = t("Your first Google sign-in creates a private workspace.");
+      $("signInTip").textContent = t(
+        "Already have work here? Sign in as usual and link Google in your profile to keep it together.",
+      );
+    }
     const challenge = await api(endpoint + "/start", "POST", {}, "").catch(() => null);
     if (!host.isConnected || hidden()) return;
     root.append(el("div", "google-divider", t("or")));
@@ -89,6 +95,7 @@ export function googleLogin(signedIn) {
           const result = await api(endpoint + "/login", "POST", proof, "");
           root.replaceChildren();
           await signedIn(result.member);
+          if (result.created) toast(t("Your private workspace is ready."));
         } finally {
           submit.disabled = false;
         }

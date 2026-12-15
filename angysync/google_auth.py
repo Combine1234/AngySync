@@ -1,4 +1,4 @@
-"""Invite-only Google sign-in. A Google credential alone cannot create a member."""
+"""Google sign-in with optional private workspaces for first-time users."""
 
 import json
 import secrets
@@ -9,7 +9,7 @@ from pydantic import Field, SecretStr
 
 from . import accounts
 from .google_identity import GoogleConfig, configuration, verify
-from .room import Body
+from .room import Body, create_home
 from .store import Auth, Session, check_browser, digest, session_cookie
 
 router = APIRouter(prefix="/v1/auth/google", tags=["Accounts"])
@@ -102,9 +102,28 @@ def _binding(access, password):
     return "link/" + digest(access.token) + "/" + (password or "")
 
 
+def _signup_enabled(store):
+    # A private operator setting. Existing self-hosted rooms remain invite-only.
+    return (store.root / "google-signup.enabled").is_file()
+
+
+def _link_identity(db, member, identity, now):
+    try:
+        db.execute(
+            "INSERT INTO google_identities(member,subject,email_hint,created) VALUES(?,?,?,?)",
+            (member, identity.subject, identity.email_hint, now),
+        )
+    except sqlite3.IntegrityError as exc:
+        raise HTTPException(409, _CONFLICT) from exc
+
+
 @router.get("")
 def availability(request: Request):
-    return {"enabled": configuration(request) is not None, "invite_only": True}
+    enabled = configuration(request) is not None
+    return {
+        "enabled": enabled,
+        "invite_only": not (enabled and _signup_enabled(request.app.state.store)),
+    }
 
 
 @router.post("/start")
@@ -116,21 +135,33 @@ def start(request: Request, response: Response):
 def login(body: Proof, request: Request, response: Response):
     identity, buckets = _identity(request, _config(request), body, "login")
     store = request.app.state.store
+    # BEGIN IMMEDIATE serializes simultaneous first logins. The room, its owner,
+    # Google identity and browser session must either all commit or all roll back.
     with store.db(write=True) as db:
+        now = store.clock()
         row = db.execute(
-            """SELECT m.id,m.digest FROM google_identities g JOIN members m ON m.id=g.member
-               WHERE g.subject=? AND m.revoked IS NULL""",
+            """SELECT m.id,m.digest,m.revoked FROM google_identities g JOIN members m ON m.id=g.member
+               WHERE g.subject=?""",
             (identity.subject,),
         ).fetchone()
-        if not row:
-            raise HTTPException(403, _UNLINKED)
-        db.execute(
-            "UPDATE google_identities SET email_hint=? WHERE member=?",
-            (identity.email_hint, row["id"]),
-        )
+        if row:
+            if row["revoked"] is not None:
+                raise HTTPException(403, _UNLINKED)
+            member, member_digest = row["id"], row["digest"]
+            db.execute(
+                "UPDATE google_identities SET email_hint=? WHERE member=?",
+                (identity.email_hint, member),
+            )
+        else:
+            if not _signup_enabled(store):
+                raise HTTPException(403, _UNLINKED)
+            display = identity.given_name or "Member-" + secrets.token_hex(3)
+            owner = create_home(db, "My workspace", display, now)
+            member, member_digest = owner["id"], digest(owner["token"])
+            _link_identity(db, member, identity, now)
         accounts._clear_limit(db, buckets)
-        accounts.begin_session(db, request, response, row["id"], row["digest"], store.clock())
-    return {"member": row["id"]}
+        accounts.begin_session(db, request, response, member, member_digest, now)
+    return {"member": member} if row else {"member": member, "created": True}
 
 
 @router.post("/link/start")
@@ -149,13 +180,7 @@ def link(body: Proof, access: Auth, request: Request):
     with access.session(write=True) as s:
         if _password(s) != password:
             raise HTTPException(403, _AGAIN)
-        try:
-            s.db.execute(
-                "INSERT INTO google_identities(member,subject,email_hint,created) VALUES(?,?,?,?)",
-                (s.member, identity.subject, identity.email_hint, s.now),
-            )
-        except sqlite3.IntegrityError as exc:
-            raise HTTPException(409, _CONFLICT) from exc
+        _link_identity(s.db, s.member, identity, s.now)
         accounts._clear_limit(s.db, buckets)
     return {"linked": True, "email_hint": identity.email_hint}
 

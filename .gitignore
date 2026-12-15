@@ -18,6 +18,7 @@ tunnel.token
 cloudflare-tunnel.json
 community.json
 google.json
+google-signup.enabled
 client_secret*.json
 hosted.enabled
 dist/
