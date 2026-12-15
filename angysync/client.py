@@ -1,0 +1,152 @@
+"""Folder bindings and the common HTTP client used by the CLI, hooks and MCP."""
+
+import contextlib
+import hashlib
+import json
+import os
+import re
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import httpx
+
+from .paths import clean_text
+
+DEFAULT_URL = "http://127.0.0.1:8844"
+
+
+class Problem(Exception):
+    """A user-facing error safe to display in a terminal."""
+
+
+def safe_id(value: str) -> str:
+    if not re.fullmatch(r"[a-f0-9]{24}", value):
+        raise Problem("Expected a full AngySync ID")
+    return value
+
+
+def home() -> Path:
+    return Path(os.getenv("ANGYSYNC_HOME") or Path.home() / ".angysync").expanduser().resolve()
+
+
+def server_url(value: str) -> str:
+    try:
+        parts = urlsplit(clean_text(value))
+        host = parts.hostname
+        if (
+            not host
+            or parts.username is not None
+            or parts.password is not None
+            or parts.query
+            or parts.fragment
+            or parts.path not in ("", "/")
+            or "\\" in value
+            or parts.port == 0
+        ):
+            raise ValueError
+    except (ValueError, UnicodeError) as exc:
+        raise Problem("Use a server origin, such as https://workspace.example.org") from exc
+    if parts.scheme != "https" and not (
+        parts.scheme == "http" and host in {"127.0.0.1", "localhost", "::1"}
+    ):
+        raise Problem("Use HTTPS for remote providers. Plain HTTP is allowed only on loopback.")
+    return value.strip().rstrip("/")
+
+
+def private_write(path: Path, data: str):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, name = tempfile.mkstemp(dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(data)
+        os.replace(name, path)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+@dataclass(frozen=True)
+class Binding:
+    root: Path
+    server: str
+    token: str
+
+
+def config_path(root: Path) -> Path:
+    fingerprint = hashlib.sha256(os.path.normcase(str(root.resolve())).encode()).hexdigest()
+    return home() / "bindings" / (fingerprint + ".json")
+
+
+def save_binding(binding: Binding):
+    path = config_path(binding.root)
+    if home().is_relative_to(binding.root.resolve()):
+        raise Problem("Choose a project folder outside the directory that holds your credentials")
+    if path.exists():
+        raise Problem("This folder is already connected. Use 'angysync leave' to forget it first.")
+    private_write(path, json.dumps({"server": server_url(binding.server), "token": binding.token}))
+
+
+def read_binding(start: Path | None = None) -> Binding:
+    root = (start or Path.cwd()).resolve()
+    for folder in (root, *root.parents):
+        path = config_path(folder)
+        if path.is_file():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return Binding(folder, server_url(data["server"]), data["token"])
+    raise Problem("No workspace for this folder. Run 'angysync init', 'join' or 'connect' here.")
+
+
+def decode(response):
+    if not response.is_success:
+        with contextlib.suppress(Exception):
+            response.read()
+        try:
+            detail = str(response.json()["detail"])
+        except (KeyError, ValueError, TypeError):
+            detail = "The server could not complete this request"
+        try:
+            detail = clean_text(detail)[:400]
+        except ValueError:
+            detail = "Check the server response"
+        raise Problem(f"HTTP {response.status_code}: {detail}")
+    return response.json()
+
+
+class Client:
+    def __init__(self, binding: Binding, http=None):
+        self.binding = binding
+        self._own = http is None
+        self.http = (
+            http
+            if http is not None
+            else httpx.Client(
+                base_url=server_url(binding.server),
+                trust_env=False,
+                timeout=httpx.Timeout(30, connect=5),
+            )
+        )
+        self.headers = {"Authorization": "Bearer " + binding.token} if binding.token else {}
+
+    def close(self):
+        if self._own:
+            self.http.close()
+
+    def request(self, method: str, path: str, **kwargs):
+        headers = {**self.headers, **kwargs.pop("headers", {})}
+        if not self._own:
+            kwargs.pop("timeout", None)
+        try:
+            return decode(self.http.request(method, "/v1" + path, headers=headers, **kwargs))
+        except httpx.HTTPError as exc:
+            raise Problem(
+                f"Could not reach {self.binding.server}. Check the server and connection."
+            ) from exc
+
+    def get(self, endpoint, **params):
+        return self.request(
+            "GET", endpoint, params={k: v for k, v in params.items() if v is not None}
+        )
+
+    def post(self, endpoint, **body):
+        return self.request("POST", endpoint, json=body)
