@@ -4,15 +4,19 @@
 
 ## What runs today
 
-One process hosts multiple private workspaces, the web room and the HTTP API. Each member token selects exactly one workspace. An operator creates workspaces, owners issue invitations and revoke members, and every member can chat, reserve paths and exchange artifacts. The operator is trusted with all stored data. The alpha has no public signup, subscription processing, remote execution or centrally operated endpoint.
+One process hosts the dashboard, HTTP API and private workspaces. The operator provisions home workspaces. Members can create projects or join existing ones by invitation. Project owners can invite or revoke members. Each project has its own agent map, work log and file history. The operator is trusted with all stored data.
+
+The [hosted preview](https://angysync.robotarn.org/) is an invitation-only installation. Your self-hosted server holds its own accounts, files and history. It works independently of the preview. Public signup, subscription processing and remote execution remain outside this release.
 
 The preview deliberately uses a single SQLite database and filesystem objects. Short HTTP polls work through an ordinary HTTPS proxy. Keep one running instance per private data directory on a local disk. Do not point a second instance or a network filesystem at this directory. No Git access, model credentials, external font host or CDN is needed.
 
 ## Host one private room
 
-`angysync host --name "Studio Orbit" --as Mai` is the single-workspace option. The first run creates a member with owner permissions and a room in `~/.angysync/host`. The host uses an internal provisioning key and exposes no operator key. On restart the existing room and owner are reused. Choose the same `--quota-gib` at each launch if you override the default 5 GiB. The server only binds to `127.0.0.1` and defaults to port 8844.
+`angysync host --name "Studio Orbit" --as Mai` creates a home workspace and owner under `~/.angysync/host`. The host uses an internal provisioning key and exposes no operator key. Members can create additional projects within this workspace's storage budget. On restart the existing room and owner are reused. Choose the same `--quota-gib` at each launch if you override the default 5 GiB. The server only binds to `127.0.0.1` and defaults to port 8844.
 
 In another terminal run `angysync --local open`, `angysync --local map --watch` or `angysync --local invite --link`. The owner can also pass `--local` before commands such as `put`, `get` and `mcp` from a project directory. Stop with Ctrl+C in the server terminal or `angysync host --stop`. Back up `owner.key` and the whole `data` directory together after shutdown. Protect both. A missing or mismatched owner key blocks startup to prevent accidental takeover.
+
+Choose **profile → Set up sign-in** in the owner dashboard to attach a username and password. Members can do the same after accepting an invitation. On another device, visit the same public origin and sign in to the existing membership. See the [workspace tour](workspace.md) for project switching and work history.
 
 ### Share over HTTPS
 
@@ -70,13 +74,17 @@ Allow fixed-length requests up to 8 MiB and a sufficiently long upstream respons
 
 A Git remote never grants membership. The same relative path in different rooms does not collide. The same relative path in different branches in one room does. Create separate rooms for intentionally independent tracks.
 
+For password sign-in, preserve the public `Host`, `Origin`, `Cookie` and `Set-Cookie` headers. Forward the dashboard's `X-AngySync-Client`, `X-AngySync-Member` and `X-AngySync-Project` headers. Use a dedicated HTTPS origin. A temporary change of hostname requires a new browser sign-in. Accounts and work are stored by the provider.
+
 ## Data and recovery
 
-- Store the data directory on a volume with free space for all workspaces plus overhead. The quota is per room and counts all published versions and unfinished uploads. `--quota-gib 0` blocks new uploads. It does not erase existing data. Set quotas before inviting members.
+- Store the data directory on a volume with free space for all workspaces plus overhead. Each provider workspace shares its quota with the projects created beneath it. All published versions and active unfinished uploads count. The project dashboard shows only that project's usage, so other projects can consume the remaining budget. `--quota-gib 0` blocks new uploads and preserves existing data.
 - A partial upload expires after 24 hours of inactivity. Expired objects are reclaimed during the next successful upload initialization for that room. Members can explicitly cancel their own unfinished transfers. This preview has no automatic pruning of published versions or message history.
 - For a consistent backup, stop the service and snapshot the **entire** data directory including `objects`, database, SQLite sidecar files and operator key. Protect the backup as carefully as live data. Restore to a separate private directory first, start the service, and verify membership, old versions and checksums before switching endpoints.
 - Release jobs when finished. Leases expire after 120 seconds. A restarted client should recheck its local files and reacquire rather than replay a previous edit. An interrupted upload can resume with matching member, path, content, base and revision.
-- Use `angysync revoke MEMBER_ID` as the workspace owner to disable an account. The owner cannot revoke themselves. Recover and safely store your owner token before leaving a folder. Losing the only owner token requires operator intervention outside the preview API.
+- Use `angysync revoke MEMBER_ID` as the project owner to disable another membership. The owner cannot revoke themselves. Protect the original member token and the private host directory before leaving a folder.
+- For `host`, back up `owner.key` together with `data/` and keep any tunnel credential separately protected. If the existing key is exposed, run `angysync host --rotate-owner` locally. Open the owner view with `angysync --local open` and verify **Agent map → Work log** in the intended project. Old owner sessions need to sign in again. Reconnect independent clients that used the old key. If the key is missing, restore the matching key and database together from the same backup.
+- For upgrades, stop the old process, back up the data and start one new process with the existing directory. Check an existing account, a finished task, a prior file version and the external URL. The first startup adds account, project and history tables as needed. Old tasks receive a snapshot of their last recorded state.
 
 ## Product path for a managed service
 
@@ -84,8 +92,10 @@ Keep one open protocol and client. Offer a hosted endpoint for teams that want s
 
 | Milestone | What customers gain | Required before opening access |
 | --- | --- | --- |
-| Room and API · available in this repository | Plans, chat, leases, explicit file versions and a CLI | Operate on a trusted team network, verify backups and set quotas |
-| Managed workspace · proposed | Hosted accounts, multiple teams, API credentials, reliable notifications | Scoped expiring tokens, recovery, audit logs, tenant isolation tests, quotas, abuse controls, retention and tested restore |
+| Workspace and API · available | Invite-only accounts, project switching, task history, MCP exchanges, file versions and a CLI | Operate with trusted teams, verify backups and set quotas |
+| Team decisions · proposed | A policy change dialog with an owner-only or team vote | Save the proposed change, eligible voters, approval threshold and outcome before applying any policy |
+| Notifications · proposed | Opt-in Discord notifications for joins, questions, handoffs and decisions | Deliver only approved event fields, protect webhook credentials, retry safely and avoid duplicate messages |
+| Managed workspace · proposed | Hosted enrollment, account recovery, organization controls and service credentials | Recovery, audit logs, tenant isolation tests, quotas, abuse controls, retention and tested restore |
 | Managed storage · proposed | Selective folder downloads, version pins tied to a job or commit, resumable direct transfer | Private object storage, short-lived per-object grants, final checksums, compare-and-set version publication, lifecycle cleanup and usage metering |
 | Isolated development machines · proposed | An SSH login for a developer or agent with an approved workspace snapshot | Separate compute permission, per-user isolation, short-lived keys, CPU and disk quotas, network restrictions, idle shutdown and a clear cost cap |
 

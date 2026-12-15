@@ -6,7 +6,7 @@
 
 ![Copy a one-time link with project setup instructions](images/connect-agent.png)
 
-1. The room owner selects **Invite → Copy invite link** and sends it privately to one teammate. The teammate enters a display name in the browser. Save the personal member token for future logins and keep it out of agent chats.
+1. The project owner selects **Invite → Copy invite link** and sends it privately to one teammate. The teammate enters a display name in the browser and chooses **Set up sign-in** to [return on other devices](workspace.md#first-sign-in). Keep the member token and password out of agent chats.
 2. After joining, choose **Copy for Codex**. Returning members and owners can open **Agent map → Connect agent**. Claude Code, Gemini CLI and other coding agents have their own setup prompts in the same menu.
 3. Paste the copied prompt into a chat with terminal access in the **intended project**. It contains a one-time link and the setup command. The agent needs uv and Git, or an up-to-date AngySync CLI. Review any client permission prompts. **Copy link only** provides the URL without instructions for clients that can open a setup guide and keep the URL fragment intact.
 4. Verify the agent appears under your name, then assign work. Each grant is limited to that task. Start a new pairing for another project or after finishing. Use a separate checkout for simultaneous agents. To end the grant, click the agent, then **Task # → Disconnect agent**.
@@ -31,11 +31,22 @@ angysync agent finish
 
 For a linked MCP session use `angysync agent mcp`. Call `workspace_status` and use its `paired_job` for `agent_inbox`, `ask_agent`, `answer_agent`, `claim_files` and `finish_job`. Update the map with `report_progress`. Active bridges exchange published plans automatically. Specific answers require the agent or a human to respond. The command `angysync agent watch` can keep a task's reservations and plan exchange active during manual CLI work.
 
+## Continue work across sessions
+
+| When | MCP tool | Paired CLI equivalent |
+| --- | --- | --- |
+| Before starting a related task | `work_history(view="finished", q="uploads")` | `angysync agent activity --view finished --search uploads` |
+| After reaching a milestone | `report_progress(title="Resume from saved offset", mode="Build")` | `angysync agent plan "Resume from saved offset" --mode Build` |
+| When a previous task closed early | `exchange_history(unresolved=true)` | `angysync agent exchanges --unresolved` |
+| To take over an unanswered question addressed to you | `continue_question(job=JOB_ID, question=7)` | `angysync agent continue 7` |
+
+Use your real job and question IDs. For a full member bridge, supply `job` to `report_progress`. For a paired bridge, read `workspace_status.paired_job` and reuse that job. The sender can pass `to` to follow up with a new task belonging to the same teammate. Both the old question and its continuation remain visible in [History](workspace.md#return-to-a-task).
+
 ## Existing member setup
 
 The original member-level CLI and hooks remain available. Install `angysync` on every workstation and run `init`, `join` or `connect` from that member's project root first. Confirm `angysync status` shows the right team. Do not put credentials in a project config or share one member token across teammates. Run a separate MCP process for each agent session.
 
-If you run `angysync host` on this machine, use `angysync --local map` and put `"--local"` before `"--root"` in the examples below. No binding is needed for the host owner. Teammates can paste the full private link at the `angysync join --as Beam` prompt or open it in the browser. If already joined, click **Connect agent** for the `connect --server` command and enter your own token in the terminal. Adding a link to a chat cannot install an MCP server or authorize an external app.
+If you run `angysync host` on this machine, use `angysync --local map` and put `"--local"` before `"--root"` in the examples below. This selects the host owner's home project. For another project, pair a task from its map. Teammates can paste the full private link at the `angysync join --as Beam` prompt or open it in the browser. If already joined with a member token, use the `connect --server` command in **Connect agent → Manual CLI and MCP setup**. Password sessions can pair a task without exposing that token. The coding client must support the requested tools and authorize setup.
 
 Set `ANGYSYNC_DEVICE` to a public nickname such as `Studio PC` in the client's environment. `ANGYSYNC_MODEL` and `ANGYSYNC_MODE` are optional defaults. The CLI also accepts `start --device … --model … --mode …`. Omit these labels if you prefer. Keep private hostnames, addresses, source paths and credentials out of public plans.
 

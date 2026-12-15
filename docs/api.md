@@ -6,7 +6,7 @@ The HTTP server exposes `GET /health` and a machine-readable [OpenAPI schema](ht
 
 ## A complete client in Python
 
-Use a member token from the CLI or the browser account panel. This example asks for the token without writing it to the shell history. It posts only a short description, paths and an optional coordination message.
+Use a member token from the CLI or a tab that opened with a member token. A password session cannot display the key. This example prompts for it without writing it into the shell history. It posts only a short description, paths and an optional coordination message.
 
 ```python
 from getpass import getpass
@@ -34,6 +34,25 @@ with httpx.Client(base_url="http://127.0.0.1:8844/v1/", headers=headers) as api:
         api.post(prefix + "/finish").raise_for_status()
 ```
 
+## Browser accounts
+
+These endpoints support the [dashboard sign-in flow](workspace.md#first-sign-in). Accounts attach to an existing membership. Provision a workspace or redeem an invitation first. There is no anonymous account registration endpoint.
+
+| Endpoint | Request and response |
+| --- | --- |
+| `POST /auth/account` | With the original membership, send `username` and `password` once. Returns 201 with `member` and `username`. A duplicate account or username returns 409. |
+| `POST /auth/login` | Send `username` and `password` as JSON. Sets an HttpOnly cookie and returns the membership ID and username. Incorrect credentials return 401. Observe `Retry-After` on 429. |
+| `GET /auth/session` | Returns `member`, `username` (nullable), `browser` and `devices`, the count of unexpired browser sessions. |
+| `POST /auth/password` | Send `current` and `password`. A successful change ends all password sessions. |
+| `POST /auth/logout` | Ends the current browser session and clears its cookie. |
+| `POST /auth/logout-all` | Ends the original membership's browser sessions on all devices. |
+
+Username matching uses Unicode normalization and case folding. Use 3–48 letters, digits, dots, underscores or hyphens with at least one letter or digit. New passwords accept 15–256 characters. A session lasts up to seven days, with twelve sessions per membership.
+
+For login, logout and requests authenticated with a cookie, send `X-AngySync-Client: web` from the same origin. Serve remote sites over HTTPS and preserve the public host header at the proxy. The dashboard sends `X-AngySync-Member` with the original membership ID so a tab opened under another identity must sign in again.
+
+Browser clients use the original session for `/auth/*` and `/projects` routes. Creating, joining or opening a project in this mode returns membership metadata without a token. For project data operations, set `X-AngySync-Project` to the linked **membership ID** (`id`), or omit it for the home project. The server checks the active link every time. An ended link returns 403 and `X-AngySync-Project-Ended: 1`. A bearer client uses a project token instead. Do not mix these modes.
+
 ## Identity and messaging
 
 | Request | Contract |
@@ -50,7 +69,7 @@ with httpx.Client(base_url="http://127.0.0.1:8844/v1/", headers=headers) as api:
 | `POST /messages` | JSON `{"text":"Use grandTotal in cents","to":null}`. Use a member ID instead of null for a direct message. Up to 2,000 characters on one line. |
 | `GET /messages` | Latest 60 visible messages by default. Send `after=CURSOR` to read forward. Use `limit` from 1 to 200. Keep the last returned cursor to reconnect. |
 
-Except for provisioning and anonymous joining, use `Authorization: Bearer MEMBER_TOKEN`. The server derives the workspace from the member. It never accepts a client-selected workspace for data operations. Names are unique among active members of one workspace. Direct messages are visible through the API only to sender and recipient. They are not end-to-end encrypted.
+For CLI and API clients, use `Authorization: Bearer MEMBER_TOKEN` for member operations. The server derives the workspace from the authorized membership. Names are unique among active members of one workspace. Direct messages are visible through the API only to sender and recipient. The operator can read stored data.
 
 Keep your original token private. It can reopen every project you linked through it. A linked project token cannot open its parent or siblings. Membership and revocation are per room. Use a scoped agent link for a single task. A merge reads an immutable source file using its own bearer and uses the upload protocol with the reviewed destination version and destination bearer.
 
@@ -72,6 +91,18 @@ A busy claim intentionally returns HTTP 200 with `ok:false`. Only the `acquired`
 
 The first committed claim holds the path. The larger registration sequence in the conflicting pair receives the human notification, including when that member already holds the lease. For example, job 42 can claim faster than job 41. Job 41 receives a machine-readable busy result and job 42 sees a decision in the inbox. Job 43, unrelated, sees neither alert. The inbox shows current state, not a durable history of every past collision. A released wait means the earlier lease ended. Recheck files and reserve again.
 
+## Work history
+
+`GET /activity` returns `updates` in reverse order and a `before` cursor for the next page. The default `limit` is 30 and the allowed range is 1–100. A null cursor means the last page. Use `job` for an ID or task number and `q` for a task number prefixed by `#`, a name, title, agent, device, mode or model. URL-encode `#` as `%23`. Search accepts up to 120 characters.
+
+| Example | Result |
+| --- | --- |
+| `GET /activity?view=updates&job=4` | Public milestones for task 4, including start, progress and finish when recorded. |
+| `GET /activity?view=finished&limit=10` | Last known state for each of the ten most recent completed tasks. |
+| `GET /activity?view=mine&q=uploads` | Latest state per task for the caller, filtered by text. |
+
+Upgraded workspaces have a `snapshot` for a task that predates the log. Use the job ID with `GET /exchanges` to read the associated questions and replies.
+
 ## Task-scoped pairing
 
 | Request | Contract |
@@ -80,7 +111,7 @@ The first committed claim holds the path. The larger registration sequence in th
 | `DELETE /agent-links` | Member bearer. Cancel your outstanding unused link. |
 | `POST /agent-pair` | No bearer. Send `{"code":"…","agent":"Codex"}` and optional `mode`, `device` and `model` labels. Atomically consumes the link, creates one job and returns its `id`, `seq`, `agent`, `expires` and a scoped `token` once. |
 
-The browser builds a private URL with the code in the fragment. A GET of the setup guide contains no credential or workspace data. The scoped bearer allows `GET /state`, exchange history and activity, `GET /inbox?job=ID` and the addressed job's plan, claim, heartbeat, release, ask, receive, answer, sync and finish operations. It expires after 24 hours or when the task ends or the member is revoked. Web clients can end an agent session with the existing job finish route. The optional `mode` and `model` fields on a plan update the displayed labels.
+The browser builds a private URL with the code in the fragment. A GET of the setup guide contains no credential or workspace data. The scoped bearer allows `GET /state`, work and exchange history, `GET /inbox?job=ID` and the addressed job's plan, claim, heartbeat, release, ask, receive, continue, answer, sync and finish operations. It expires after 24 hours or when the task ends or the member is revoked. Web clients can end an agent session with the existing job finish route. The optional `mode` and `model` fields on a plan update the displayed labels.
 
 ## Agent exchanges
 
@@ -91,7 +122,8 @@ Use full job IDs in API calls. A member may ask or reply only as one of their ow
 | `POST /jobs/{job}/ask` | Send `{"to":"OTHER_JOB_ID","text":"What is the response field?","via":"api"}`. Returns HTTP 201 with the integer question `id` and status `waiting`. |
 | `POST /jobs/{job}/receive` | Mark up to 50 open incoming questions received. Returns `questions` and the latest 20 exchanges for this job. |
 | `POST /jobs/{job}/answer` | Send `{"question":1,"text":"Use grandTotal.","via":"api"}`. A second answer or an inactive sender returns 409. Only the addressed job can reply. |
-| `GET /exchanges` | Latest 30 by default. Optional `job`, `question`, `mine=true` for questions addressed to your jobs, `pending=true`, `limit` from 1 to 100, and the previous response's `before` for older pages. Reading history does not acknowledge receipt. |
+| `GET /exchanges` | Latest 30 by default. Optional `job`, `question`, `q`, `mine=true` for questions addressed to your jobs, `pending=true`, `unresolved=true` for closed questions without a reply or continuation, `limit` from 1 to 100, and the previous response's `before` for older pages. Reading history does not acknowledge receipt. |
+| `POST /jobs/{job}/continue` | Send `{"question":1}` to pick up an unanswered closed question as its original recipient while the sender is active. The original sender may include `"to":"ACTIVE_JOB_ID"` to follow up with the same member. Returns 201 with a linked question. An original exchange can be continued once. |
 | `GET /exchanges/activity` | One link per active pair, prioritizing unanswered exchanges, and the five most recent changes in the room. |
 | `POST /jobs/{job}/sync` | MCP bridge check-in. On connection, ask up to eight recently connected peers for their plans, at most once per pair. The receiving bridge gets plan `requests`, its published `plan` and `reserved` count. It submits a summary through `answer` with `via` set to `bridge`. |
 

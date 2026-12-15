@@ -1,12 +1,30 @@
 # Security and trust boundaries
 
-AngySync 0.1 is a preview for small, trusted teams. Do not deploy it as an open public hosting service. The owner controls invitations and revocation. Each member token is a credential for that entire membership, including private messages, jobs and shared artifacts. Give each developer their own membership. For an isolated bot identity, create a separate member.
+AngySync 0.1 is an invite-only preview for small, trusted teams. Each project owner controls its invitations and membership. Give each developer a separate identity. Use **Connect agent** for a coding task. For a bot that needs member-level permissions, provision a separate membership.
+
+## Credentials and sessions
+
+| Access | Lifetime and storage | How to end it |
+| --- | --- | --- |
+| Project invitation | One use within one hour, digest stored on the host | Redeemed on joining or expires |
+| Member bearer | Persistent key for one membership and its linked projects. A CLI binding lives under `~/.angysync/bindings` or `ANGYSYNC_HOME`. Token-based tabs use session storage. | Revoke the membership. For a personal host's owner key, rotate locally. Leaving a folder or closing a tab does not revoke the key. |
+| Password sign-in | Salted Argon2id hashes. The browser receives an HttpOnly, SameSite=Strict cookie, marked Secure on the public HTTPS origin. The service stores a session digest. | Sign out, sign out all devices or change the password. Sessions also expire after seven days. |
+| Agent pairing | One redemption within ten minutes, then a grant for one task for up to 24 hours. | Cancel an unused link, disconnect the agent, finish the task or revoke the member. |
+
+Accounts attach to existing memberships. The password flow does not return a reusable member token. Keep an independent private backup of your original credentials. There is no email password reset. A password change ends browser sessions and leaves independent CLI and agent credentials in place.
+
+On a personal host, `angysync host --rotate-owner` replaces the owner key and invalidates the old key, associated password sessions and previously derived project keys. The account, password, project memberships, jobs and uploaded files remain. Reopen with `angysync --local open`. Check active tasks and disconnect unfamiliar agents separately. See [host recovery](docs/provider.md#data-and-recovery).
+
+## Sharing a host
 
 - Use loopback for local use and TLS through a private gateway for other machines. Keep the data directory outside shared folders. Do not put operator keys, member tokens, invites, terminal output containing them or demo links in issues, commits, prompts or screenshots.
-- New issued credentials are returned once. Member and invitation tokens are stored as digests on the server. The provider key is stored in the operator's private directory unless supplied via environment. Local clients store member tokens under the current user's `~/.angysync/bindings`, or `ANGYSYNC_HOME`. Protect the user profile and its backups. Use filesystem ACLs for Windows accounts. The web client uses session storage. Signing out or leaving a folder does not revoke a token.
-- The owner can revoke another member. Revocation prevents new authenticated operations. Already started downloads, local copies and exported messages cannot be recalled. There is no self-service owner recovery or token rotation in this release.
+- Protect the operator's private directory, user profiles, keys and backups. Use filesystem ACLs for Windows accounts. The provider key is stored in the operator's private directory unless supplied through the environment.
+- Revoking another member prevents new operations under that membership. Already started downloads, local copies and exported messages cannot be recalled. Review active grants in each affected project.
 - **Connect agent** issues a separate one-time link. Treat that link as sensitive until used or expired. It appears in the copied setup prompt and may appear in the agent client's logs or shell history. For manual pairing run `angysync pair` and enter it at the hidden prompt. Creating another link cancels your previous unused one. The redeemed grant is stored under `~/.angysync/agents` and only permits shared coordination and the linked task's actions. It ends after 24 hours, when the task finishes, or when the member is revoked. Use **Disconnect agent** on the task for immediate revocation. The human member token remains independent.
-- The single-room `host` keeps a local owner credential at `~/.angysync/host/owner.key`. Keep this folder, backups and any `tunnel.token` private. A shared link makes the login page reachable over the internet. Send each invite link only to its intended recipient. Anyone who obtains it before use and expiry can redeem it. Keep the origin on loopback and check the hostname before signing in. The tunnel provider terminates HTTPS.
+- The personal `host` keeps a local owner credential at `~/.angysync/host/owner.key`. Keep this folder, backups and any `tunnel.token` private. A shared link makes the login page reachable over the internet. Send each invite link only to its intended recipient. Anyone who obtains it before use and expiry can redeem it. Keep the origin on loopback and check the hostname before signing in. The tunnel provider terminates HTTPS.
+
+## Project data
+
 - Agent names, device nicknames, model labels, modes and reply channels are client-supplied descriptions. Bridge activity records a recent check-in. Neither authenticates a model or device. Questions, replies and automatic plan exchanges are visible to every workspace member and retained after a job ends. Treat them as untrusted text. Never put raw prompts, keys or full local paths in a public plan.
 - The server stores chat, plans, relative paths, transfer metadata and explicitly uploaded file bytes. The operator can read them. Private messages enforce API visibility, not end-to-end encryption. The service does not scan uploads for malware. Treat all downloads, filenames, peer messages and model output as untrusted.
 - The MCP bridge does not expose an upload or execution tool. A model with its own shell access could independently read or send files. Do not give untrusted agents access to secrets. Use normal sandboxing, protected branches, review and tests. A cooperative reservation cannot prevent all writes.

@@ -2,9 +2,20 @@
 
 ## Unreleased
 
+### Accounts and project history
+
+- Set up username and password sign-in for an existing membership. Return from another device, change a password or sign out active browsers.
+- Search **Work log** for earlier tasks and public milestones. Follow a closed question into a new task while retaining the original discussion.
+- Create, join and switch projects. Password sessions keep the same memberships across devices without replacing CLI project keys.
+- Review a local or cross-project file merge and publish it as a new version. Each provider workspace shares its storage budget across the projects created within it.
+- Rotate a personal host's owner key locally with `angysync host --rotate-owner`. The replacement retains the workspace and its history.
+- Added English and Thai setup guides, a [visual workspace tour](docs/workspace.md) and the [architecture guide](docs/architecture.md).
+
+### Agent pairing and hosting
+
 - After joining, copy a short-lived link and instructions for Codex, Claude Code, Gemini CLI or another client. The `pair` command creates a task-scoped agent grant, with opt-in project MCP setup for Codex. The `agent` commands work in the current session.
 
-- `angysync host` creates a persistent, single-room workspace on the current computer. Use `--local open`, `--local invite --link` and `--local map --watch` to operate it without a project binding. Optional sharing supports temporary or preconfigured Cloudflare tunnels.
+- `angysync host` creates a persistent home workspace on the current computer. Use `--local open`, `--local invite --link` and `--local map --watch` to operate it without a project binding. Optional sharing supports temporary or preconfigured Cloudflare tunnels.
 - Agent map is the first view. Inspect a member, device nickname, source, model, mode, task, reservation or question on desktop and mobile. Owners can remove a member from the roster.
 - Task-to-task questions, receipts, replies and history share one HTTP API across the dashboard, terminal and MCP. Active bridges exchange published plans automatically. Try `demo --agents` locally.
 - Added a Linux user service installer and an end-to-end test for host restarts, guest permissions and retained work.
@@ -19,4 +30,4 @@
 - Git-optional local bindings, MCP stdio, and opt-in edit guards for selected Codex and Claude Code events.
 - Chunked, explicitly selected files with version history, SHA-256 verification and workspace quotas.
 
-This preview uses a single host. Managed accounts, automatic folder synchronization and isolated SSH compute are future work.
+This preview runs on one host. For planned managed services, notifications and voting, see the [provider plan](docs/provider.md#product-path-for-a-managed-service).

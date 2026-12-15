@@ -1,0 +1,49 @@
+name: Bug report
+description: Report a reproducible problem with a workspace, agent or file transfer.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use a disposable project and invented names when possible.
+        Keep credentials, private links, login details, prompts and personal paths out of the report.
+        For private reports, follow the [security guide](https://github.com/Combine1234/AngySync/blob/main/SECURITY.md#reporting).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did this happen?
+      options:
+        - Sign-in, invitations or projects
+        - Agent map, exchanges or work log
+        - MCP, pairing or editor hooks
+        - Reservations or handoffs
+        - Shared files, versions or merges
+        - CLI or hosting
+        - API or documentation
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      placeholder: |
+        1. Start a fresh demo with two members.
+        2. Open the agent map in the second tab.
+        3. Select a connection.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you expect and what happened instead?
+      description: Include relevant error text with private details removed.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the version or commit, OS, Python version and relevant browser or coding client.
+      placeholder: Windows 11, Python 3.12, Chromium, local host
+    validations:
+      required: true

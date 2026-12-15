@@ -1,0 +1,28 @@
+name: Feature request
+description: Describe a workflow that AngySync could support better.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is your team trying to do?
+      description: Describe a concrete situation and where the current workflow breaks down. Use example names and files.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would a successful result look like?
+      description: Include the actions a teammate or coding agent should be able to take.
+    validations:
+      required: true
+  - type: textarea
+    id: boundaries
+    attributes:
+      label: Permissions and deployment
+      description: Who should see or change this data? Does your team use a local host or a shared provider?
+  - type: textarea
+    id: workaround
+    attributes:
+      label: What do you use today?
+      description: Mention any workarounds. Leave out credentials, private links and prompts.

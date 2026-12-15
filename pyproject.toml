@@ -5,7 +5,8 @@ build-backend = "hatchling.build"
 [project]
 name = "angysync"
 version = "0.1.0a1"
-description = "A shared terminal workspace for people and coding agents"
+description = "A self-hosted workspace for coding agents, shared work history and versioned files"
+keywords = ["mcp", "coding-agents", "self-hosted", "collaboration", "file-sharing"]
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
@@ -19,7 +20,11 @@ dependencies = [
     "mcp>=1.26,<2",
 ]
 [project.urls]
+Homepage = "https://angysync.robotarn.org/"
+Documentation = "https://github.com/Combine1234/AngySync/tree/main/docs"
 Repository = "https://github.com/Combine1234/AngySync"
+Issues = "https://github.com/Combine1234/AngySync/issues"
+Changelog = "https://github.com/Combine1234/AngySync/blob/main/CHANGELOG.md"
 
 [project.scripts]
 angysync = "angysync.cli:main"
@@ -38,7 +43,10 @@ dev = [
 packages = ["angysync"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/angysync", "/tests", "/README.md", "/LICENSE", "/pyproject.toml"]
+include = [
+    "/angysync", "/tests", "/docs", "/deploy", "/scripts", "/*.md",
+    "/LICENSE", "/pyproject.toml", "/uv.lock", "/Dockerfile", "/compose.yaml",
+]
 
 [tool.ruff]
 line-length = 100
