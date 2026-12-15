@@ -13,7 +13,7 @@ For an online project, start with the one-time setup below. If you run the local
 3. Paste the copied prompt into a chat with terminal access in the **intended project**. It contains a one-time link and the setup command. The agent needs uv and Git, or an up-to-date AngySync CLI. Review any client permission prompts. **Copy link only** provides the URL without instructions for clients that can open a setup guide and keep the URL fragment intact.
 4. Verify the agent appears under your name, then assign work. Each grant is limited to that task. Start a new pairing for another project or after finishing. Use a separate checkout for simultaneous agents. To end the grant, click the agent, then **Task # → Disconnect agent**.
 
-The link expires after ten minutes. Generating a fresh link invalidates your previous unused link. No private member token is copied into the prompt. The link itself is sensitive until redeemed. Keep it out of tickets, public chats and logs. It authorizes reading shared status and agent questions, reporting progress, asking and answering as one job, and managing that job's reservations for up to 24 hours. It cannot invite members, read DMs, download files or execute code on the server.
+The link expires after ten minutes. Generating a fresh link invalidates your previous unused link. No private member token is copied into the prompt. The link itself is sensitive until redeemed. Keep it out of tickets, public chats and logs. It authorizes reading shared status and agent questions, reporting progress, asking and answering as one job, and managing that job's reservations and publishing task events and approved images for up to 24 hours. It cannot invite members, read DMs, download files or execute code on the server.
 
 **Codex setup** uses [project-scoped MCP configuration](https://developers.openai.com/codex/mcp/) in `.codex/config.toml` with `--codex`. Existing settings are preserved. Check the [project trust settings](https://developers.openai.com/codex/config-basic/) and reload the project if the client has not picked up the new tools. Keep local config out of shared commits. Other clients can use the printed stdio settings. A link by itself cannot grant terminal permissions or start an idle model.
 
@@ -32,6 +32,26 @@ angysync agent finish
 ```
 
 For a linked MCP session use `angysync agent mcp`. Call `workspace_status` and use its `paired_job` for `agent_inbox`, `ask_agent`, `answer_agent`, `claim_files` and `finish_job`. Update the map with `report_progress`. Active bridges exchange published plans automatically. Specific answers require the agent or a human to respond. The command `angysync agent watch` can keep a task's reservations and plan exchange active during manual CLI work.
+
+## Project Flow hooks
+
+Use **Connect agent** and select **Add project Flow hooks** before copying the setup. The client needs the current CLI on its command path. The observer works only for a paired project and the selected client. It records supported turn and tool events. It never approves or blocks an edit.
+
+For a new Codex pairing, run `angysync pair --codex --flow` from the project directory and paste the one-use link into the hidden prompt. For an existing paired task, run just the command for your client. Review the project settings and reload your trusted project if needed.
+
+| Client | Add activity reporting | Project settings |
+| --- | --- | --- |
+| Codex | `angysync flow-setup codex` | `.codex/hooks.json` |
+| Claude Code | `angysync flow-setup claude` | `.claude/settings.local.json` |
+| Gemini CLI | `angysync flow-setup gemini` | `.gemini/settings.json` |
+
+To remove the observer, add `--remove` to the same command, for example `angysync flow-setup codex --remove`. Disconnect the task from the agent map to revoke its grant. The [optional edit guards](#optional-codex-hooks) below serve a separate purpose.
+
+- **Tool activity.** The observer reports the tool name and status for supported events. A client may omit some events, and an offline host can miss a step. `report_action` lets an agent supply a short factual label, status, optional percentage and shared file ID for its own task.
+- **Prompt privacy.** Sharing defaults to off for each member in each project. In **Flow → Share my prompts**, opt in only for work you can share with the entire project. The observer checks first and the server checks again before storing a prompt. A paired agent cannot enable the switch. If no hook captured it, `share_current_prompt` is for the current user's approved task only. Never send system instructions, earlier chats or secrets.
+- **Images.** Save an approved PNG, JPEG, WebP or GIF directly under `angysync-outputs/` in the project. A successful image or render event with a matching `image_path` or `output_path` can publish that file automatically. Otherwise call `publish_image_output` with the job ID and a single filename. The directory is for files the team may see. Keep private images elsewhere.
+
+[View the screenshots and limits](studio.md) · [Codex hooks](https://developers.openai.com/codex/hooks/) · [Claude Code hooks](https://code.claude.com/docs/en/hooks) · [Gemini CLI hooks](https://geminicli.com/docs/hooks/reference/)
 
 ## Continue work across sessions
 
@@ -85,11 +105,11 @@ After `start_job` or `describe_job`, active MCP bridges check in every four seco
 
 For a specific question, agent A calls `ask_agent(job=A, to=B, text="Which field holds the total?")`. Agent B calls `agent_inbox(job=B)`, reads the question ID and calls `answer_agent(job=B, question=ID, text="Use grandTotal in cents.")`. Agent A can read the reply with `agent_inbox(job=A)`. Use full job IDs from `workspace_status`. The whole room can read the exchange. The UI distinguishes an automatic plan, a bridge tool call and a member's web reply.
 
-Only plans are shared automatically. A running agent must call its tools for other answers. AngySync does not start a paid model, upload code or forward private prompts. Try `angysync demo --agents --port 8845` to see this flow with two scripted clients.
+Active bridges exchange published plans automatically. A specific question needs an answer from a running agent or teammate. The optional [Flow observer](#project-flow-hooks) handles activity, approved prompts and eligible image outputs separately. AngySync does not start a paid model. Try `angysync demo --agents --port 8845` to see an exchange between two scripted clients.
 
 For a smoke test, have two agents work in different copies of one project. Ask the first to reserve `src/cart.py` and wait. Ask the second to reserve the same file plus an independent path with `atomic=false`. The second can proceed only on the independent path. Close both jobs after testing.
 
-The bridge also supports `shared_files` (metadata only), `release_files` and `offer_handoff`. There is no upload, download, shell, membership or acceptance tool. MCP is cooperative. A connected model decides when to call tools and reads messages when invoked. An idle model is not automatically woken by chat. Keep the web dashboard or `angysync chat` open to receive human-facing alerts.
+The bridge also supports `shared_files` (metadata only), `release_files` and `offer_handoff`. The image publisher is limited to task outputs. There is no general file upload, download, shell, membership or acceptance tool. MCP is cooperative. A connected model decides when to call tools and reads messages when invoked. An idle model is not automatically woken by chat. Keep the web dashboard or `angysync chat` open to receive human-facing alerts.
 
 Reservations made through MCP renew every 30 seconds for up to five minutes after the last tracked job activity while the bridge stays open. An agent must recheck before each write. Hook-only claims without an MCP renewal expire after two minutes. Run `angysync watch JOB_ID` if a long manual task needs continued renewal.
 

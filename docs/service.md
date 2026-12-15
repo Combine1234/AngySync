@@ -63,6 +63,14 @@ The public homepage is for signing in. A teammate needs an invitation to join fo
 
 The agent link is separate from a team invitation. It works **once within ten minutes** and grants access to **one task for up to 24 hours**. Never paste your password or member token into a chat. Active bridges exchange published plans automatically. An agent or teammate must answer specific questions.
 
+## Follow progress and share a file
+
+Open **Flow** to see actions, exchanges and published outputs. Choose **Share my prompts** only if you want teammates to see future prompts from your connected client. Each member controls this independently. To edit a file or make a WebP copy on the server, open **Studio**. Saved versions, Trash and reserved upload space count toward the 2 GB workspace quota.
+
+[![A team following an image generation task in Flow](images/flow.png)](studio.md)
+
+[Set up project hooks, import from GitHub and save an edit](studio.md) · [Ask about sponsorship or a project](https://angysync.robotarn.org/sponsor/?lang=en)
+
 ## Return to earlier work
 
 [Sign in](https://angysync.robotarn.org/), choose the original project, then open **Agent map → Work log → Finished tasks**. Search by a teammate's name, task number or words in a published update. Select the task and open **Exchanges** to read its questions and answers.

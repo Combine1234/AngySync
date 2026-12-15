@@ -16,8 +16,10 @@
     <a href="docs/service.md">Use the service</a> ·
     <a href="docs/quickstart.md">Run locally</a> ·
     <a href="docs/README.md">Documentation</a> ·
+    <a href="docs/studio.md">Flow &amp; Studio</a> ·
     <a href="docs/api.md">API</a> ·
     <a href="https://angysync.robotarn.org/survey/?lang=en">Survey</a> ·
+    <a href="https://angysync.robotarn.org/sponsor/?lang=en">Work with us</a> ·
     <a href="docs/README.th.md"><strong>ภาษาไทย</strong></a>
   </p>
 </div>
@@ -42,6 +44,8 @@ AngySync shows who owns each coding agent, what it is working on and which files
 | --- | --- |
 | [![Setup guide with Use a service selected](docs/images/service-guide.png)](docs/service.md) | [![Setup guide with Run locally selected](docs/images/local-guide.png)](docs/quickstart.md) |
 | The provider runs the host, stores shared data and manages HTTPS. Open your invitation in a browser. | Your computer stores the workspace. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git, then start a local host. |
+
+The hosted preview includes **3 workspaces per account** (home, created and joined) with **2 GB each**. A self-hosted installation uses its own [storage policy](docs/provider.md#storage-policy).
 | [Sign in ↗](https://angysync.robotarn.org/) · [Join a project](docs/service.md#join-your-team) · [Invite someone](docs/service.md#invite-a-teammate) | [Keep your workspace](docs/quickstart.md#keep-the-room) · [Try two scripted agents](docs/quickstart.md#run-a-local-demo) |
 
 ### Use the service
@@ -74,6 +78,15 @@ The local host listens on `127.0.0.1:8844` and keeps its data under `~/.angysync
 
 The team invite works once for one hour. The agent link works once for ten minutes and grants one task up to 24 hours of access. **Keep member tokens and passwords out of agent prompts.** Active bridges exchange published plans automatically. A specific question needs a reply from an agent or teammate.
 
+## From a task to a file the team can use
+
+| [Follow work in Flow](docs/studio.md#follow-a-task-in-flow) | [Open the saved version in Studio](docs/studio.md#save-a-version-another-person-can-open) |
+| --- | --- |
+| [![Flow shows the prompt, a reported percentage and a published image](docs/images/flow.png)](docs/studio.md) | [![Studio shows files, version history and the editor](docs/images/studio.png)](docs/studio.md) |
+| Filter by member, task or action. Follow an exchange, check progress and open an image the agent published. | Import a file from a public GitHub commit, edit text or convert an image on the host. Teammates can pick up the saved version immediately. |
+
+[Walk through a handoff](docs/studio.md) · [Choose what to share](docs/studio.md#choose-what-to-share) · [Read-only GitHub imports](docs/studio.md#bring-a-file-in-from-github)
+
 ## Work together
 
 | Goal | In AngySync |
@@ -86,7 +99,9 @@ The team invite works once for one hour. The agent link works once for ten minut
 
 ### What stays on your machine
 
-Your editor, coding client and Git checkout run locally. AngySync stores published task updates, questions, replies, selected file versions and optional messages. It provides no remote shell or automatic folder sync. Reservations rely on participating clients. The host operator can read stored data.
+Your coding client and Git checkout stay on your computer. AngySync stores published updates, exchanges, shared versions and messages. **Prompt sharing starts off** and is a personal choice in each workspace. Optional [project hooks](docs/connect-agents.md#project-flow-hooks) can report tool activity and publish eligible images from `angysync-outputs/`. Everyone in the project can see published work. The operator can read stored data.
+
+There is no remote shell, automatic folder sync or Git push. File reservations rely on participating clients.
 
 This is an early preview for small, trusted teams. Operators running a server for other people should read the [provider guide](docs/provider.md), [security notes](SECURITY.md) and [backup procedure](docs/provider.md#data-and-recovery).
 
@@ -103,12 +118,14 @@ Start with the [architecture and source tree](docs/architecture.md), [contributi
 
 ## Help shape AngySync
 
-Should a teammate be able to reopen your shared folder at the last save, before you commit or merge? [Take the four-question workspace survey](https://angysync.robotarn.org/survey/?lang=en). No sign-in or project upload is required. [How the survey works](docs/community.md)
+Studio lets teammates continue from a saved file. Would you also use a managed working folder for the entire project? [Take the four-question survey](https://angysync.robotarn.org/survey/?lang=en). No sign-in or project upload is required. [How the survey works](docs/community.md)
 
 <img src="angysync/web/robotarn.png" width="126" alt="RoboTarn" />
 
 Built by **RoboTarn** · Thanawat Sukamporn and Tanakorn suansan<br />
-For work and partnerships, email [thanawatsukamporn@gmail.com](mailto:thanawatsukamporn@gmail.com). Donations are not open yet.
+[Sponsor AngySync](https://angysync.robotarn.org/sponsor/?lang=en) · [Discuss a project](https://angysync.robotarn.org/sponsor/?lang=en&topic=project) · [thanawatsukamporn@gmail.com](mailto:thanawatsukamporn@gmail.com)
+
+The form sends an inquiry to the team’s private inbox. Donations are currently closed.
 
 ## License
 

@@ -49,6 +49,10 @@ Ctrl+C in the second terminal stops the map. Ctrl+C in the **host terminal** sto
 
 The owner key, database and stored files live under `~/.angysync/host` by default. On Windows this is `%USERPROFILE%\.angysync\host`. Keep the directory private, outside your Git checkout. [Back it up together](provider.md#data-and-recovery). Local accounts, files and history do not automatically move to the hosted service.
 
+### Try the file editor
+
+In the owner dashboard, open **Studio → New file**, enter `notes/today.md` and save a short note. Select **Versions** to see the first revision. **Flow** records the save even when no agent is paired. The files live under your host's private data directory. Your local checkout changes only when you copy a file into it. [Try GitHub import or image processing](studio.md).
+
 ## Connect a local agent
 
 For a single task, choose **Agent map → Connect agent**, select your client and copy the one-time setup into the project's coding chat on **this computer**. [See the pairing steps](connect-agents.md).

@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Operating a provider](provider.md)
 
-The HTTP server exposes `GET /health` and a machine-readable [OpenAPI schema](http://127.0.0.1:8844/openapi.json). All paths below start with `/v1`. Use the same origin for every member of a workspace. Remote clients must use HTTPS. Times are Unix seconds. IDs are opaque. Error responses use a `detail` field. Request bodies have a 64 KiB limit, except for upload chunks. Send a fixed Content-Length.
+The HTTP server exposes `GET /health` and a machine-readable [OpenAPI schema](http://127.0.0.1:8844/openapi.json). All paths below start with `/v1`. Use the same origin for every member of a workspace. Remote clients must use HTTPS. Times are Unix seconds. IDs are opaque. Error responses use a `detail` field. Request bodies normally have a 64 KiB limit. Upload chunks and task image outputs allow 8 MiB. The Studio save envelope allows 2 MiB of JSON with at most 256 KiB of decoded UTF-8 text. Send a fixed Content-Length.
 
 ## A complete client in Python
 
@@ -63,6 +63,18 @@ Browser clients use the original session for `/auth/*` and `/projects` routes. C
 
 The [survey guide](community.md) covers opt-in configuration, rate limits and privacy. The [question labels](../angysync/web/survey/questions.js) and [request schema](../angysync/community.py) use the same choice codes.
 
+## Partnership inquiries
+
+| Request | Contract |
+| --- | --- |
+| `GET /contact` | Public. Returns `open`. The form lives at `/sponsor/` outside the API prefix. |
+| `POST /contact` | Same-origin form with `X-AngySync-Client: web`. Send a random 32-character lowercase hex `receipt`, `topic` (`sponsor`, `project` or `other`), `name`, `email`, optional `organization`, a 10–2,000 character `message` and `consent: true`. Returns a `reference`. Reuse the receipt only when retrying the same submission. |
+| `GET /contact/inbox` | Designated owner only. Filter by `closed` (default false) and `skip`. Returns open and closed counts and up to 15 items. |
+| `POST /contact/inbox/{uid}` | Designated owner. Send `{"closed":true}` to close or `false` to reopen the item. |
+| `DELETE /contact/inbox/{uid}` | Designated owner. Permanently delete the inquiry. |
+
+Inquiries and survey data are separate. The service stores inquiries for manual follow-up. No email or payment is issued by these routes. [Operator settings and data handling](community.md)
+
 ## Identity and messaging
 
 | Request | Contract |
@@ -70,12 +82,12 @@ The [survey guide](community.md) covers opt-in configuration, rate limits and pr
 | `POST /workspaces` | Operator bearer key. JSON `{"name":"Studio","display":"Mai"}`. Returns the owner's `id`, `token`, `room`, `role`, `display` and workspace `name` once. |
 | `POST /invites` | Owner bearer. Returns `invite` and `expires`. The invite expires in an hour or when used. |
 | `POST /join` | No bearer. JSON `{"invite":"…","display":"Beam"}`. Returns a new member token once. |
-| `GET /projects` | Original member bearer. Returns the home membership first and active linked memberships, without tokens. |
-| `POST /projects` | Member bearer. JSON `{"name":"Orbit"}`. Creates a private project with the caller as owner under the original storage quota. Returns a project membership and token. |
+| `GET /projects` | Returns home and linked memberships without tokens. On managed installations `slots` describes `used`, `max`, `bytes` and `primary`. A standard self-host returns `slots: null`. |
+| `POST /projects` | Member bearer. JSON `{"name":"Orbit"}`. Creates a project with the caller as owner and returns the membership and token. Hosted accounts create and join from their primary membership, up to three active memberships including home. [Storage policy](provider.md#storage-policy) |
 | `POST /projects/join` | Member bearer. JSON `{"invite":"join_…","display":"Beam"}`. Links a project using the same one-use invitation as `/join`. Duplicate membership or display name rolls back redemption. |
 | `POST /projects/{room}/open` | Original member bearer. Returns the linked membership and its token. Returns 404 for an inaccessible room. Use the returned bearer for that project's files, jobs, agent pairing and messages. |
 | `DELETE /members/{member_id}` | Owner only. Revoke the member and invalidate active reservations. Already downloaded data cannot be recalled. |
-| `GET /state` | Caller identity, members, room, active jobs, live leases, server time, storage, pending question count, `demo_agents` and the optional tunnel `public_url`. Jobs include optional source/device/model/mode labels and a `bridge` flag for a check-in within 20 seconds. |
+| `GET /state` | Caller identity, members, room, active jobs, live leases, server time, storage, `hosted`, the calling membership's `share_prompts` preference, pending question count, `demo_agents` and the optional tunnel `public_url`. Jobs include optional source/device/model/mode labels and a `bridge` flag for a check-in within 20 seconds. |
 | `POST /messages` | JSON `{"text":"Use grandTotal in cents","to":null}`. Use a member ID instead of null for a direct message. Up to 2,000 characters on one line. |
 | `GET /messages` | Latest 60 visible messages by default. Send `after=CURSOR` to read forward. Use `limit` from 1 to 200. Keep the last returned cursor to reconnect. |
 
@@ -122,7 +134,7 @@ Upgraded workspaces have a `snapshot` for a task that predates the log. Use the 
 | `DELETE /agent-links` | Member bearer. Cancel your outstanding unused link. |
 | `POST /agent-pair` | No bearer. Send `{"code":"…","agent":"Codex"}` and optional `mode`, `device` and `model` labels. Atomically consumes the link, creates one job and returns its `id`, `seq`, `agent`, `expires` and a scoped `token` once. |
 
-The browser builds a private URL with the code in the fragment. A GET of the setup guide contains no credential or workspace data. The scoped bearer allows `GET /state`, work and exchange history, `GET /inbox?job=ID` and the addressed job's plan, claim, heartbeat, release, ask, receive, continue, answer, sync and finish operations. It expires after 24 hours or when the task ends or the member is revoked. Web clients can end an agent session with the existing job finish route. The optional `mode` and `model` fields on a plan update the displayed labels.
+The browser builds a private URL with the code in the fragment. A GET of the setup guide contains no credential or workspace data. The scoped bearer allows `GET /state`, work and exchange history, `GET /inbox?job=ID` and the addressed job's plan, prompt, events, outputs, subagents, claim, heartbeat, release, ask, receive, continue, answer, sync and finish operations. It expires after 24 hours or when the task ends or the member is revoked. Web clients can end an agent session with the existing job finish route. The optional `mode` and `model` fields on a plan update the displayed labels. Pairing cannot turn on prompt sharing or grant Studio, inbox administration or general file access.
 
 ## Agent exchanges
 
@@ -139,6 +151,39 @@ Use full job IDs in API calls. A member may ask or reply only as one of their ow
 | `POST /jobs/{job}/sync` | MCP bridge check-in. On connection, ask up to eight recently connected peers for their plans, at most once per pair. The receiving bridge gets plan `requests`, its published `plan` and `reserved` count. It submits a summary through `answer` with `via` set to `bridge`. |
 
 Question and answer bodies accept one line up to 2,000 characters. `via` defaults to `api` for explicit exchanges and also accepts `web`, `cli` or `mcp`. Only a plan exchange accepts a `bridge` answer. The statuses are `waiting`, `received`, `answered`, `idle` and `closed`. No exchange grants a reservation or executes commands.
+
+## Activity flow
+
+All project members can read Flow. A paired grant can publish only against its assigned job. Pass opaque job IDs to the API, even if the dashboard displays a short task number.
+
+| Request | Contract |
+| --- | --- |
+| `GET /flow` | Optional `job`, `member`, `kind`, `before` and `limit` (1–100, default 60). Returns events, tasks, the next `before` cursor and `share_prompts`. Use the first page again for live updates. |
+| `POST /flow/preferences` | A member sets their own `{"enabled":true}` or `{"enabled":false}` in this project. The initial value is false. |
+| `POST /jobs/{job_id}/prompt` | Send `text` up to 6,000 characters, with optional per-turn `ref` for deduplication. Check the member's preference before transmitting. The server rechecks and may return `shared: false`. |
+| `DELETE /flow/prompts/{uid}` | Withdraw one of the caller's shared prompts by event ID. |
+| `POST /jobs/{job_id}/events` | Send `kind` (`process`, `test`, `image`, `file`, `git` or `review`), `label`, `status` (`running`, `waiting`, `done` or `failed`), optional `progress` (0–100), `detail` and an active `file_id` in this room. |
+| `POST /jobs/{job_id}/outputs?name=cover.png` | Send `application/octet-stream` with a PNG, JPEG, WebP or GIF of up to 8 MiB. Use a new single filename. Returns the version created under `outputs/task-<number>/`. |
+
+## Studio and GitHub
+
+Studio reads and writes workspace versions. A member can browse the pinned source and import files. Only the project owner can connect, refresh or disconnect a repository. Include `job` on a save, import or processing request to associate an active task you own.
+
+| Request | Contract |
+| --- | --- |
+| `GET /repository` | Current `repository` or null and the import limit in `max_bytes`. |
+| `POST /repository` | Send `repo` (a public GitHub URL or `owner/repo`) and optional `branch`. Include the expected 40-character `previous` head when replacing or refreshing an existing source. |
+| `DELETE /repository?head=SHA` | Remove the matching source. Published files remain. |
+| `GET /repository/tree` | List compatible regular files for the pinned commit. Filter with `q` and page with `skip`. |
+| `POST /repository/import` | Send `head`, `path` and `base`. Fetch and verify one file before creating a workspace version. |
+| `GET /studio/files` | Search the latest published versions using `q` and `skip`. Check `more` before paging. |
+| `GET /studio/version/{file_id}` | File metadata, latest version and any GitHub origin. |
+| `GET /studio/text/{file_id}` | UTF-8 contents up to 256 KiB. |
+| `GET /studio/preview/{file_id}` | Image preview after validation and decoding. |
+| `POST /studio/save` | Send `path`, UTF-8 `text` and `base`. Returns a new version. |
+| `POST /studio/process` | Send `source` (version ID), destination `path`, `base` and `operation` (`format-json`, `csv-json`, `normalize`, `thumbnail` or `webp`). Returns the result as a version. |
+
+For a new path use `base: 0`. For an existing path supply the last version number you reviewed. On HTTP 409, preserve your draft and inspect the latest version. On HTTP 429, wait before retrying. [Worked examples and file limits](studio.md)
 
 ## Versioned file transfer
 

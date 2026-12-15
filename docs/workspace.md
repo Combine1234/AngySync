@@ -64,6 +64,10 @@ Older tasks from before the work log was added have a saved state. Intermediate 
 
 **Still waiting for an answer?** In **Agent exchanges → History → Closed without reply**, open a question. The original recipient can **Pick up question** from a new task if the sender's original task is still active. The original sender can **Send follow-up** when both people have active tasks. The original record stays visible and links to its continuation.
 
+## Follow activity and open a version
+
+Use **Flow** to filter the project timeline by member, task and activity type. **Share my prompts** is off by default and applies only to your membership here. Select an available file in the timeline to open that version in **Studio**. [Follow a task, configure capture, import from GitHub and hand off a saved version](studio.md).
+
 ## Review a file merge
 
 Open the **destination** project, then **Shared files → Merge**. Select a local file or an accessible project's shared version. Check the proposed path before review. A file you publish is visible to every member of the destination project.

@@ -1,9 +1,23 @@
-# Team and workspace survey
+# Contact RoboTarn and take the workspace survey
 
 [Open AngySync](https://angysync.robotarn.org/) · [English survey](https://angysync.robotarn.org/survey/?lang=en) · [ตอบแบบสำรวจภาษาไทย](https://angysync.robotarn.org/survey/?lang=th) · [简体中文问卷](https://angysync.robotarn.org/survey/?lang=zh-CN) · [日本語のアンケート](https://angysync.robotarn.org/survey/?lang=ja) · [All guides](README.md)
 
 **RoboTarn** · Thanawat Sukamporn and Tanakorn suansan<br />
-For project work and partnerships, email [thanawatsukamporn@gmail.com](mailto:thanawatsukamporn@gmail.com). You can also open **Team & contact** on the sign-in page or in your profile. Donations are currently closed.
+[Sponsor AngySync](https://angysync.robotarn.org/sponsor/?lang=en) · [Discuss a project](https://angysync.robotarn.org/sponsor/?lang=en&topic=project) · [Other inquiries](https://angysync.robotarn.org/sponsor/?lang=en&topic=other) · [Email the team](mailto:thanawatsukamporn@gmail.com)
+
+## Work with the team
+
+Choose a topic, enter your name, reply address and a short message, then review the consent box. Organization is optional. Save the reference shown after submission. The form sends your inquiry to a private team inbox. The team replies manually by email. You can also email [thanawatsukamporn@gmail.com](mailto:thanawatsukamporn@gmail.com) directly. Donations are closed. Never submit private keys, invitations or payment details.
+
+| [Contact in English](https://angysync.robotarn.org/sponsor/?lang=en) | [ติดต่อเป็นภาษาไทย](https://angysync.robotarn.org/sponsor/?lang=th) |
+| --- | --- |
+| [![Choose a topic and enter a reply address](images/sponsor.png)](images/sponsor.png) | [![แบบฟอร์มภาษาไทยสำหรับสปอนเซอร์และติดต่องาน](images/sponsor-th.png)](images/sponsor-th.png) |
+
+**สนใจเป็นสปอนเซอร์หรืออยากชวนทีมทำงาน** เลือก[สนับสนุน AngySync](https://angysync.robotarn.org/sponsor/?lang=th) หรือ[ติดต่อเรื่องโปรเจกต์](https://angysync.robotarn.org/sponsor/?lang=th&topic=project) กรอกข้อมูลและยืนยันความยินยอม เก็บเลขอ้างอิงไว้ติดตามเรื่อง ทีมจะตอบทางอีเมลที่คุณให้ไว้ แบบฟอร์มนี้ไม่รับชำระเงิน
+
+**ผู้ดูแลที่ได้รับสิทธิ์** เปิดโปรเจกต์ที่ตั้งค่าไว้ แล้วเลือกโปรไฟล์ → **ทีมและการติดต่อ → กล่องข้อความติดต่องาน** ข้อมูลผู้ติดต่อไม่เข้า Flow และไม่ปรากฏในผลสำรวจ
+
+The designated owner opens **Profile → Team & contact → Partnership inbox** in the configured project. Review a request, reply in your email app, then close the item. Closing preserves it for follow-up. Delete it when no longer needed. A submission stores the supplied fields, reference, timestamps and a hashed retry receipt on this host. The host operator can read the database. The server accepts at most 10 new inquiries per minute and 300 per rolling day.
 
 ## แบบสำรวจบริการฝากงาน
 
@@ -13,7 +27,7 @@ For project work and partnerships, email [thanawatsukamporn@gmail.com](mailto:th
 
 [เปิดแบบสำรวจ](https://angysync.robotarn.org/survey/?lang=th) ได้โดยไม่ต้องเข้าสู่ระบบ ส่งต่อให้เพื่อนได้จาก **Team & contact → Copy survey link** หรือกด **คัดลอกลิงก์แบบสำรวจ** หลังตอบเสร็จ ลิงก์นี้ไม่ให้สิทธิ์เข้าห้อง เราเก็บยอดรวมแยกตามตัวเลือกและใช้รหัสสุ่มป้องกันการส่งซ้ำ แบบสำรวจไม่ขอชื่อ อีเมล หรือไฟล์ในโปรเจกต์
 
-แนวคิดการเปิดโฟลเดอร์เดียวกันเพื่อทำงานต่อทันทีอยู่ระหว่างสำรวจ รุ่นปัจจุบันยังใช้ Git ของทีมและแชร์ไฟล์ที่เลือกผ่าน **Shared files**
+ตอนนี้คุณกับเพื่อนทำงานต่อจากเวอร์ชันที่เลือกบันทึกใน [Studio](studio.th.md) ได้ ส่วนการฝากทั้งโฟลเดอร์และสภาพแวดล้อมที่ใช้รันโปรเจกต์ยังอยู่ระหว่างสำรวจ
 
 <p align="center"><a href="https://angysync.robotarn.org/survey/?lang=th"><img src="images/survey-handoff.png" width="760" alt="คำถามที่สอง เลือกวิธีส่งต่องานผ่านโฟลเดอร์กลาง จุดบันทึก หรือ Git" /></a></p>
 
@@ -30,7 +44,7 @@ The survey and [inquiry form](https://angysync.robotarn.org/sponsor/) open in th
 | Storage | How much space would one workspace need, including old versions? |
 | Priorities | Choose up to three needs, such as recovery, access controls, data export, remote execution, large files, agent APIs, Discord or cost controls. |
 
-A persistent working folder is a proposal. Today, your checkout stays on your machine and you choose what to publish in [Shared files](workspace.md). Taking the survey does not enroll you in a service. Use **Team & contact → Copy survey link** to share the public form without inviting someone into your workspace.
+[Studio](studio.md) already supports handoffs of individual saved files. A full working directory with a runnable development environment is still a proposal. Taking the survey does not enroll you in a service. Use **Team & contact → Copy survey link** to share the public form without inviting someone into your workspace.
 
 ## View results
 
@@ -51,19 +65,20 @@ The screenshot uses a disposable test server. No individual answers are availabl
 
 ## Self-hosted installations
 
-A new installation collects no survey responses. The **Service survey** link opens RoboTarn’s public form only when clicked. The dashboard contacts its own server for settings. A self-hosted operator can opt in to run an independent survey on their own host. Responses then stay with that host.
+A fresh installation collects neither survey responses nor inquiries. The dashboard checks its own host first. If a form is disabled there, its dashboard link leads to RoboTarn’s public form when clicked. To run either form independently, choose an owner for that feature. The data stays on the host that serves the form.
 
 1. Choose an existing project owner. Read the `me` member ID from an authenticated [`GET /v1/state`](api.md#identity-and-messaging) for that project and confirm that `role` is `owner`. Never use a token, password or operator key here.
 2. Create `community.json` next to `workspace.sqlite` in the private data directory. For `angysync host` the default is `~/.angysync/host/data`. For `angysync serve` it is `~/.angysync/server` or the directory set with `--data`. Respect any custom `ANGYSYNC_HOME`.
-3. Replace the placeholder below with the 24-character member ID and restart the host. Check `GET /v1/community` and open `/survey/`. Keep the configuration outside the repository and the web directory.
+3. Replace the placeholders with the 24-character member IDs of the intended owners. You may use the same ID for both or omit either property. Restart the host. Check `GET /v1/community` and `GET /v1/contact`, then open `/survey/` and `/sponsor/` on that host. Keep the file outside the repository and web directory.
 
 ```json
 {
-  "survey_owner": "<owner member ID>"
+  "survey_owner": "<survey owner member ID>",
+  "contact_owner": "<inbox owner member ID>"
 }
 ```
 
-Remove `survey_owner` and restart to disable collection and access to the results. The totals remain in the database. Back up the private configuration with the [provider data](provider.md#data-and-recovery). Never publish the configuration, database or credentials.
+Remove the corresponding property and restart to disable that form and its owner view. Existing data remains in the database. The contact page identifies RoboTarn and names its email address. Review its copy, recipient and consent text before offering it under a different organization. Back up the configuration with the [provider data](provider.md#data-and-recovery). Keep configuration, databases and credentials private.
 
 ### Optional support link
 

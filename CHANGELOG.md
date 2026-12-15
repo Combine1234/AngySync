@@ -2,10 +2,18 @@
 
 ## Unreleased
 
+### Flow and Studio
+
+- Follow tasks, agent exchanges, delegated work, progress, storage changes and saved outputs in [Flow](docs/studio.md). Opt in to prompt sharing separately per workspace and withdraw individual prompts.
+- Added project observers for Codex, Claude Code and Gemini CLI, plus MCP tools to report actions and publish selected task images.
+- Import selected files from a public GitHub commit. Edit, review versions, keep a copy after conflicting edits, format text and convert images on the host.
+- Added an optional [hosted policy](docs/provider.md#storage-policy) with three workspace memberships per account and up to 2 GB per workspace. Standard self-hosted budgets remain configurable.
+
 ### Community
 
 - Find the RoboTarn team and business email under **Team & contact**. Hosts can configure an external Ko-fi link when donations open.
-- Added a [Thai and English workspace survey](docs/community.md) with aggregate results and CSV export for a designated owner. Collection is off by default on self-hosted installations.
+- Added a [sponsorship and work inquiry form](docs/community.md) with an opt-in private owner inbox and manual email follow-up.
+- Added a [multilingual workspace survey](docs/community.md) with aggregate results and CSV export for a designated owner. Collection is off by default on self-hosted installations.
 
 ### Accounts and project history
 

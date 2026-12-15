@@ -10,7 +10,7 @@ One process hosts the dashboard, HTTP API and private workspaces. The operator p
 
 The [hosted preview](https://angysync.robotarn.org/) is an invitation-only installation. Your self-hosted server holds its own accounts, files and history. It works independently of the preview. Public signup, subscription processing and remote execution remain outside this release.
 
-The preview deliberately uses a single SQLite database and filesystem objects. Short HTTP polls work through an ordinary HTTPS proxy. Keep one running instance per private data directory on a local disk. Do not point a second instance or a network filesystem at this directory. No Git access, model credentials, external font host or CDN is needed.
+The preview deliberately uses a single SQLite database and filesystem objects. Short HTTP polls work through an ordinary HTTPS proxy. Keep one running instance per private data directory on a local disk. Do not point a second instance or a network filesystem at this directory. The GitHub importer makes outbound HTTPS requests to `api.github.com` and `raw.githubusercontent.com` when a user selects a source or file. Other workspace features work without a Git remote or model credentials.
 
 ## Host one private room
 
@@ -78,9 +78,22 @@ A Git remote never grants membership. The same relative path in different rooms 
 
 For password sign-in, preserve the public `Host`, `Origin`, `Cookie` and `Set-Cookie` headers. Forward the dashboard's `X-AngySync-Client`, `X-AngySync-Member` and `X-AngySync-Project` headers. Use a dedicated HTTPS origin. A temporary change of hostname requires a new browser sign-in. Accounts and work are stored by the provider.
 
+## Storage policy
+
+| Installation | Account limit | File storage |
+| --- | --- | --- |
+| Standard self-host | No three-workspace cap | The home workspace and projects it creates share the configured `--quota-gib` budget. |
+| Hosted policy | Three active memberships per account, counting home, created and joined workspaces | Each workspace has its own limit of 2,000,000,000 bytes or the configured byte limit, whichever is lower. |
+
+To enable the hosted policy, stop the server, back up the data, and create an empty file named `hosted.enabled` alongside `workspace.sqlite`. Start the server with at least `--quota-gib 2` for the full 2 GB allowance. For `angysync host` the marker belongs in `~/.angysync/host/data/` by default. For `serve` use its data directory. Verify `hosted` in `GET /v1/state` and `slots` in `GET /v1/projects`. The marker is an operator setting. Leave it absent for a standard self-host.
+
+A policy change does not delete old memberships or files. Audit linked accounts and disk usage before changing it. The count follows linked memberships, not individual people with independent accounts. This preview has no automatic account recovery or billing. Provision only teams you trust and limit total admission separately.
+
+Studio runs fixed transformations on stored input. Two processing slots are shared by compute requests in each server process. A busy host can return HTTP 429. Budget space for SQLite, temporary copies and backups separately from file quotas. [Set up the optional contact inbox and survey](community.md#self-hosted-installations).
+
 ## Data and recovery
 
-- Store the data directory on a volume with free space for all workspaces plus overhead. Each provider workspace shares its quota with the projects created beneath it. All published versions and active unfinished uploads count. The project dashboard shows only that project's usage, so other projects can consume the remaining budget. `--quota-gib 0` blocks new uploads and preserves existing data.
+- Store the data directory on a volume with room for every workspace plus overhead. Published versions, files in Trash and reserved uploads all count. On a standard host the project dashboard shows only this project's usage, so sibling projects can use the remaining shared budget. `--quota-gib 0` blocks new file writes and preserves existing data.
 - A partial upload expires after 24 hours of inactivity. Expired objects are reclaimed during the next successful upload initialization for that room. Members can explicitly cancel their own unfinished transfers. This preview has no automatic pruning of published versions or message history.
 - For a consistent backup, stop the service and snapshot the **entire** data directory including `objects`, database, SQLite sidecar files and operator key. Protect the backup as carefully as live data. Restore to a separate private directory first, start the service, and verify membership, old versions and checksums before switching endpoints.
 - Release jobs when finished. Leases expire after 120 seconds. A restarted client should recheck its local files and reacquire rather than replay a previous edit. An interrupted upload can resume with matching member, path, content, base and revision.
@@ -95,6 +108,7 @@ Keep one open protocol and client. Offer a hosted endpoint for teams that want s
 | Milestone | What customers gain | Required before opening access |
 | --- | --- | --- |
 | Workspace and API · available | Invite-only accounts, project switching, task history, MCP exchanges, file versions and a CLI | Operate with trusted teams, verify backups and set quotas |
+| Hosted files and Flow · available | Selective GitHub imports, versioned editing, file conversions, task outputs and opt-in prompts | Plan for disk space, review access and test recovery on an isolated copy |
 | Team decisions · proposed | A policy change dialog with an owner-only or team vote | Save the proposed change, eligible voters, approval threshold and outcome before applying any policy |
 | Notifications · proposed | Opt-in Discord notifications for joins, questions, handoffs and decisions | Deliver only approved event fields, protect webhook credentials, retry safely and avoid duplicate messages |
 | Managed workspace · proposed | Hosted enrollment, account recovery, organization controls and service credentials | Recovery, audit logs, tenant isolation tests, quotas, abuse controls, retention and tested restore |
