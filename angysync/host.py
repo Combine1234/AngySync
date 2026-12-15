@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import socket
+import sqlite3
 import subprocess
 import threading
 from contextlib import closing, contextmanager
@@ -43,23 +44,89 @@ def _exclusive(root: Path):
         yield
 
 
+def _recover_owner(root: Path, db):
+    """Complete a committed rotation if we were interrupted before replacing the key."""
+    from .store import digest
+
+    pending = root / "owner.pending"
+    if not pending.is_file():
+        return
+    match = db.execute(
+        "SELECT 1 FROM members WHERE digest=? AND role='owner' AND revoked IS NULL",
+        (digest(pending.read_text(encoding="ascii").strip()),),
+    ).fetchone()
+    if match:
+        os.replace(pending, root / "owner.key")
+    else:
+        pending.unlink()
+
+
+def rotate_owner(root: Path):
+    """Local account operation only. A web request can never replace this file."""
+    from .store import digest, issue
+
+    path = root / "data" / "workspace.sqlite"
+    key = root / "owner.key"
+    pending = root / "owner.pending"
+    if not path.is_file() or not key.is_file():
+        raise Problem("No existing personal host found. Start angysync host first.")
+    with (
+        _exclusive(root / "rotation"),
+        closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=10)) as db,
+    ):
+        try:
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                _recover_owner(root, db)
+                old = digest(key.read_text(encoding="ascii").strip())
+                new = issue("angy")
+                if (
+                    db.execute(
+                        "UPDATE members SET digest=? WHERE digest=? AND role='owner' AND revoked IS NULL",
+                        (digest(new), old),
+                    ).rowcount
+                    != 1
+                ):
+                    raise Problem("Owner credential does not match this host. No changes made.")
+                # Invalidate previously derived keys now, including nested projects.
+                # They will be derived again when opened with the new parent key.
+                if db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='project_links'"
+                ).fetchone():
+                    db.execute(
+                        """WITH RECURSIVE linked(id) AS (
+                             SELECT member FROM project_links
+                             WHERE account=(SELECT id FROM members WHERE digest=?)
+                             UNION
+                             SELECT member FROM project_links JOIN linked ON account=linked.id
+                           )
+                           UPDATE members SET digest=lower(hex(randomblob(32)))
+                           WHERE id IN linked""",
+                        (digest(new),),
+                    )
+                private_write(pending, new)
+            os.replace(pending, key)
+        except sqlite3.Error as exc:
+            raise Problem("Could not update the local workspace. Retry owner rotation.") from exc
+
+
 def _owner(store, root: Path, name: str, display: str) -> str:
     from .room import Workspace, add_member
     from .store import digest, new_id
 
     key = root / "owner.key"
     with store.db(write=True) as db:
-        room = db.execute("SELECT id,name FROM rooms LIMIT 1").fetchone()
-        if room:
-            if (
-                not key.is_file()
-                or not db.execute(
-                    "SELECT 1 FROM members WHERE room=? AND digest=? AND role='owner' AND revoked IS NULL",
-                    (room["id"], digest(key.read_text(encoding="ascii").strip())),
-                ).fetchone()
-            ):
-                raise Problem("Restore the matching owner.key and host data from your backup.")
-            return room["name"]
+        _recover_owner(root, db)
+        if key.is_file():
+            room = db.execute(
+                """SELECT r.name FROM rooms r JOIN members m ON m.room=r.id
+                   WHERE m.digest=? AND m.role='owner' AND m.revoked IS NULL""",
+                (digest(key.read_text(encoding="ascii").strip()),),
+            ).fetchone()
+            if room:
+                return room["name"]
+        if db.execute("SELECT 1 FROM rooms LIMIT 1").fetchone():
+            raise Problem("Restore the matching owner.key and host data from your backup.")
         if key.exists():
             raise Problem("An owner key already exists. Restore the matching host database.")
         setup = Workspace(name=name, display=display)
@@ -93,6 +160,29 @@ def _session():
 def local_binding(root: Path) -> Binding:
     url, _ = _session()
     return Binding(root, url, (_folder() / "owner.key").read_text(encoding="ascii").strip())
+
+
+class LocalOwnerAuth(httpx.Auth):
+    """Refresh a running local MCP bridge once on 401. Never follow another origin."""
+
+    def __init__(self, binding: Binding):
+        self.binding = binding
+
+    def auth_flow(self, request):
+        current = self.binding
+        if request.url.host != "127.0.0.1" or request.url.copy_with(
+            path="/", query=None
+        ) != httpx.URL(current.server + "/"):
+            raise Problem("Local owner credentials require the original loopback host.")
+        request.headers["Authorization"] = "Bearer " + current.token
+        response = yield request
+        if response.status_code == 401:
+            # Verify running.json and /health before trusting an updated owner.key.
+            refreshed = local_binding(current.root)
+            if refreshed.server == current.server and refreshed.token != current.token:
+                self.binding = refreshed
+                request.headers["Authorization"] = "Bearer " + refreshed.token
+                yield request
 
 
 def _read_tunnel(store, process, origin):
@@ -163,6 +253,10 @@ def _share(store, url, args):
 
 def run_host(args):
     root = _folder()
+    if args.rotate_owner:
+        rotate_owner(root)
+        print("Owner token changed. Run angysync --local open to sign in again.")
+        return
     if args.stop:
         _, instance = _session()
         private_write(root / "stop", instance)

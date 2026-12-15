@@ -1,6 +1,7 @@
 """Exercise projects and explicit file merges against a real server in Chromium."""
 
 import os
+import secrets
 
 import httpx
 import pytest
@@ -17,7 +18,8 @@ def publish(api, user, data, path, base=0):
     commit(api, user, uid).raise_for_status()
 
 
-def test_project_dashboard(live):  # noqa: F811
+@pytest.mark.parametrize("password_login", [False, True], ids=["member-key", "password"])
+def test_project_dashboard(live, password_login):  # noqa: F811
     url, env = live
     errors = []
     with httpx.Client(base_url=url, trust_env=False) as api, pw.sync_playwright() as p:
@@ -38,7 +40,18 @@ def test_project_dashboard(live):  # noqa: F811
         for page, user in [(a, owner), (b, guest)]:
             page.set_default_timeout(20000)
             page.on("pageerror", lambda exc: errors.append(str(exc)))
-            page.goto(url + "/#token=" + user["token"])
+            if password_login:
+                password = secrets.token_urlsafe(24)
+                credentials = {"username": user["display"], "password": password}
+                api.post(
+                    "/v1/auth/account", headers=auth(user["token"]), json=credentials
+                ).raise_for_status()
+                page.goto(url)
+                page.locator("#passwordLogin [name=username]").fill(user["display"])
+                page.locator("#passwordLogin [name=password]").fill(password)
+                page.locator("#passwordSubmit").click()
+            else:
+                page.goto(url + "/#token=" + user["token"])
             page.locator("#agentMap, #loginError:not(:empty)").wait_for()
             assert not page.locator("#loginError").inner_text(), errors
         a.locator("#projects").click()
@@ -46,7 +59,14 @@ def test_project_dashboard(live):  # noqa: F811
         a.get_by_label("Project name").fill("Team")
         a.locator("#submit").click()
         a.locator("#roomName").get_by_text("Team", exact=True).wait_for()
-        team = {"token": a.evaluate("sessionStorage.getItem('angysync.project')")}
+        if password_login:
+            directory = api.get("/v1/projects", headers=auth(owner["token"])).json()["projects"]
+            team = api.post(
+                "/v1/projects/" + directory[1]["room"] + "/open", headers=auth(owner["token"])
+            ).json()
+            assert not a.evaluate("sessionStorage.getItem('angysync.project')")
+        else:
+            team = {"token": a.evaluate("sessionStorage.getItem('angysync.project')")}
         publish(api, team, b"first\n", "notes.txt")
         code = api.post("/v1/invites", headers=auth(team["token"])).json()["invite"]
         b.locator("#menu").click()
@@ -120,9 +140,11 @@ def test_project_dashboard(live):  # noqa: F811
         a.locator(".project-row").first.click()
         a.locator("#roomName").get_by_text("Home", exact=True).wait_for()
         a.locator("#profile").click()
-        a.get_by_role("button", name="Sign out of this tab").click()
+        exit_text = "Sign out of this device" if password_login else "Sign out of this tab"
+        a.get_by_role("button", name=exit_text).click()
         a.locator("#gate").wait_for()
         assert not a.evaluate("sessionStorage.getItem('angysync.project')")
         assert not a.evaluate("sessionStorage.getItem('angysync.member')")
+        assert not a.evaluate("sessionStorage.getItem('angysync.browserProject')")
         assert not errors
         browser.close()

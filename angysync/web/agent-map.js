@@ -1,4 +1,5 @@
-import { api, post } from "./api.js";
+import { api, memberToken, post } from "./api.js";
+import { workLog } from "./activity.js";
 import { pairPanel } from "./pairing.js";
 import { $, avatar, button, commandRow, connectCommand, el, icon, modal, toast } from "./ui.js";
 import { exchangeLog, isOpen, status } from "./exchanges.js";
@@ -126,6 +127,21 @@ function guide(ctx) {
       el("p", "", "1. Check your local workspace from the project folder."),
       commandRow("angysync --local map"),
     );
+  } else if (!memberToken()) {
+    fields.append(
+      el(
+        "p",
+        "",
+        "Copy the one-time setup above and run it in your project. To use a paired task over MCP, set this stdio command in your coding client.",
+      ),
+      commandRow("angysync agent mcp"),
+      el(
+        "p",
+        "small",
+        "Use workspace_status.paired_job and report_progress. Check agent_inbox before edits. Keep your password and member token private.",
+      ),
+    );
+    return;
   } else {
     fields.append(
       el("p", "", "1. Install the CLI with uv and Git if needed."),
@@ -149,14 +165,33 @@ function guide(ctx) {
     el(
       "p",
       "",
-      "Ask your agent to call start_job, check agent_inbox and use ask_agent or answer_agent to coordinate work. Finish with finish_job.",
+      "Ask your agent to call start_job, publish milestones with report_progress, and check agent_inbox. Use ask_agent and answer_agent to coordinate. Finish with finish_job.",
     ),
     el(
       "p",
       "small",
-      "Active bridges automatically exchange published plans. ANGYSYNC_DEVICE sets a public device nickname. Keep tokens out of prompts.",
+      "Active bridges exchange public plans. Set ANGYSYNC_DEVICE to a public nickname. Never paste a member token into a chat.",
     ),
   );
+  if (local) {
+    const recovery = el("details", "owner-access");
+    recovery.append(
+      el("summary", "", "Replace a shared owner token"),
+      el(
+        "p",
+        "",
+        "Run these commands on this computer if the owner token was exposed. The first signs out tabs using the old token. The second reopens your workspace.",
+      ),
+      commandRow("angysync host --rotate-owner"),
+      commandRow("angysync --local open"),
+      el(
+        "p",
+        "small",
+        "Other members keep their access. Review connected tasks on the map and disconnect any you don’t recognize.",
+      ),
+    );
+    container.append(recovery);
+  }
 }
 
 export function agentMap(ctx, work) {
@@ -168,6 +203,7 @@ export function agentMap(ctx, work) {
     links = [],
     frame;
   const log = exchangeLog(ctx, select);
+  const history = workLog(ctx, log);
   function redraw() {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => draw(canvas, rows, links, current, peer, log.open));
@@ -258,7 +294,8 @@ export function agentMap(ctx, work) {
     fields.append(el("p", "", reserved.length ? "Reserved files" : "No files reserved"));
     for (const path of reserved) fields.append(el("code", "map-file", path));
     fields.append(
-      button("Exchanges", () => log.history(job.id)),
+      button("Work log", () => history(job)),
+      button("Exchanges", () => log.history(job.id, job.seq)),
       button("Active work", () => {
         $("modal").close();
         navigate("work");

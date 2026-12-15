@@ -47,6 +47,11 @@ def parser() -> argparse.ArgumentParser:
     host.add_argument("--quota-gib", type=int, default=5, help="Storage limit, 0 disables uploads")
     control = host.add_mutually_exclusive_group()
     control.add_argument(
+        "--rotate-owner",
+        action="store_true",
+        help="Invalidate the owner token and save a new one privately on this PC",
+    )
+    control.add_argument(
         "--share", action="store_true", help="Start a temporary HTTPS link with cloudflared"
     )
     control.add_argument(
@@ -142,10 +147,39 @@ def parser() -> argparse.ArgumentParser:
     answer.add_argument("job")
     answer.add_argument("question", type=int)
     answer.add_argument("text")
-    exchanges = command("exchanges", "Read public agent questions and replies")
-    exchanges.add_argument("--job")
-    exchanges.add_argument("--before", type=int)
-    exchanges.add_argument("--pending", action="store_true")
+    update = command("plan", "Publish a short progress update for your active task")
+    update.add_argument("job")
+    update.add_argument("text")
+    update.add_argument("--mode")
+    update.add_argument("--model")
+    for as_agent in (False, True):
+        for name, description in [
+            ("activity", "Read published milestones, including finished tasks"),
+            ("exchanges", "Search public questions and replies"),
+            ("continue", "Pick up a closed question or resend it to the same member"),
+        ]:
+            cmd = (
+                actions.add_parser(name, help=description)
+                if as_agent
+                else command(name, description)
+            )
+            if name == "continue":
+                if not as_agent:
+                    cmd.add_argument("job")
+                cmd.add_argument("question", type=int)
+                cmd.add_argument("--to", help="Resend to this active task ID or number")
+            else:
+                cmd.add_argument("--job", help="Task ID or number, including a finished task")
+                cmd.add_argument("--before", type=int)
+                cmd.add_argument("--search", default="")
+                if name == "exchanges":
+                    filters = cmd.add_mutually_exclusive_group()
+                    filters.add_argument("--pending", action="store_true")
+                    filters.add_argument("--unresolved", action="store_true")
+                else:
+                    cmd.add_argument(
+                        "--view", choices=("updates", "finished", "mine"), default="updates"
+                    )
     claim = command("claim", "Reserve paths for a job. Exit code 3 if any path is busy.")
     claim.add_argument("job")
     claim.add_argument("paths", nargs="+")
@@ -259,21 +293,32 @@ def watch(client: Client, job: str):
         time.sleep(2)
 
 
+def active_job(client: Client, value: str) -> str:
+    if value.isascii() and value.isdecimal() and len(value) < 24:
+        job = next((j for j in client.get("/state")["jobs"] if j["seq"] == int(value)), None)
+        if not job:
+            raise Problem("No active task with that number. Check workspace status.")
+        return job["id"]
+    return safe_id(value)
+
+
+def history(client: Client, action: str, args):
+    params = {"job": args.job, "before": args.before, "q": args.search}
+    if action == "exchanges":
+        params.update(pending=args.pending, unresolved=args.unresolved)
+    else:
+        params["view"] = args.view
+    return client.get("/" + action, **params)
+
+
 def run(args, client: Client, root: Path):
     from .chat import chat, state_lines
 
     action = args.action
-
-    def job_id(value):
-        if value.isascii() and value.isdecimal() and len(value) < 24:
-            job = next((j for j in client.get("/state")["jobs"] if j["seq"] == int(value)), None)
-            if not job:
-                raise Problem("No active task with that number. Check angysync map.")
-            return job["id"]
-        return safe_id(value)
-
+    if action in ("activity", "exchanges"):
+        return output(history(client, action, args))
     if getattr(args, "job", None):
-        args.job = job_id(args.job)
+        args.job = active_job(client, args.job)
     if action == "map":
         from .board import show_map
 
@@ -324,7 +369,11 @@ def run(args, client: Client, root: Path):
         else:
             output(row)
     elif action == "ask":
-        output(client.post(f"/jobs/{args.job}/ask", to=job_id(args.to), text=args.text, via="cli"))
+        output(
+            client.post(
+                f"/jobs/{args.job}/ask", to=active_job(client, args.to), text=args.text, via="cli"
+            )
+        )
     elif action == "receive":
         output(client.post(f"/jobs/{safe_id(args.job)}/receive"))
     elif action == "answer":
@@ -336,8 +385,25 @@ def run(args, client: Client, root: Path):
                 via="cli",
             )
         )
-    elif action == "exchanges":
-        output(client.get("/exchanges", job=args.job, before=args.before, pending=args.pending))
+    elif action == "plan":
+        output(
+            client.post(
+                f"/jobs/{args.job}/plan",
+                role="Working",
+                title=args.text,
+                mode=args.mode,
+                model=args.model,
+            )
+        )
+    elif action == "continue":
+        output(
+            client.post(
+                f"/jobs/{args.job}/continue",
+                question=args.question,
+                to=active_job(client, args.to) if args.to else None,
+                via="cli",
+            )
+        )
     elif action == "claim":
         paths = [local_path(client.binding.root, name, root) for name in args.paths]
         result = client.post(
@@ -469,6 +535,10 @@ def main(argv=None):
             print("Local login removed. The token is still valid until revoked by the owner.")
             return 0
         with closing(Client(binding)) as client:
+            if args.local and args.action == "mcp":
+                from .host import LocalOwnerAuth
+
+                client.http.auth = LocalOwnerAuth(binding)
             return run(args, client, root)
     except (Problem, ValueError, OSError, EOFError) as exc:
         print(f"AngySync: {exc}", file=sys.stderr)

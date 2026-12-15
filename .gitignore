@@ -13,6 +13,7 @@ angysync-data/
 private-data/
 operator.key
 owner.key
+owner.pending
 tunnel.token
 cloudflare-tunnel.json
 dist/

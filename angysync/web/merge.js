@@ -1,4 +1,4 @@
-import { api, memberToken, request } from "./api.js";
+import { api, currentAccess, projectAccess, request } from "./api.js";
 import { openProject, projectList } from "./projects.js";
 import { publishFile } from "./transfers.js";
 import { $, button, bytes, el, field, modal } from "./ui.js";
@@ -60,7 +60,7 @@ async function suggest(current, incoming, before, after, token) {
     return page.files.filter((v) => v.version <= file.version);
   };
   const [ours, theirs] = await Promise.all([
-    history(current, memberToken()),
+    history(current, currentAccess()),
     history(incoming, token),
   ]);
   const common = ours.find((v) => theirs.some((t) => v.sha256 === t.sha256));
@@ -68,7 +68,7 @@ async function suggest(current, incoming, before, after, token) {
   const note = "Based on matching content in destination v" + common.version + ". ";
   if (common.sha256 === current.sha256)
     return { text: after, note: note + "Review the incoming changes below." };
-  const ancestor = await preview(remoteFile(common, memberToken()));
+  const ancestor = await preview(remoteFile(common, currentAccess()));
   if (ancestor === null) return null;
   const lines = (text) => text.replace(/\r\n?/g, "\n").split("\n");
   const base = lines(ancestor);
@@ -107,7 +107,7 @@ export async function mergeDialog(state, refresh) {
     if (current && current.sha256 === incoming.sha256)
       throw Error("The destination already contains this exact file. Choose another path.");
     const [before, after] = await Promise.all([
-      current ? preview(remoteFile(current, memberToken())) : null,
+      current ? preview(remoteFile(current, currentAccess())) : null,
       preview(incoming),
     ]);
     const proposal =
@@ -163,7 +163,7 @@ export async function mergeDialog(state, refresh) {
     }
     if (!room) return;
     try {
-      const key = room === state.room.id ? memberToken() : (await openProject(room)).token;
+      const key = room === state.room.id ? currentAccess() : projectAccess(await openProject(room));
       const { files } = await api("/files?limit=100&skip=" + items.length, "GET", null, key);
       if (seq !== sequence || !source.isConnected) return;
       token = key;

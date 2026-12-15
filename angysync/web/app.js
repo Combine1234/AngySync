@@ -1,4 +1,13 @@
-import { accountToken, api, memberToken, post, saveToken, signOut, takeInvitation } from "./api.js";
+import {
+  accountToken,
+  api,
+  currentAccess,
+  memberToken,
+  post,
+  saveToken,
+  takeInvitation,
+} from "./api.js";
+import { account, signInForm } from "./accounts.js";
 import { projectMenu, joinProject, inviteCode } from "./projects.js";
 import { mergeDialog } from "./merge.js";
 import {
@@ -18,7 +27,6 @@ import {
 import { download, history, uploadDialog } from "./transfers.js";
 import { heartbeat, workDialogs } from "./work.js";
 import { agentMap } from "./agent-map.js";
-import { pairPanel } from "./pairing.js";
 
 let state,
   inbox,
@@ -34,7 +42,15 @@ let mode = "login",
 const unread = new Map();
 const member = (id) =>
   state.members.find((m) => m.id === id) || { id, display: "Former member", color: 0 };
-const context = { getState: () => state, member, refresh, navigate };
+const context = {
+  getState: () => state,
+  member,
+  refresh,
+  navigate,
+  get localHost() {
+    return this.hostOnDevice && currentAccess() === accountToken();
+  },
+};
 const work = workDialogs(context);
 const map = agentMap(context, work);
 const browse = () => navigate("files");
@@ -66,6 +82,7 @@ const labels = {
   ],
 };
 $("host").textContent = location.host;
+const signIn = signInForm(enter);
 $("guide").onclick = () => {
   const fields = modal("CLI guide", "", null);
   for (const [command, description] of [
@@ -121,6 +138,7 @@ document.querySelectorAll("[data-mode]").forEach(
       $("keyHelp").textContent = help;
       $("loginError").textContent = "";
       $("connect").textContent = action;
+      signIn.choose(mode);
     }),
 );
 $("login").onsubmit = async (event) => {
@@ -140,7 +158,7 @@ $("login").onsubmit = async (event) => {
     saveToken(token);
     $("login").reset();
     await enter();
-    if (mode !== "login") account(true, true);
+    if (mode !== "login") account(context, true);
   } catch (error) {
     $("loginError").textContent = error.message;
   } finally {
@@ -186,39 +204,12 @@ $("allFiles").onclick = browse;
 $("start").onclick = () => work.start();
 $("share").onclick = upload;
 $("attach").onclick = upload;
-$("profile").onclick = () => account(false);
+$("profile").onclick = () => account(context);
 $("projects").onclick = () => {
   menu(false);
   projectMenu(state);
 };
 $("merge").onclick = () => mergeDialog(state, refresh);
-
-function account(first, joined = false) {
-  const fields = modal(
-    joined ? "Connect your agent" : first ? "Save your member token" : "Account and connection",
-    "",
-    null,
-  );
-  if (joined) pairPanel(context, fields);
-  fields.append(
-    el("p", "", member(state.me).display + " · " + state.room.name),
-    el(
-      "p",
-      "",
-      "Save your private token before closing this tab. Returning members sign in with their token. To use the CLI, open Connect agent.",
-    ),
-  );
-  if (first) {
-    if (accountToken() !== memberToken())
-      fields.append(el("p", "small", "This token opens this project only. Use your original sign-in token to return to your project list."));
-    copyField("Private member token", memberToken());
-  }
-  else fields.append(button("Reveal my token", () => account(true)));
-  fields.append(
-    el("p", "mono", location.origin),
-    button("Sign out of this tab", signOut, "danger"),
-  );
-}
 $("invite").onclick = async () => {
   $("invite").disabled = true;
   try {
@@ -229,7 +220,9 @@ $("invite").onclick = async () => {
       el(
         "p",
         "",
-        "Invite someone to “" + state.room.name + "”. They can use Projects → Join project or open this link. It works once and expires in one hour.",
+        "Invite someone to “" +
+          state.room.name +
+          "”. They can use Projects → Join project or open this link. It works once and expires in one hour.",
       ),
       el("p", "mono", origin),
     );
@@ -620,13 +613,12 @@ async function enter() {
 function openInvitation() {
   const invitation = takeInvitation();
   if (!invitation) return;
-  if (memberToken()) return joinProject(invitation);
+  if (memberToken() || state) return joinProject(invitation, state ? member(state.me).display : "");
   document.querySelector('[data-mode="join"]').click();
   $("login").elements.key.value = invitation;
   $("login").elements.display.focus();
 }
 window.addEventListener("hashchange", openInvitation);
-openInvitation();
 if (!memberToken() || location.hostname === "127.0.0.1")
   fetch("/health", { cache: "no-store", redirect: "error" })
     .then((r) => r.json())
@@ -634,11 +626,13 @@ if (!memberToken() || location.hostname === "127.0.0.1")
       if (!health.instance) return;
       document.querySelector('[data-mode="create"]').hidden = true;
       if (location.hostname === "127.0.0.1") {
-        context.localHost = accountToken() === memberToken();
+        context.hostOnDevice = true;
         document.querySelector("#commandStep > p").textContent =
           "Hosting on this computer? Open the owner dashboard";
         document.querySelector("#commandStep code").textContent = "angysync --local open";
       }
     })
     .catch(() => {});
-if (memberToken()) enter().catch((e) => ($("loginError").textContent = e.message));
+(memberToken() ? enter() : signIn.restore())
+  .then(openInvitation)
+  .catch((e) => ($("passwordError").textContent = e.message));

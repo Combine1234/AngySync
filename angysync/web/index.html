@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="/app.css" />
     <link rel="stylesheet" href="/agent-map.css" />
     <link rel="stylesheet" href="/projects.css" />
+    <link rel="stylesheet" href="/accounts.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -50,8 +51,41 @@
         </div>
         <div class="entry">
           <h1 id="entryTitle">Open your workspace</h1>
-          <p class="sub" id="entryInfo">Sign in with your private member token.</p>
-          <div id="commandStep" class="step">
+          <p class="sub" id="entryInfo">Sign in to return to your tasks, files and history.</p>
+          <form id="passwordLogin" class="sign-in-box" method="post">
+            <label
+              >Username
+              <input
+                name="username"
+                autocomplete="username"
+                spellcheck="false"
+                autocapitalize="none"
+                required
+                maxlength="128"
+                placeholder="Your username"
+              />
+            </label>
+            <label
+              >Password
+              <input
+                name="password"
+                type="password"
+                required
+                autocomplete="current-password"
+                maxlength="256"
+                placeholder="Your password"
+              />
+            </label>
+            <p id="passwordError" class="error" role="alert"></p>
+            <button type="submit" id="passwordSubmit" class="primary">
+              <i data-icon="login"></i>Sign in
+            </button>
+            <p class="small">
+              <i data-icon="terminal"></i>First time here? Join with an invite, then set up sign-in
+              from your profile.
+            </p>
+          </form>
+          <div id="commandStep" class="step" hidden>
             <p>Run in your connected project folder</p>
             <div class="terminal">
               <div class="window-bar" aria-hidden="true"><span class="dots"></span>Terminal</div>
@@ -69,7 +103,7 @@
               </div>
             </div>
           </div>
-          <form id="login" class="step">
+          <form id="login" class="step" method="post" hidden>
             <label id="workspaceField" hidden
               >Workspace name<input name="room" maxlength="64" placeholder="Design studio"
             /></label>
@@ -96,7 +130,10 @@
             <p id="loginError" class="error" role="alert"></p>
             <button type="submit" class="primary" id="connect">Open workspace</button>
           </form>
-          <button class="text" id="otherMode" type="button">Join with an invite</button>
+          <div class="sign-options">
+            <button class="text" id="otherMode" type="button">Join with an invite</button>
+            <button class="text" id="tokenMode" type="button">Use a member token</button>
+          </div>
         </div>
       </div>
     </section>

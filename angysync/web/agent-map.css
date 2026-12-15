@@ -49,6 +49,25 @@
   letter-spacing: -0.035em;
   gap: 10px;
 }
+.map-head > div > h2 {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.work-log-button {
+  margin-left: 14px;
+  font-size: 13px;
+  gap: 6px;
+  color: var(--muted);
+  vertical-align: middle;
+  min-height: 30px;
+}
+.work-log-button:hover {
+  color: var(--signal);
+}
+.work-log-button .icon {
+  width: 15px;
+  height: 15px;
+}
 #roster {
   color: var(--muted);
   font-size: 13px;
@@ -559,6 +578,106 @@
 .exchange-history {
   margin-top: 15px;
 }
+.history-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.history-filters label {
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+}
+.history-filters :is(input, select) {
+  height: 40px;
+  padding: 7px 10px;
+  text-overflow: ellipsis;
+}
+.exchange-link {
+  margin-top: 12px;
+}
+.work-timeline {
+  margin-top: 22px;
+}
+.work-update {
+  --marker: #c09aff;
+  position: relative;
+  padding: 0 0 20px 22px;
+  overflow-wrap: anywhere;
+}
+.work-update.started {
+  --marker: var(--link);
+}
+.work-update.finished {
+  --marker: var(--green);
+}
+.work-update.snapshot {
+  --marker: var(--muted);
+}
+.work-update::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--marker);
+}
+.work-update:has(+ .work-update)::after {
+  content: "";
+  position: absolute;
+  left: 5.5px;
+  top: 18px;
+  bottom: 0;
+  width: 1px;
+  background: #393640;
+}
+.work-meta,
+.work-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.work-meta {
+  justify-content: space-between;
+  color: var(--marker);
+  font: 12px/1.5 var(--mono);
+}
+.work-meta time {
+  font: 12px/1.5 var(--ui);
+  color: var(--muted);
+}
+.work-owner,
+.work-origin {
+  display: block;
+}
+.work-owner {
+  margin: 6px 0 2px;
+  font-size: 14px;
+}
+.work-origin {
+  color: var(--muted);
+  font-size: 12px;
+}
+#fields .work-title {
+  margin: 5px 0 2px;
+  color: #dedee5;
+  font-size: 14px;
+}
+.work-links button {
+  min-height: 28px;
+  font-size: 12px;
+}
+@media (max-width: 450px) {
+  .history-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .work-links button {
+    min-height: 36px;
+  }
+}
 .exchange-row.compact {
   padding: 13px 2px;
   gap: 5px;
@@ -652,6 +771,16 @@
 #fields .pair-panel [role="status"] {
   color: #83e6be;
 }
+.owner-access {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+#fields .pair-safety {
+  color: var(--ink);
+  font-size: 13px;
+}
+.owner-access summary,
 .manual-mcp summary {
   font-size: 14px;
   cursor: pointer;

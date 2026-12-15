@@ -1,0 +1,244 @@
+import { accountToken, api, post, memberToken, useBrowserSession, signOut } from "./api.js";
+import { $, button, copyField, el, field, icon, modal, toast } from "./ui.js";
+import { pairPanel } from "./pairing.js";
+
+function readyForPassword() {
+  if (!window.isSecureContext)
+    throw Error("Use the HTTPS workspace address or open it on localhost.");
+}
+
+export function signInForm(enter) {
+  const form = $("passwordLogin");
+  const error = $("passwordError");
+  const submit = $("passwordSubmit");
+  const toggle = $("tokenMode");
+  let version = 0;
+  function choose(mode, token = false) {
+    version++;
+    const login = mode === "login";
+    form.hidden = !login || token;
+    toggle.hidden = !login;
+    toggle.textContent = token ? "Use username and password" : "Use a member token";
+    $("commandStep").hidden = !login || !token;
+    $("login").hidden = login && !token;
+    error.textContent = "";
+    form.reset();
+    if (login) {
+      $("login").elements.key.value = "";
+      $("loginError").textContent = "";
+      $("entryTitle").textContent = token ? "Use a member token" : "Open your workspace";
+      $("entryInfo").textContent = token
+        ? "Use your private key from a connected folder."
+        : "Sign in to return to your tasks, files and history.";
+    }
+  }
+  toggle.onclick = () => {
+    choose("login", !form.hidden);
+    (form.hidden ? $("login").elements.key : form.elements.username).focus();
+  };
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    ++version;
+    error.textContent = "";
+    submit.disabled = true;
+    try {
+      readyForPassword();
+      const result = await api(
+        "/auth/login",
+        "POST",
+        {
+          username: form.elements.username.value.trim(),
+          password: form.elements.password.value,
+        },
+        "",
+      );
+      form.reset();
+      useBrowserSession(result.member);
+      await enter();
+    } catch (e) {
+      error.textContent = e.message;
+      form.elements.password.value = "";
+      form.elements.password.focus();
+    } finally {
+      submit.disabled = false;
+    }
+  };
+  async function restore() {
+    const attempt = version;
+    if (form.hidden || memberToken() || sessionStorage.getItem("angysync.signedOut")) return;
+    const session = await api("/auth/session", "GET", null, "").catch(() => null);
+    if (!session?.browser || attempt !== version || memberToken() || form.hidden) return;
+    useBrowserSession(session.member);
+    await enter();
+  }
+  choose("login");
+  return { choose, restore };
+}
+
+function accountForm(ctx, username) {
+  const changing = Boolean(username);
+  const display = ctx.member(ctx.getState().me).display;
+  const fields = modal(
+    changing ? "Change password" : "Set up sign-in",
+    changing ? "Change password" : "Save sign-in",
+    async () => {
+      readyForPassword();
+      if (password.value !== repeat.value) throw Error("The new passwords do not match.");
+      if ([...password.value].length < 15) throw Error("Use at least 15 characters.");
+      if (changing) {
+        await post("/auth/password", { current: current.value, password: password.value });
+        if (!memberToken()) return signOut(false);
+        toast("Password changed. Other password sessions have ended.");
+      } else {
+        const result = await post("/auth/account", {
+          username: name.value.trim(),
+          password: password.value,
+        });
+        toast("Sign-in saved for " + result.username + ". You can now sign in on another device.");
+      }
+    },
+  );
+  fields.append(
+    el(
+      "p",
+      "",
+      changing
+        ? "Changing your password signs you out of all password sessions. Your tasks and files stay here."
+        : "Keep your current membership, work log and files when you sign in on another device.",
+    ),
+  );
+  const name = field("Username", "text", {
+    name: "username",
+    autoCapitalize: "none",
+    autocomplete: "username",
+    spellcheck: false,
+    value:
+      username ||
+      display
+        .normalize("NFKC")
+        .replace(/[^\p{L}\p{M}\p{N}_.-]+/gu, "-")
+        .slice(0, 48),
+    required: true,
+    readOnly: changing,
+    minLength: 3,
+    maxLength: 48,
+  });
+  if (!changing)
+    fields.append(el("p", "small", "Use 3–48 letters, numbers, dots, underscores or hyphens."));
+  const current = changing
+    ? field("Current password", "password", {
+        name: "current",
+        autocomplete: "current-password",
+        required: true,
+        maxLength: 256,
+      })
+    : null;
+  const options = { required: true, autocomplete: "new-password", minLength: 15, maxLength: 256 };
+  const password = field("New password", "password", { ...options, name: "password" });
+  fields.append(el("p", "small", "Use at least 15 characters. Spaces are welcome."));
+  const repeat = field("Confirm password", "password", { ...options, name: "repeat" });
+  (changing ? current : name).focus();
+}
+
+export function account(ctx, joined = false) {
+  const state = ctx.getState();
+  const fields = modal(
+    joined ? "Welcome to " + state.room.name : "Account and connection",
+    "",
+    null,
+  );
+  const token = memberToken();
+  const profile = el("section", "sign-profile");
+  const title = el(
+    "strong",
+    "account-identity",
+    ctx.member(state.me).display + " · " + state.room.name,
+  );
+  const accountInfo = el("div", "account-info");
+  accountInfo.append(el("p", "small", "Checking sign-in…"));
+  profile.append(title, accountInfo);
+  fields.append(profile);
+  api("/auth/session")
+    .then((data) => {
+      if (!profile.isConnected) return;
+      accountInfo.replaceChildren();
+      if (data.username) {
+        accountInfo.append(
+          el(
+            "p",
+            "small",
+            "@" +
+              data.username +
+              " · " +
+              data.devices +
+              (data.devices === 1 ? " browser session" : " browser sessions"),
+          ),
+          button("Change password", () => accountForm(ctx, data.username)),
+        );
+        if (data.devices)
+          accountInfo.append(
+            button(
+              "Sign out all devices",
+              () => {
+                const confirm = modal("Sign out all devices?", "Sign out all devices", async () => {
+                  await post("/auth/logout-all");
+                  if (!token) return signOut(false);
+                  toast("All password sessions have ended.");
+                });
+                confirm.append(
+                  el(
+                    "p",
+                    "",
+                    "This ends your password sessions on every device. CLI access and linked agents stay connected.",
+                  ),
+                );
+              },
+              "danger",
+            ),
+          );
+      } else {
+        accountInfo.append(
+          el(
+            "p",
+            "small",
+            "Save a username and password to return on any device. Keep your membership and work history.",
+          ),
+          button("Set up sign-in", () => accountForm(ctx, null), "primary"),
+        );
+      }
+    })
+    .catch((e) => {
+      if (profile.isConnected) accountInfo.replaceChildren(el("p", "error", e.message));
+    });
+  if (joined) pairPanel(ctx, fields);
+  if (token) {
+    const reveal = button(
+      "Show private member token",
+      () => {
+        const secrets = modal("Private member token", "", null);
+        secrets.append(
+          el(
+            "p",
+            "",
+            token === accountToken()
+              ? "This key opens your workspace. Save it privately. For a coding agent, use Connect agent instead."
+              : "This key opens this project only. Use your original account to return to your project list.",
+          ),
+        );
+        copyField("Private member token", token);
+      },
+      "text",
+    );
+    fields.append(reveal);
+  }
+  const exit = button(
+    token ? "Sign out of this tab" : "Sign out of this device",
+    () => signOut(),
+    "danger",
+  );
+  exit.prepend(icon("login"));
+  const actions = el("div", "account-exit");
+  actions.append(el("span", "small mono", location.host), exit);
+  fields.append(actions);
+}

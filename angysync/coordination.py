@@ -3,15 +3,15 @@
 import re
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import AfterValidator, Field, field_validator
 
-from .paths import clean_text, key, portable
+from .paths import key, portable, public_text
 from .room import Body, Name
 from .store import LEASE_SECONDS, Auth, Session, new_id
 
 router = APIRouter(prefix="/v1", tags=["Coordination"])
-Title = Annotated[str, Field(min_length=1, max_length=240), AfterValidator(clean_text)]
+Title = Annotated[str, Field(min_length=1, max_length=240), AfterValidator(public_text)]
 Relative = Annotated[str, AfterValidator(portable)]
 
 
@@ -59,6 +59,76 @@ class Accept(Body):
     checked: Literal[True]
 
 
+def _record_update(s: Session, job: str, kind: str):
+    """Keep a snapshot of public labels alongside each distinct published plan."""
+    s.db.execute(
+        """INSERT INTO job_updates(room,job,kind,title,source,device,model,mode,created)
+           SELECT j.room,j.id,?,j.title,o.source,o.device,o.model,o.mode,?
+           FROM jobs j LEFT JOIN job_origins o ON o.job=j.id
+           LEFT JOIN job_updates u ON u.id=(
+               SELECT max(id) FROM job_updates WHERE job=j.id
+           )
+           WHERE j.room=? AND j.id=? AND (
+               u.id IS NULL OR u.title IS NOT j.title OR u.source IS NOT o.source
+               OR u.model IS NOT o.model OR u.mode IS NOT o.mode OR u.device IS NOT o.device
+           )""",
+        (kind, s.now, s.room, job),
+    )
+
+
+@router.get("/activity")
+def activity(
+    access: Auth,
+    job: str | None = Query(None, min_length=1, max_length=64),
+    view: Literal["updates", "finished", "mine"] = "updates",
+    q: str = Query("", max_length=120),
+    before: int | None = Query(None, gt=0, le=2**63 - 1),
+    limit: int = Query(30, ge=1, le=100),
+):
+    """Published work history, including finished jobs. Accept a job ID or task number."""
+    with access.session() as s:
+        filters = ["u.room=?"]
+        values = [s.room]
+        if view != "updates":
+            filters.append("u.id=(SELECT max(id) FROM job_updates WHERE job=j.id)")
+        if view == "finished":
+            filters.append("j.ended IS NOT NULL")
+        if view == "mine":
+            filters.append("j.member=?")
+            values.append(s.member)
+        if job:
+            if job.isascii() and job.isdigit() and len(job) < 20:
+                filters.append("j.seq=?")
+            else:
+                filters.append("u.job=?")
+            values.append(job)
+        if before is not None:
+            filters.append("u.id<?")
+            values.append(before)
+        if re.fullmatch(r"#[0-9]{1,19}", q.strip()):
+            filters.append("j.seq=?")
+            values.append(q.strip()[1:])
+        elif q.strip():
+            filters.append(
+                """instr(lower(u.title||' '||m.display||' '||j.agent||' '||coalesce(u.device,'')
+                    ||' '||coalesce(u.model,'')||' '||coalesce(u.mode,'')), lower(?))>0"""
+            )
+            values.append(q.strip())
+        rows = s.db.execute(
+            """SELECT u.id,u.job,u.kind,u.created,u.title,u.source,u.device,u.model,u.mode,
+                      j.seq,j.agent,j.member,j.ended,m.display
+               FROM job_updates u JOIN jobs j ON j.id=u.job AND j.room=u.room
+               JOIN members m ON m.id=j.member AND m.room=j.room WHERE """
+            + " AND ".join(filters)
+            + " ORDER BY u.id DESC LIMIT ?",
+            (*values, limit + 1),
+        ).fetchall()
+        return {
+            "updates": [dict(row) for row in rows[:limit]],
+            "before": rows[limit - 1]["id"] if len(rows) > limit else None,
+        }
+
+
 def begin(s: Session, body: Job) -> dict:
     if body.ref:
         row = s.db.execute(
@@ -83,6 +153,7 @@ def begin(s: Session, body: Job) -> dict:
             "INSERT INTO job_origins(job,source,device,model,mode) VALUES(?,?,?,?,?)",
             (job, body.source, body.device, body.model, body.mode),
         )
+    _record_update(s, job, "started")
     return {"id": job, "seq": seq}
 
 
@@ -107,6 +178,7 @@ def plan(job_id: str, body: Plan, access: Auth):
                 (job_id, body.mode, body.model),
             )
         s.db.execute("UPDATE jobs SET title=?,last_seen=? WHERE id=?", (title, s.now, job_id))
+        _record_update(s, job_id, "progress")
         return {"id": job_id, "seq": job["seq"], "title": title}
 
 

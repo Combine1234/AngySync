@@ -1,4 +1,4 @@
-import { accountToken, api, switchProject } from "./api.js";
+import { accountToken, api, projectAccess, switchProject } from "./api.js";
 import { $, button, el, field, icon, modal } from "./ui.js";
 
 export const projectList = async () =>
@@ -31,7 +31,7 @@ function createProject(display) {
   const fields = modal("Create project", "Create project", async () => {
     if (!canSwitch()) return false;
     const result = await api("/projects", "POST", { name: name.value.trim() }, accountToken());
-    switchProject(result.token);
+    switchProject(projectAccess(result));
   });
   fields.append(
     el("p", "", "You’ll own this project as " + display + ". Invite teammates after creating it."),
@@ -56,7 +56,7 @@ export function joinProject(invitation = "", display = "") {
       },
       accountToken(),
     );
-    switchProject(result.token);
+    switchProject(projectAccess(result));
   });
   fields.append(
     el(
@@ -108,7 +108,8 @@ export async function projectMenu(state) {
       const row = button(
         "",
         async () => {
-          if (!current && canSwitch()) switchProject((await openProject(project.room)).token);
+          if (!current && canSwitch())
+            switchProject(projectAccess(await openProject(project.room)));
           else if (current) $("modal").close();
         },
         "project-row",
@@ -138,7 +139,7 @@ export async function projectMenu(state) {
       el(
         "p",
         "small",
-        "Sign in with your original token to see this list again. Switching pauses browser task renewals in the project you leave.",
+        "Return with the same account or original member token. Switching pauses browser task renewals in the project you leave.",
       ),
     );
   } catch (error) {

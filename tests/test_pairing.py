@@ -143,14 +143,26 @@ def test_pair_cli(live, tmp_path):  # noqa: F811
         status = json.loads(command(root, env, "agent", "status"))
         assert status["role"] == "agent" and status["jobs"][0]["agent"] == "Codex"
         command(root, env, "agent", "plan", "Build API", "--mode", "Build")
+        work = json.loads(command(root, env, "agent", "activity", "--search", "API"))
+        assert work["updates"][0]["mode"] == "Build"
         command(root, env, "agent", "claim", "api.py")
         peer = owner.post("/jobs", title="UI", agent="Gemini")
         sent = json.loads(command(root, env, "agent", "ask", str(peer["seq"]), "Ready?"))
         owner.post("/jobs/" + peer["id"] + "/answer", question=sent["id"], text="Yes")
         assert "Yes" in command(root, env, "agent", "receive")
+        assert "Ready?" in command(root, env, "agent", "exchanges", "--search", "Yes")
+        pending = owner.post("/jobs/" + peer["id"] + "/ask", to=status["paired_job"], text="Next?")
         command(root, env, "agent", "finish")
         assert not owner.get("/state")["leases"]
         command(root, env, "agent", "status", code=1)
+        new_link = owner.post("/agent-links")["code"]
+        command(root, env, "pair", url + "/connect/claude#" + new_link)
+        available = json.loads(command(root, env, "agent", "receive"))["available"]
+        assert available[0]["id"] == pending["id"]
+        resumed = json.loads(command(root, env, "agent", "continue", str(pending["id"])))
+        command(root, env, "agent", "answer", str(resumed["id"]), "Done")
+        assert owner.get("/exchanges", question=resumed["id"])["exchanges"][0]["answer"] == "Done"
+        command(root, env, "agent", "finish")
     finally:
         owner.close()
         admin.close()

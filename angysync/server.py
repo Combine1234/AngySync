@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, coordination, exchanges, files, pairing, projects, room
+from . import __version__, accounts, coordination, exchanges, files, pairing, projects, room
 from .store import CHUNK_BYTES, DEFAULT_QUOTA, Store
 
 
@@ -56,6 +56,7 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
 
     app.include_router(room.router)
     app.include_router(projects.router)
+    app.include_router(accounts.router)
     app.include_router(coordination.router)
     app.include_router(exchanges.router)
     app.include_router(pairing.router)

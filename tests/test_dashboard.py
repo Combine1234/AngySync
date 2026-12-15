@@ -45,6 +45,8 @@ def test_private_host_owner_and_guest(tmp_path):
         owner.locator("#connectAgent").click()
         owner.locator(".manual-mcp summary").click()
         assert "angysync --local mcp" in owner.locator("#fields").inner_text()
+        owner.locator(".owner-access summary").click()
+        assert "angysync host --rotate-owner" in owner.locator("#fields").inner_text()
         assert token not in owner.locator("#fields").inner_text()
         owner.locator("#close").click()
         guest.goto(command(tmp_path, env, "--local", "invite", "--link"))
@@ -53,6 +55,8 @@ def test_private_host_owner_and_guest(tmp_path):
         assert "#" not in guest.url
         guest.locator('[name="display"]').fill("Guest")
         guest.locator("#connect").click()
+        guest.get_by_role("button", name="Set up sign-in").wait_for()
+        assert not guest.locator("#fields input[readonly]").count()
         guest.get_by_role("button", name="Copy for Codex").click()
         guest.locator(".pair-panel [role=status]").get_by_text("Copied.", exact=False).wait_for()
         prompt = guest.evaluate("window.copied")
@@ -120,6 +124,8 @@ def test_terminal_entry_and_sidebar(live):  # noqa: F811
         assert page.evaluate("""document.fonts.check('600 23px "Pixelify Sans"')""")
         assert url + "/vendor/pixelify-sans-latin.woff2" in requests
         assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(0, 0, 0)"
+        assert page.locator("#passwordLogin").is_visible()
+        page.locator("#tokenMode").click()
         page.locator('[name="key"]').fill("not-a-real-credential")
         page.locator("#copyCommand").click()
         assert page.evaluate("window.copiedCommand") == "angysync token"
@@ -132,6 +138,8 @@ def test_terminal_entry_and_sidebar(live):  # noqa: F811
         assert page.locator("#commandStep").is_hidden()
         assert page.locator("#displayField").is_visible()
         page.locator("#otherMode").click()
+        assert page.locator("#passwordLogin").is_visible()
+        page.locator("#tokenMode").click()
         assert page.locator("#commandStep").is_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 

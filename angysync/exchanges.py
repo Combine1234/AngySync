@@ -24,6 +24,12 @@ class Answer(Body):
     via: Channel | Literal["bridge"] = "api"
 
 
+class Continuation(Body):
+    question: int = Field(gt=0, le=2**63 - 1)
+    to: str | None = Field(None, min_length=1, max_length=64)
+    via: Channel = "api"
+
+
 def _active(s: Session, job: str):
     row = s.job(job)
     if row["last_seen"] <= s.now - 3600:
@@ -41,6 +47,9 @@ def _history(
     mine: bool = False,
     question: int | None = None,
     recent: bool = False,
+    unresolved: bool = False,
+    q: str = "",
+    available_for: str | None = None,
 ) -> dict:
     conditions = ["e.room=?"]
     args = [s.room]
@@ -54,8 +63,25 @@ def _history(
         conditions.append("e.id<?")
         args.append(before)
     if job:
-        conditions.append("(e.sender=? OR e.recipient=?)")
+        if job.isascii() and job.isdigit() and len(job) < 20:
+            conditions.append("(a.seq=? OR b.seq=?)")
+        else:
+            conditions.append("(e.sender=? OR e.recipient=?)")
         args.extend([job, job])
+    if unresolved or available_for:
+        conditions.append(
+            "e.kind='question' AND e.answered IS NULL AND later.next IS NULL "
+            "AND (a.ended IS NOT NULL OR b.ended IS NOT NULL)"
+        )
+    if available_for:
+        conditions.append("b.member=? AND a.ended IS NULL AND a.last_seen>? AND e.sender<>?")
+        args.extend([s.member, s.now - 3600, available_for])
+    if q.strip():
+        conditions.append(
+            """instr(lower(e.question||' '||coalesce(e.answer,'')||' '||ma.display||' '||
+                     mb.display||' '||a.agent||' '||b.agent),lower(?))>0"""
+        )
+        args.append(q.strip())
     if pending:
         conditions.append(
             "e.answered IS NULL AND a.ended IS NULL AND b.ended IS NULL "
@@ -66,8 +92,9 @@ def _history(
     rows = s.db.execute(
         """SELECT e.id,e.sender,e.recipient,e.kind,e.via,e.question,e.created,e.received,
                   e.answer,e.reply_via,e.answered,
-                  a.agent sender_agent,a.seq sender_seq,ma.display sender_name,
-                  b.agent recipient_agent,b.seq recipient_seq,mb.display recipient_name,
+                  a.agent sender_agent,a.seq sender_seq,ma.display sender_name,a.member sender_member,
+                  b.agent recipient_agent,b.seq recipient_seq,mb.display recipient_name,b.member recipient_member,
+                  earlier.previous follow_up_of,earlier.actor continued_by_job,later.next continued_by,
                   CASE WHEN e.answered IS NOT NULL THEN 'answered'
                        WHEN a.ended IS NOT NULL OR b.ended IS NOT NULL THEN 'closed'
                        WHEN a.last_seen<=? OR b.last_seen<=? THEN 'idle'
@@ -76,6 +103,8 @@ def _history(
            FROM exchanges e
            JOIN jobs a ON e.sender=a.id JOIN members ma ON a.member=ma.id
            JOIN jobs b ON e.recipient=b.id JOIN members mb ON b.member=mb.id
+           LEFT JOIN exchange_followups earlier ON earlier.next=e.id
+           LEFT JOIN exchange_followups later ON later.previous=e.id
            WHERE """
         + " AND ".join(conditions)
         + " ORDER BY "
@@ -98,10 +127,14 @@ def history(
     pending: bool = False,
     mine: bool = False,
     question: int | None = Query(None, gt=0, le=2**63 - 1),
+    unresolved: bool = False,
+    q: str = Query("", max_length=120),
 ):
     """Read workspace history without acknowledging a question on behalf of a job."""
     with access.session() as s:
-        return _history(s, job, before, limit, pending, mine=mine, question=question)
+        return _history(
+            s, job, before, limit, pending, mine=mine, question=question, unresolved=unresolved, q=q
+        )
 
 
 @router.get("/exchanges/activity")
@@ -149,6 +182,65 @@ def ask(job_id: str, body: Question, access: Auth):
         return {"id": cur.lastrowid, "status": "waiting"}
 
 
+@router.post("/jobs/{job_id}/continue", status_code=201)
+def continue_question(job_id: str, body: Continuation, access: Auth):
+    """Continue one closed question between the original two members, keeping its history."""
+    with access.session(write=True) as s:
+        _active(s, job_id)
+        original = s.db.execute(
+            """SELECT e.*,a.member author,b.member target,a.ended sender_end,b.ended recipient_end,
+                      a.last_seen sender_seen,f.next
+               FROM exchanges e JOIN jobs a ON a.id=e.sender JOIN jobs b ON b.id=e.recipient
+               LEFT JOIN exchange_followups f ON f.previous=e.id
+               WHERE e.room=? AND e.id=?""",
+            (s.room, body.question),
+        ).fetchone()
+        if not original:
+            raise HTTPException(404, "Question not found")
+        if (
+            original["kind"] != "question"
+            or original["answered"] is not None
+            or original["next"] is not None
+            or (original["sender_end"] is None and original["recipient_end"] is None)
+        ):
+            raise HTTPException(409, "Only unanswered, closed questions can be continued once")
+        if body.to is not None:
+            if s.member != original["author"]:
+                raise HTTPException(403, "Only the original sender can send a follow-up")
+            sender, recipient = job_id, body.to
+            if not s.db.execute(
+                """SELECT 1 FROM jobs WHERE room=? AND id=? AND member=?
+                   AND ended IS NULL AND last_seen>?""",
+                (s.room, recipient, original["target"], s.now - 3600),
+            ).fetchone():
+                raise HTTPException(404, "Choose an active task of the original recipient")
+            received = None
+        else:
+            if s.member != original["target"]:
+                raise HTTPException(403, "Only the original recipient can pick up this question")
+            if original["sender_end"] is not None or original["sender_seen"] <= s.now - 3600:
+                raise HTTPException(409, "The original sender must be active to receive a reply")
+            sender, recipient = original["sender"], job_id
+            received = s.now
+        if sender == recipient:
+            raise HTTPException(422, "Choose two distinct tasks")
+        # Keep both jobs' original records. The link records who resumed the question.
+        new = s.db.execute(
+            """INSERT INTO exchanges(room,sender,recipient,kind,via,question,created,received)
+               VALUES(?,?,?,'question',?,?,?,?)""",
+            (s.room, sender, recipient, body.via, original["question"], s.now, received),
+        ).lastrowid
+        s.db.execute(
+            "INSERT INTO exchange_followups(previous,next,actor) VALUES(?,?,?)",
+            (body.question, new, job_id),
+        )
+        return {
+            "id": new,
+            "follow_up_of": body.question,
+            "status": "received" if received is not None else "waiting",
+        }
+
+
 @router.post("/jobs/{job_id}/receive")
 def receive(job_id: str, access: Auth):
     """Acknowledge incoming open questions and read the job's most recent exchanges."""
@@ -165,7 +257,12 @@ def receive(job_id: str, access: Auth):
             "UPDATE exchanges SET received=? WHERE id=? AND received IS NULL",
             [(s.now, row["id"]) for row in rows],
         )
-        return {"questions": list(map(dict, rows)), **_history(s, job_id, None, 20)}
+        available = _history(s, None, None, 10, available_for=job_id)
+        return {
+            "questions": list(map(dict, rows)),
+            "available": available["exchanges"],
+            **_history(s, job_id, None, 20),
+        }
 
 
 @router.post("/jobs/{job_id}/answer")

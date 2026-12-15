@@ -35,10 +35,13 @@ def project_token(account_token: str, member: str) -> str:
     return "angy_" + base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
 
-def link(s: Session, token: str, room: str, display: str, role: str):
-    result = add_member(
-        s.db, room, display, role, token_factory=lambda mid: project_token(token, mid)
-    )
+def link(s: Session, token: str | None, room: str, display: str, role: str):
+    # A password session never mints reusable project credentials. The first
+    # open with the account's permanent key can still derive one for CLI use.
+    factory = (lambda mid: project_token(token, mid)) if token else None
+    result = add_member(s.db, room, display, role, token_factory=factory)
+    if token is None:
+        del result["token"]
     s.db.execute("INSERT INTO project_links(account,member) VALUES(?,?)", (s.member, result["id"]))
     return result
 
@@ -62,7 +65,9 @@ def create_project(body: Project, access: Auth):
             "INSERT INTO project_roots(room,root) VALUES(?,?)",
             (room, s.store.storage_root(s.db, s.room)),
         )
-        return link(s, access.token, room, entries[0]["display"], "owner")
+        return link(
+            s, None if access.browser else access.token, room, entries[0]["display"], "owner"
+        )
 
 
 @router.post("/join", status_code=201)
@@ -71,7 +76,7 @@ def join_project(body: Join, access: Auth):
         room = redeem(s.db, body.invite, s.now)
         if any(p["room"] == room for p in directory(s)):
             raise HTTPException(409, "You already belong to this project.")
-        return link(s, access.token, room, body.display, "member")
+        return link(s, None if access.browser else access.token, room, body.display, "member")
 
 
 @router.post("/{room}/open")
@@ -80,6 +85,8 @@ def open_project(room: str, access: Auth):
         entry = next((p for p in directory(s) if p["room"] == room), None)
         if not entry:
             raise HTTPException(404, "Project not found")
+        if access.browser:
+            return dict(entry)
         token = access.token
         if entry["id"] != s.member:
             token = project_token(token, entry["id"])

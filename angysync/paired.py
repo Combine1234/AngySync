@@ -126,7 +126,7 @@ def pair(root, args):
 
 
 def paired_command(root: Path, args):
-    from .cli import output
+    from .cli import active_job, history, output
 
     if args.action == "pair":
         return pair(root, args)
@@ -156,6 +156,8 @@ def paired_command(root: Path, args):
             with keep_alive(keeper):
                 return watch(client, job)
         client.post(prefix + "heartbeat", leases=[])
+        if op in ("activity", "exchanges"):
+            return output(history(client, op, args))
         if op == "status":
             return output(
                 {
@@ -177,14 +179,16 @@ def paired_command(root: Path, args):
         elif op == "release":
             result = client.post(prefix + op, leases=args.leases)
         elif op == "ask":
-            target = args.to
-            if target.isdecimal() and len(target) < 24:
-                target = next(
-                    (j["id"] for j in client.get("/state")["jobs"] if j["seq"] == int(target)), ""
-                )
-                if not target:
-                    raise Problem("No active task with that number. Check agent status.")
-            result = client.post(prefix + "ask", to=safe_id(target), text=args.text, via="cli")
+            result = client.post(
+                prefix + "ask", to=active_job(client, args.to), text=args.text, via="cli"
+            )
+        elif op == "continue":
+            result = client.post(
+                prefix + op,
+                question=args.question,
+                to=active_job(client, args.to) if args.to else None,
+                via="cli",
+            )
         elif op == "answer":
             result = client.post(prefix + op, question=args.question, text=args.text, via="cli")
         else:

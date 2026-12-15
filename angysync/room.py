@@ -8,12 +8,12 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
-from .paths import clean_text
+from .paths import public_text
 from .store import BRIDGE_SECONDS, INVITE_SECONDS, LEASE_SECONDS, Auth, Store, digest, issue, new_id
 
 router = APIRouter(prefix="/v1", tags=["Workspace"])
-Name = Annotated[str, Field(min_length=1, max_length=64), AfterValidator(clean_text)]
-Line = Annotated[str, Field(min_length=1, max_length=2000), AfterValidator(clean_text)]
+Name = Annotated[str, Field(min_length=1, max_length=64), AfterValidator(public_text)]
+Line = Annotated[str, Field(min_length=1, max_length=2000), AfterValidator(public_text)]
 
 
 class Body(BaseModel):

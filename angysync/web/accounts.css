@@ -1,0 +1,84 @@
+/* Keep password sign-in and the optional CLI setup visually separate. */
+.sign-in-box {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #070708;
+  padding: 20px 22px 22px;
+}
+.sign-in-box label:first-child {
+  margin-top: 0;
+}
+.sign-in-box input {
+  background: #020203;
+}
+.sign-in-box .primary {
+  width: 100%;
+  margin-top: 20px;
+  min-height: 42px;
+}
+.sign-in-box .icon {
+  height: 17px;
+}
+.sign-in-box .small {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 15px;
+}
+.sign-in-box .small .icon {
+  flex: 0 0 16px;
+  margin-top: 2px;
+  color: #bd9afd;
+}
+.entry .sign-options {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.entry .sign-options button,
+.entry .sign-options #otherMode {
+  margin-top: 0;
+  font-size: 14px;
+  min-height: 32px;
+}
+#tokenMode {
+  color: var(--muted);
+}
+#tokenMode:hover {
+  color: var(--ink);
+}
+.sign-profile {
+  padding-bottom: 15px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.account-identity,
+.account-exit {
+  overflow-wrap: anywhere;
+}
+.account-info .primary {
+  margin-top: 12px;
+}
+.account-exit {
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+}
+.account-exit .mono {
+  display: block;
+}
+@media (max-width: 490px) {
+  .sign-in-box {
+    padding: 16px;
+  }
+  .entry .sign-options {
+    flex-direction: column;
+    gap: 5px;
+  }
+  .sign-in-box input {
+    font-size: 16px;
+  }
+}

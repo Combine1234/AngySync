@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -37,6 +38,20 @@ CREATE TABLE IF NOT EXISTS project_roots(
  room TEXT PRIMARY KEY REFERENCES rooms, root TEXT NOT NULL REFERENCES rooms
 );
 CREATE INDEX IF NOT EXISTS by_root ON project_roots(root);
+CREATE TABLE IF NOT EXISTS accounts(
+ member TEXT PRIMARY KEY REFERENCES members ON DELETE CASCADE, username TEXT NOT NULL,
+ username_key TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, changed REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS browser_sessions(
+ digest TEXT PRIMARY KEY, member TEXT NOT NULL REFERENCES accounts(member) ON DELETE CASCADE,
+ member_digest TEXT NOT NULL, created REAL NOT NULL, expires REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_by_member ON browser_sessions(member,created);
+CREATE INDEX IF NOT EXISTS sessions_expiry ON browser_sessions(expires);
+CREATE TABLE IF NOT EXISTS login_limits(
+ bucket TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS limits_expiry ON login_limits(expires);
 CREATE TABLE IF NOT EXISTS invites(
  digest TEXT PRIMARY KEY, room TEXT NOT NULL REFERENCES rooms, expires REAL NOT NULL
 );
@@ -50,6 +65,26 @@ CREATE TABLE IF NOT EXISTS job_origins(
  job TEXT PRIMARY KEY REFERENCES jobs ON DELETE CASCADE,
  source TEXT, device TEXT, model TEXT, mode TEXT
 );
+CREATE TABLE IF NOT EXISTS job_updates(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT NOT NULL REFERENCES rooms,
+ job TEXT NOT NULL REFERENCES jobs ON DELETE CASCADE, kind TEXT NOT NULL,
+ title TEXT NOT NULL, source TEXT, device TEXT, model TEXT, mode TEXT, created REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS room_updates ON job_updates(room,id);
+CREATE INDEX IF NOT EXISTS task_updates ON job_updates(job,id);
+-- Older databases have only the last title. Never reconstruct intermediate states.
+INSERT INTO job_updates(room,job,kind,title,source,device,model,mode,created)
+ SELECT j.room,j.id,'snapshot',j.title,o.source,o.device,o.model,o.mode,coalesce(j.ended,j.last_seen)
+ FROM jobs j LEFT JOIN job_origins o ON o.job=j.id
+ WHERE NOT EXISTS (SELECT 1 FROM job_updates u WHERE u.job=j.id)
+ ORDER BY coalesce(j.ended,j.last_seen),j.seq;
+CREATE TRIGGER IF NOT EXISTS record_ended_job AFTER UPDATE OF ended ON jobs
+ WHEN OLD.ended IS NULL AND NEW.ended IS NOT NULL
+ BEGIN
+   INSERT INTO job_updates(room,job,kind,title,source,device,model,mode,created)
+    SELECT NEW.room,NEW.id,'finished',NEW.title,o.source,o.device,o.model,o.mode,NEW.ended
+    FROM jobs j LEFT JOIN job_origins o ON o.job=j.id WHERE j.id=NEW.id;
+ END;
 CREATE TABLE IF NOT EXISTS agent_bridges(
  job TEXT PRIMARY KEY REFERENCES jobs ON DELETE CASCADE, last_sync REAL NOT NULL
 );
@@ -71,6 +106,11 @@ CREATE INDEX IF NOT EXISTS room_exchanges ON exchanges(room,id);
 CREATE INDEX IF NOT EXISTS exchange_activity ON exchanges(room,coalesce(answered,received,created),id);
 CREATE INDEX IF NOT EXISTS sent_exchanges ON exchanges(sender,id);
 CREATE INDEX IF NOT EXISTS received_exchanges ON exchanges(recipient,answered,id);
+CREATE TABLE IF NOT EXISTS exchange_followups(
+ previous INTEGER PRIMARY KEY REFERENCES exchanges ON DELETE CASCADE,
+ next INTEGER UNIQUE NOT NULL REFERENCES exchanges ON DELETE CASCADE,
+ actor TEXT NOT NULL REFERENCES jobs
+);
 CREATE UNIQUE INDEX IF NOT EXISTS plan_pair ON exchanges(
  min(sender,recipient),max(sender,recipient)
 ) WHERE kind='plan';
@@ -218,6 +258,9 @@ class Access:
     token: str
     route: str = ""
     job: str | None = None
+    browser: bool = False
+    expected_member: str | None = None
+    project_member: str | None = None
 
     def _paired(self, db, now):
         row = db.execute(
@@ -228,7 +271,7 @@ class Access:
         ).fetchone()
         if not row:
             raise HTTPException(401, "Agent disconnected. Request a new link from Connect agent.")
-        if self.route in {"/v1/state", "/v1/exchanges", "/v1/exchanges/activity"}:
+        if self.route in {"/v1/state", "/v1/exchanges", "/v1/exchanges/activity", "/v1/activity"}:
             return row
         if self.job == row["paired_job"] and self.route in {
             "/v1/inbox",
@@ -239,6 +282,7 @@ class Access:
             "/v1/jobs/{job_id}/finish",
             "/v1/jobs/{job_id}/ask",
             "/v1/jobs/{job_id}/receive",
+            "/v1/jobs/{job_id}/continue",
             "/v1/jobs/{job_id}/answer",
             "/v1/jobs/{job_id}/sync",
         }:
@@ -251,8 +295,31 @@ class Access:
             if not write:
                 db.execute("BEGIN")
             now = self.store.clock()
-            paired = self.token.startswith("agent_")
-            if paired:
+            paired = not self.browser and self.token.startswith("agent_")
+            if self.browser:
+                row = db.execute(
+                    """SELECT m.* FROM browser_sessions b JOIN members m ON m.id=b.member
+                       WHERE b.digest=? AND b.expires>? AND m.revoked IS NULL
+                         AND m.digest=b.member_digest""",
+                    (digest(self.token), now),
+                ).fetchone()
+                if not row or (self.expected_member and row["id"] != self.expected_member):
+                    raise HTTPException(401, "Sign in to this workspace again")
+                # Scope each browser request independently. Two tabs may be working in
+                # different projects, with the same session and different roles.
+                if self.project_member:
+                    row = db.execute(
+                        """SELECT m.* FROM project_links p JOIN members m ON m.id=p.member
+                           WHERE p.account=? AND p.member=? AND m.revoked IS NULL""",
+                        (row["id"], self.project_member),
+                    ).fetchone()
+                    if not row:
+                        raise HTTPException(
+                            403,
+                            "This project is no longer available.",
+                            headers={"X-AngySync-Project-Ended": "1"},
+                        )
+            elif paired:
                 row = self._paired(db, now)
             else:
                 row = db.execute(
@@ -268,19 +335,54 @@ class Access:
             )
 
 
+def session_cookie(request: Request) -> str:
+    if request.url.hostname in ("127.0.0.1", "localhost", "::1") and request.url.scheme == "http":
+        return "angysync_local_" + str(request.url.port or 80)
+    return "__Host-angysync"
+
+
+def check_browser(request: Request):
+    """No form submits, cross-origin embeds or ambient cookie-only requests."""
+    if request.headers.get("x-angysync-client") != "web" or request.headers.get(
+        "sec-fetch-site", "same-origin"
+    ) not in ("same-origin", "none"):
+        raise HTTPException(403, "Use this workspace's sign-in page")
+    if origin := request.headers.get("origin"):
+        try:
+            parsed = urlsplit(origin)
+            scheme = "https" if session_cookie(request).startswith("__Host-") else "http"
+            if parsed.scheme == scheme and parsed.netloc.lower() == request.headers["host"].lower():
+                return
+        except (KeyError, ValueError):
+            pass
+        raise HTTPException(403, "The sign-in origin does not match this workspace")
+
+
 def get_access(
     request: Request,
     credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
     ],
 ) -> Access:
-    if not credentials:
-        raise HTTPException(401, "Bearer token required")
+    if credentials:
+        token = credentials.credentials
+    else:
+        token = request.cookies.get(session_cookie(request))
+        if not token or "authorization" in request.headers:
+            raise HTTPException(401, "Sign in or provide a workspace token")
+        check_browser(request)
+    project = request.headers.get("x-angysync-project")
+    route = request.scope["route"].path
+    if project and (credentials or route.startswith(("/v1/auth/", "/v1/projects"))):
+        raise HTTPException(400, "Use the original account for this request")
     return Access(
         request.app.state.store,
-        credentials.credentials,
-        request.scope["route"].path,
+        token,
+        route,
         request.path_params.get("job_id") or request.query_params.get("job"),
+        browser=credentials is None,
+        expected_member=request.headers.get("x-angysync-member"),
+        project_member=project,
     )
 
 
