@@ -1,5 +1,8 @@
+import { studioMessages } from "./studio-messages.js";
+
 // English source text maps to Simplified Chinese, Thai and Japanese, in that order.
 export const messages = {
+  ...studioMessages,
   Language: ["语言", "ภาษา", "言語"],
   "AngySync · Workspace": [
     "AngySync · 工作区",
@@ -1337,11 +1340,7 @@ export const messages = {
     "อย่าใส่ข้อมูลเข้าสู่ระบบหรือข้อมูลส่วนตัว",
     "認証情報や個人情報を含めないでください。",
   ],
-  "Sponsor or hire us ↗": [
-    "赞助或委托我们 ↗",
-    "สนับสนุนหรือติดต่องาน ↗",
-    "支援・お仕事の依頼 ↗",
-  ],
+  "Sponsor or hire us ↗": ["赞助或委托我们 ↗", "สนับสนุนหรือติดต่องาน ↗", "支援・お仕事の依頼 ↗"],
   "Service survey ↗": ["服务问卷 ↗", "แบบสำรวจบริการ ↗", "サービスアンケート ↗"],
   "Survey results": ["问卷结果", "ผลแบบสำรวจ", "アンケート結果"],
   "Download CSV": ["下载 CSV", "ดาวน์โหลด CSV", "CSV をダウンロード"],

@@ -366,6 +366,38 @@
   flex: none;
   margin: 4px 0 0;
 }
+.flow-last-prompt {
+  width: 100%;
+  display: grid;
+  justify-content: stretch;
+  text-align: left;
+  gap: 6px;
+  background: #100e16;
+  border: 1px solid #362645;
+  border-radius: 9px;
+  margin-bottom: 23px;
+  padding: 14px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.flow-last-prompt:hover {
+  border-color: var(--violet);
+}
+.flow-last-prompt span {
+  color: var(--violet);
+  font: 12px/1.55 var(--mono);
+}
+.flow-last-prompt p {
+  color: #d2c9df;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.flow-event:focus {
+  outline: 1px solid var(--violet);
+  outline-offset: 4px;
+}
 @container (max-width: 820px) {
   .flow-layout {
     display: block;
@@ -376,6 +408,7 @@
     border: none;
     padding: 26px 0 0;
   }
+  .flow-follow .flow-last-prompt,
   .flow-follow .flow-track,
   .flow-follow h3 {
     display: none;

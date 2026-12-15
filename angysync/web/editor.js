@@ -1,6 +1,7 @@
+import { t } from "./i18n.js";
 import { api, post } from "./api.js";
 import { $, el, modal, field, button, bytes, empty, icon, toast } from "./ui.js";
-import { action, imagePath, local as t, timestamp, previews } from "./artifacts.js";
+import { action, imagePath, timestamp, previews } from "./artifacts.js";
 import { download } from "./transfers.js";
 
 const limit = 256 * 1024;
@@ -8,14 +9,14 @@ const limit = 256 * 1024;
 function operationOptions(name) {
   if (imagePath(name))
     return [
-      ["thumbnail", t("Make a PNG thumbnail", "สร้างภาพย่อ PNG"), ".thumb.png"],
-      ["webp", t("Convert to WebP", "แปลงเป็น WebP"), ".webp"],
+      ["thumbnail", t("Make a PNG thumbnail"), ".thumb.png"],
+      ["webp", t("Convert to WebP"), ".webp"],
     ];
-  const json = ["format-json", t("Format JSON", "จัดรูปแบบ JSON"), ".formatted.json"];
-  const csv = ["csv-json", t("Convert CSV to JSON", "แปลง CSV เป็น JSON"), ".json"];
+  const json = ["format-json", t("Format JSON"), ".formatted.json"];
+  const csv = ["csv-json", t("Convert CSV to JSON"), ".json"];
   return [
     ...(/\.csv$/i.test(name) ? [csv, json] : [json, csv]),
-    ["normalize", t("Normalize line endings to LF", "เปลี่ยนตัวจบบรรทัดเป็น LF"), ".lf"],
+    ["normalize", t("Normalize line endings to LF"), ".lf"],
   ];
 }
 
@@ -34,20 +35,7 @@ export function createEditor(root, hooks) {
     dirty = false,
     newline = "\n";
   const job = () => hooks.task() || null;
-  const guard = () =>
-    !saving &&
-    (!dirty ||
-      confirm(
-        t(
-          "Discard the unsaved changes in Studio?",
-          "ทิ้งการแก้ไขใน Studio ที่ยังไม่ได้บันทึกหรือไม่",
-        ),
-      ));
-  window.addEventListener("beforeunload", (event) => {
-    if (!dirty && !saving) return;
-    event.preventDefault();
-    event.returnValue = true;
-  });
+  const guard = () => !saving && (!dirty || confirm(t("Discard the unsaved changes in Studio?")));
   function begin(info) {
     media.clear(root);
     file = info?.file;
@@ -69,16 +57,15 @@ export function createEditor(root, hooks) {
     begin(null);
     const state = empty(
       "code",
-      t("Open a workspace file", "เปิดไฟล์ในพื้นที่ทำงาน"),
+      t("Open a workspace file"),
       t(
         "Choose a saved version, import a GitHub file or create a new text file. Teammates see each version as you save.",
-        "เลือกไฟล์ นำเข้าจาก GitHub หรือสร้างไฟล์ข้อความใหม่ ทุกคนจะเห็นเวอร์ชันที่คุณบันทึก",
       ),
     );
     const actions = el("div", "editor-empty-actions");
     actions.append(
-      action("plus", t("New file", "สร้างไฟล์"), create),
-      action("network", t("Browse GitHub", "ดูไฟล์ GitHub"), hooks.git, "text"),
+      action("plus", t("New file"), create),
+      action("network", t("Browse GitHub"), hooks.git, "text"),
     );
     state.append(actions);
     root.append(state);
@@ -94,12 +81,8 @@ export function createEditor(root, hooks) {
     const size = new TextEncoder().encode(value.replaceAll("\n", newline)).length;
     const lines = value.split("\n").length;
     stats.textContent = [
-      dirty
-        ? t("Unsaved", "ยังไม่บันทึก")
-        : file
-          ? t("Saved", "บันทึกแล้ว")
-          : t("New file", "ไฟล์ใหม่"),
-      lines + t(" lines", " บรรทัด"),
+      dirty ? t("Unsaved") : file ? t("Saved") : t("New file"),
+      lines + t(" lines"),
       bytes(size) + " / 256 KiB",
       newline === "\n" ? "LF" : "CRLF",
     ].join(" · ");
@@ -107,12 +90,12 @@ export function createEditor(root, hooks) {
     submit.disabled = saving || (file ? !dirty : !path.value.trim()) || size > limit;
     if (processButton) {
       processButton.disabled = dirty || saving;
-      processButton.title = dirty ? t("Save changes before processing.", "บันทึกก่อนประมวลผล") : "";
+      processButton.title = dirty ? t("Save changes before processing.") : "";
     }
   }
   async function afterWrite(version) {
     dirty = false;
-    toast(version.path + " · v" + version.version + t(" saved on host", " บันทึกบนโฮสต์แล้ว"));
+    toast(version.path + " · v" + version.version + t(" saved on host"));
     await open(version, true);
     await hooks.written(version);
   }
@@ -147,7 +130,7 @@ export function createEditor(root, hooks) {
     root.classList.add("is-editing");
     newline = /\r\n/.test(raw) && !/(^|[^\r])\n/.test(raw) ? "\r\n" : "\n";
     text = el("textarea", "editor-text");
-    text.setAttribute("aria-label", t("File contents", "เนื้อหาไฟล์"));
+    text.setAttribute("aria-label", t("File contents"));
     text.setAttribute("autocapitalize", "off");
     text.spellcheck = false;
     text.wrap = "off";
@@ -163,11 +146,7 @@ export function createEditor(root, hooks) {
     const footer = el("div", "editor-controls");
     stats = el("span", "editor-stats");
     // The editor owns the disabled state for both clicks and the save shortcut.
-    submit = el(
-      "button",
-      "primary",
-      file ? t("Save version", "บันทึกเวอร์ชัน") : t("Create file", "สร้างไฟล์"),
-    );
+    submit = el("button", "primary", file ? t("Save version") : t("Create file"));
     submit.type = "button";
     submit.prepend(icon("check"));
     submit.onclick = save;
@@ -183,14 +162,11 @@ export function createEditor(root, hooks) {
     path = el("input", "editor-path");
     path.type = "text";
     path.placeholder = "src/example.json";
-    path.setAttribute("aria-label", t("Workspace path", "พาธไฟล์ในพื้นที่"));
+    path.setAttribute("aria-label", t("Workspace path"));
     const intro = el(
       "p",
       "editor-caption",
-      t(
-        "Choose a new relative path. All members can read saved versions.",
-        "ระบุพาธใหม่ในพื้นที่ทำงาน สมาชิกทุกคนอ่านเวอร์ชันที่บันทึกได้",
-      ),
+      t("Choose a new relative path. All members can read saved versions."),
     );
     root.append(path, intro, warning);
     editor(typeof draft === "string" ? draft : "");
@@ -198,40 +174,29 @@ export function createEditor(root, hooks) {
   }
   function saveCopy() {
     const original = text.value;
-    const fields = modal(
-      t("Save a copy", "บันทึกสำเนา"),
-      t("Create copy", "สร้างสำเนา"),
-      async () => {
-        const result = await post("/studio/save", {
-          path: name.value.trim(),
-          text: original.replaceAll("\n", newline),
-          base: 0,
-          job: job(),
-        });
-        await afterWrite(result);
-      },
-    );
+    const fields = modal(t("Save a copy"), t("Create copy"), async () => {
+      const result = await post("/studio/save", {
+        path: name.value.trim(),
+        text: original.replaceAll("\n", newline),
+        base: 0,
+        job: job(),
+      });
+      await afterWrite(result);
+    });
     fields.append(
-      el(
-        "p",
-        "",
-        t(
-          "Keep this draft at a new path. Existing versions stay unchanged.",
-          "เก็บร่างนี้ในพาธใหม่ เวอร์ชันเดิมจะยังอยู่ครบ",
-        ),
-      ),
+      el("p", "", t("Keep this draft at a new path. Existing versions stay unchanged.")),
     );
-    const name = field(t("New path", "พาธใหม่"), "text", {
+    const name = field(t("New path"), "text", {
       required: true,
       placeholder: "drafts/" + file.path.split("/").pop(),
     });
   }
   async function history() {
     const target = file;
-    const fields = modal(t("Version history", "ประวัติเวอร์ชัน"), "", null);
+    const fields = modal(t("Version history"), "", null);
     fields.append(el("p", "mono", target.path));
     const container = el("div", "editor-history");
-    const more = button(t("Older versions", "เวอร์ชันก่อนหน้า"), page, "text");
+    const more = button(t("Older versions"), page, "text");
     fields.append(container, more);
     let skip = 0;
     async function page() {
@@ -267,51 +232,31 @@ export function createEditor(root, hooks) {
     const target = file;
     const choices = operationOptions(file.path);
     const task = job();
-    const fields = modal(
-      t("Process on host", "ประมวลผลบนโฮสต์"),
-      t("Run and save", "เริ่มและบันทึก"),
-      async () => {
-        const dest = out.value.trim();
-        const versions = await api("/files?limit=1&path=" + encodeURIComponent(dest));
-        const base = versions.files[0]?.version || 0;
-        if (
-          base &&
-          !confirm(
-            dest +
-              " · v" +
-              base +
-              "\n" +
-              t(
-                "Save the result as the next version here?",
-                "บันทึกผลเป็นเวอร์ชันถัดไปที่นี่หรือไม่",
-              ),
-          )
-        )
-          return false;
-        const result = await post("/studio/process", {
-          source: target.id,
-          operation: select.value,
-          path: dest,
-          base,
-          job: task,
-        });
-        await afterWrite(result);
-      },
-    );
+    const fields = modal(t("Process on host"), t("Run and save"), async () => {
+      const dest = out.value.trim();
+      const versions = await api("/files?limit=1&path=" + encodeURIComponent(dest));
+      const base = versions.files[0]?.version || 0;
+      if (
+        base &&
+        !confirm(dest + " · v" + base + "\n" + t("Save the result as the next version here?"))
+      )
+        return false;
+      const result = await post("/studio/process", {
+        source: target.id,
+        operation: select.value,
+        path: dest,
+        base,
+        job: task,
+      });
+      await afterWrite(result);
+    });
     fields.append(
       el("p", "mono", target.path + " · v" + target.version),
-      el(
-        "p",
-        "",
-        t(
-          "The host writes a separate output. Both files count toward storage.",
-          "โฮสต์จะเก็บผลลัพธ์แยกจากต้นฉบับ ทั้งสองไฟล์นับรวมในโควตา",
-        ),
-      ),
+      el("p", "", t("The host writes a separate output. Both files count toward storage.")),
     );
-    const select = field(t("Operation", "เลือกการแปลง"), "select");
+    const select = field(t("Operation"), "select");
     for (const [id, title] of choices) select.add(new Option(title, id));
-    const out = field(t("Output path", "พาธผลลัพธ์"), "text", { required: true });
+    const out = field(t("Output path"), "text", { required: true });
     select.onchange = () => {
       out.value = outputName(target.path, choices[select.selectedIndex][2]);
     };
@@ -327,20 +272,14 @@ export function createEditor(root, hooks) {
       el(
         "span",
         "",
-        latest
-          ? t("A different version is current.", "มีเวอร์ชันใหม่กว่า")
-          : t("This path is no longer available.", "พาธนี้ไม่มีอยู่แล้ว"),
+        latest ? t("A different version is current.") : t("This path is no longer available."),
       ),
     );
     if (latest)
       message.append(
-        button(
-          t("Open latest", "เปิดล่าสุด") + " · v" + latest.version,
-          () => open(latest),
-          "text",
-        ),
+        button(t("Open latest") + " · v" + latest.version, () => open(latest), "text"),
       );
-    if (text) message.append(button(t("Save a copy", "บันทึกสำเนา"), saveCopy, "text"));
+    if (text) message.append(button(t("Save a copy"), saveCopy, "text"));
   }
   async function checkCurrent() {
     if (!file) return;
@@ -362,11 +301,11 @@ export function createEditor(root, hooks) {
     );
     const actions = el("div", "editor-buttons");
     actions.append(
-      action("clock", t("Versions", "เวอร์ชัน"), history, "text"),
-      action("download", t("Download", "ดาวน์โหลด"), () => download(file), "text"),
+      action("clock", t("Versions"), history, "text"),
+      action("download", t("Download"), () => download(file), "text"),
     );
     if (file.size <= (imagePath(file.path) ? 8 * 1024 ** 2 : limit)) {
-      processButton = action("chip", t("Process", "ประมวลผล"), processFile);
+      processButton = action("chip", t("Process"), processFile);
       actions.append(processButton);
     }
     top.append(name, actions);
@@ -383,7 +322,7 @@ export function createEditor(root, hooks) {
         file.path.split("/").map(encodeURIComponent).join("/");
       link.target = "_blank";
       link.rel = "noreferrer noopener";
-      link.title = t("Imported from GitHub in v", "นำเข้าจาก GitHub ใน v") + source.version;
+      link.title = t("Imported from GitHub in v") + source.version;
       meta.append(link);
     } else if (file.revision) meta.append(el("span", "", "Git · " + file.revision.slice(0, 10)));
     root.append(top, meta, message, warning);
@@ -412,11 +351,8 @@ export function createEditor(root, hooks) {
         root.append(
           empty(
             "download",
-            t("Download this version", "ดาวน์โหลดเวอร์ชันนี้"),
-            t(
-              "The editor opens UTF-8 files up to 256 KiB and previews images up to 8 MiB.",
-              "แก้ไขข้อความ UTF-8 ได้ถึง 256 KiB และดูภาพตัวอย่างได้ถึง 8 MiB",
-            ),
+            t("Download this version"),
+            t("The editor opens UTF-8 files up to 256 KiB and previews images up to 8 MiB."),
           ),
         );
       }
@@ -435,6 +371,37 @@ export function createEditor(root, hooks) {
       idle();
     }
   }
+  // Only keep the current editor in memory during a dashboard language change.
+  function snapshot() {
+    return { file, latest, source, path: path?.value, value: text?.value, saved, newline };
+  }
+  function restore(draft) {
+    if (draft.value === undefined) {
+      if (draft.file) void open(draft.file);
+      return;
+    }
+    if (draft.file) {
+      begin(draft);
+      bar();
+      editor(draft.saved);
+    } else {
+      create();
+      path.value = draft.path;
+    }
+    newline = draft.newline;
+    text.value = draft.value;
+    changed();
+    showNewer();
+  }
   idle();
-  return { open, create, guard, hide, checkCurrent, modified: () => dirty || saving };
+  return {
+    open,
+    create,
+    guard,
+    hide,
+    checkCurrent,
+    snapshot,
+    restore,
+    modified: () => dirty || saving,
+  };
 }

@@ -62,12 +62,30 @@ END;
 """
 
 
+_DELEGATIONS = """
+CREATE TRIGGER IF NOT EXISTS flow_delegated AFTER INSERT ON job_subagents BEGIN
+ INSERT INTO flow_events(room,member,job,kind,status,label,detail,origin,created)
+ SELECT room,member,id,'subagent',NEW.status,NEW.agent,
+        coalesce(NEW.task,'')||CASE WHEN NEW.progress IS NULL THEN '' ELSE char(10)||NEW.progress END,
+        'reported',NEW.updated FROM jobs WHERE id=NEW.job;
+END;
+CREATE TRIGGER IF NOT EXISTS flow_delegation_update AFTER UPDATE ON job_subagents
+ WHEN OLD.status IS NOT NEW.status OR OLD.progress IS NOT NEW.progress
+ OR OLD.agent IS NOT NEW.agent OR OLD.task IS NOT NEW.task BEGIN
+ INSERT INTO flow_events(room,member,job,kind,status,label,detail,origin,created)
+ SELECT room,member,id,'subagent',NEW.status,NEW.agent,
+        coalesce(NEW.progress,NEW.task),'reported',NEW.updated FROM jobs WHERE id=NEW.job;
+END;
+"""
+
+
 def install(app: FastAPI):
     with app.state.store.db() as db:
         if not db.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='flow_events'"
         ).fetchone():
             db.executescript("BEGIN IMMEDIATE;\n" + _SCHEMA + "\nCOMMIT;")
+        db.executescript(_DELEGATIONS)
     app.include_router(router)
 
 
@@ -186,7 +204,19 @@ def events(
     access: Auth,
     job: str | None = None,
     member: str | None = None,
-    kind: Literal["task", "prompt", "process", "image", "file", "git", "test", "review", "exchange"]
+    kind: Literal[
+        "task",
+        "prompt",
+        "process",
+        "image",
+        "file",
+        "git",
+        "test",
+        "review",
+        "exchange",
+        "subagent",
+        "storage",
+    ]
     | None = None,
     before: int | None = Query(None, ge=1),
     limit: int = Query(60, ge=1, le=100),
@@ -204,7 +234,7 @@ def events(
                 if kind == "image"
                 else ""
             )
-            conditions.append(f"(e.kind=? OR (e.file_id IS NOT NULL{extra}))")
+            conditions.append(f"(e.kind=? OR (e.kind<>'storage' AND f.id IS NOT NULL{extra}))")
             params.append(kind)
         elif kind:
             conditions.append("e.kind=?")

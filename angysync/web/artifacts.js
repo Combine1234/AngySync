@@ -1,7 +1,7 @@
+import { t } from "./i18n.js";
 import { request } from "./api.js";
 import { button, el, icon } from "./ui.js";
 
-export const local = (en, th) => (document.documentElement.lang.startsWith("th") ? th : en);
 export const imagePath = (name) => /\.(?:png|jpe?g|gif|webp)$/i.test(name || "");
 
 export function action(name, title, run, cls = "secondary") {
@@ -57,7 +57,7 @@ export function previews(root) {
         node.replaceChildren(image);
       } catch (error) {
         if (root.contains(node)) {
-          node.textContent = local("Preview unavailable", "ดูตัวอย่างไม่ได้");
+          node.textContent = t("Preview unavailable");
           node.title = error.message;
         }
       }
@@ -76,7 +76,7 @@ export function previews(root) {
     { root, rootMargin: "120px" },
   );
   function add(id, path) {
-    const holder = el("div", "artifact-preview", local("Loading preview…", "กำลังเปิดภาพ…"));
+    const holder = el("div", "artifact-preview", t("Loading preview…"));
     holder.dataset.preview = id;
     holder.title = path;
     observer.observe(holder);

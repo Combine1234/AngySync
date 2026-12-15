@@ -42,6 +42,22 @@ def test_flow_prompt_control_is_per_member_and_project(api, team):
         )
 
 
+def test_flow_follows_delegations_and_job_closure(api, team):
+    owner, friend, _ = team
+    job = start(api, owner)
+    send(
+        api, owner, job, "subagents", ref="docs", agent="Reviewer", task="Check examples"
+    ).raise_for_status()
+    send(
+        api, owner, job, "subagents", ref="docs", agent="Reviewer", progress="Read guide"
+    ).raise_for_status()
+    send(api, owner, job, "finish").raise_for_status()
+    entries = get(api, friend, "/flow", kind="subagent", job=job)["events"]
+    assert entries[0]["status"] == "stopped"
+    assert entries[-1]["detail"] == "Check examples"
+    assert entries[1]["detail"] == "Read guide"
+
+
 def test_flow_groups_tasks_questions_and_files_without_reading_chat(api, team):
     a, b, c = team
     first = start(api, a)

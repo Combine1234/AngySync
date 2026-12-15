@@ -115,7 +115,7 @@ def test_flow_permissions_studio_import_and_shared_history(managed):
         el(".editor-text").fill("First edit on the host")
         click("Save version")
         pw.expect(el(".editor-name span")).to_have_text("v2")
-        target = get(api, friend, "/files", path="readme.md")["files"][0]
+        target = next(f for f in get(api, friend, "/files")["files"] if f["path"] == "readme.md")
         assert get(api, friend, "/studio/text/" + target["id"])["text"] == "First edit on the host"
         assert any(
             e["file_id"] == target["id"] for e in get(api, friend, "/flow", job=job)["events"]
@@ -140,7 +140,17 @@ def test_flow_permissions_studio_import_and_shared_history(managed):
         click("New file")
         el(".editor-path").fill("launch.json")
         el(".editor-text").fill('{"release":true}')
-        click("Create file")
+        for code, title in [
+            ("th", "สตูดิโอไฟล์"),
+            ("ja", "ファイルスタジオ"),
+            ("zh-CN", "工作区文件"),
+            ("en", "Workspace studio"),
+        ]:
+            el("#language").select_option(code)
+            pw.expect(el(".studio-title h2")).to_have_text(title)
+            pw.expect(el(".editor-path")).to_have_value("launch.json")
+            pw.expect(el(".editor-text")).to_have_value('{"release":true}')
+        el(".editor-text").press("Control+s")
         pw.expect(el(".editor-name h3")).to_have_text("launch.json")
         click("Process")
         click("Run and save")

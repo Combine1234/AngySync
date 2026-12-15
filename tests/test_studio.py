@@ -106,6 +106,40 @@ def test_import_edit_handoff_and_unlink_are_isolated(github, api, team):
     assert get(api, guest, view)["text"] == DATA.decode()
 
 
+def test_trash_hides_all_studio_reads_until_restore_and_purge_frees_space(github, api, team):
+    owner, guest, _ = team
+    post(api, owner, "/repository", **LINK).raise_for_status()
+    file = post(api, owner, "/repository/import", **FILE).raise_for_status().json()
+    uid = file["id"]
+    url = "/files/" + uid + "/trash"
+    batch = post(api, owner, url).raise_for_status().json()["id"]
+    for endpoint in ("text", "version", "preview"):
+        assert (
+            api.get("/v1/studio/" + endpoint + "/" + uid, headers=auth(guest["token"])).status_code
+            == 404
+        )
+    assert not get(api, guest, "/studio/files")["files"]
+    assert not get(api, guest, "/repository/tree")["files"][0]["file_id"]
+    assert not any(e["file_id"] == uid for e in get(api, guest, "/flow")["events"])
+    assert get(api, guest, "/files")["storage"]["used"] == len(DATA)
+    post(api, owner, "/trash/" + batch + "/restore").raise_for_status()
+    assert get(api, guest, "/studio/text/" + uid)["text"] == DATA.decode()
+    assert get(api, guest, "/repository/tree")["files"][0]["imported"]
+    assert any(e["file_id"] == uid for e in get(api, guest, "/flow")["events"])
+    batch = post(api, owner, url).raise_for_status().json()["id"]
+    api.delete("/v1/trash/" + batch, headers=auth(owner["token"])).raise_for_status()
+    assert not get(api, guest, "/files")["storage"]["used"]
+    changes = get(api, guest, "/flow", kind="storage")["events"]
+    assert [event["label"] for event in changes] == [
+        "Permanently deleted versions",
+        "Moved to Trash",
+        "Restored versions",
+        "Moved to Trash",
+    ]
+    assert not any(e["file_id"] or e["path"] for e in changes)
+    assert not get(api, guest, "/studio/files")["files"]
+
+
 def test_no_untrusted_hosts_or_git_paths_and_no_unverified_content(github, api, team, monkeypatch):
     owner = team[0]
     for address in [

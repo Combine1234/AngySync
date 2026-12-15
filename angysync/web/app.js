@@ -61,8 +61,13 @@ const context = {
 };
 const work = workDialogs(context);
 const map = agentMap(context, work);
-const studio = createStudio(context);
-const flow = createFlow(context, studio.openFile);
+let studio = createStudio(context);
+let flow = createFlow(context, studio.openFile);
+window.addEventListener("beforeunload", (event) => {
+  if (!studio.modified()) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
 const browse = () => navigate("files");
 const upload = () => uploadDialog(browse, refresh);
 const labels = {
@@ -162,6 +167,13 @@ $("login").onsubmit = async (event) => {
 const narrow = matchMedia("(max-width: 740px)");
 const closeProjects = projectAccordion(context);
 setupLanguages(() => {
+  const current = studio.snapshot();
+  flow.show(false);
+  studio.show(false);
+  $("flowView").replaceChildren();
+  $("studioView").replaceChildren();
+  studio = createStudio(context, current);
+  flow = createFlow(context, studio.openFile);
   $("toast").hidden = true;
   $("workLog").lastChild.textContent = t("Work log");
   if (!state) {

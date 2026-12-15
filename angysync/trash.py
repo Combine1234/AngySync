@@ -3,6 +3,7 @@
 from fastapi import APIRouter, HTTPException, Query
 
 from .files import check_base
+from .flow import record
 from .store import Auth, Session, new_id
 
 router = APIRouter(prefix="/v1", tags=["Shared files"])
@@ -27,7 +28,8 @@ def move_to_trash(file_id: str, access: Auth):
     """Move all versions together, provided the caller reviewed the current head."""
     with access.session(write=True) as s:
         head = s.db.execute(
-            "SELECT path_key,version FROM active_files WHERE room=? AND id=?", (s.room, file_id)
+            "SELECT path_key,version FROM active_files WHERE room=? AND id=?",
+            (s.room, file_id),
         ).fetchone()
         if not head:
             raise HTTPException(404, "File not found")
@@ -48,6 +50,7 @@ def move_to_trash(file_id: str, access: Auth):
         s.db.execute(
             "UPDATE files SET path_key=? WHERE room=? AND path_key=?", (":" + batch, *params)
         )
+        record(s, "storage", "Moved to Trash", file_id=file_id)
         return {"id": batch, "versions": head["version"]}
 
 
@@ -74,7 +77,7 @@ def trash(access: Auth, limit: int = Query(100, ge=1, le=500), skip: int = Query
 
 def batch_versions(s: Session, batch: str):
     versions = s.db.execute(
-        """SELECT f.id,f.member,t.path_key,t.purging FROM trashed_files t JOIN files f
+        """SELECT f.id,f.member,f.version,t.path_key,t.purging FROM trashed_files t JOIN files f
            ON f.id=t.file_id AND f.room=t.room WHERE t.room=? AND t.trash=?""",
         (s.room, batch),
     ).fetchall()
@@ -88,7 +91,8 @@ def batch_versions(s: Session, batch: str):
 def restore(batch: str, access: Auth):
     """Restore the original IDs, versions and authors without replacing another file."""
     with access.session(write=True) as s:
-        first = batch_versions(s, batch)[0]
+        versions = batch_versions(s, batch)
+        first = max(versions, key=lambda entry: entry["version"])
         if first["purging"]:
             raise HTTPException(409, "Permanent deletion has already started")
         if s.db.execute(
@@ -103,6 +107,7 @@ def restore(batch: str, access: Auth):
             (first["path_key"], *params),
         )
         s.db.execute("DELETE FROM trashed_files WHERE room=? AND trash=?", params)
+        record(s, "storage", "Restored versions", file_id=first["id"])
         return {"restored": batch}
 
 
@@ -121,9 +126,15 @@ def purge(batch: str, access: Auth):
             409, "Permanent deletion is pending. Close open downloads and retry."
         ) from exc
     with s.store.db(write=True) as db:
-        db.execute(
+        deleted = db.execute(
             """DELETE FROM files WHERE id IN (SELECT file_id FROM trashed_files
                WHERE room=? AND trash=? AND purging=1)""",
             params,
         )
+        if deleted.rowcount:
+            db.execute(
+                """INSERT INTO flow_events(room,member,kind,status,label,detail,created)
+                   VALUES(?,?,'storage','done','Permanently deleted versions',?,?)""",
+                (s.room, s.member, str(deleted.rowcount), s.store.clock()),
+            )
     return {"deleted": batch, "versions": len(versions)}

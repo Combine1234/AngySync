@@ -1,10 +1,11 @@
+import { t } from "./i18n.js";
 import { api, post } from "./api.js";
 import { $, el, modal, field, button, bytes, empty, icon, toast } from "./ui.js";
-import { action, imagePath, local as t, options, selector } from "./artifacts.js";
+import { action, imagePath, options, selector } from "./artifacts.js";
 import { createEditor } from "./editor.js";
 import { uploadDialog } from "./transfers.js";
 
-export function createStudio(ctx) {
+export function createStudio(ctx, previous = null) {
   const root = $("studioView");
   const content = el("div", "studio-content");
   let mounted = false,
@@ -23,13 +24,13 @@ export function createStudio(ctx) {
   const head = el("div", "studio-head");
   const name = el("div", "studio-title");
   name.append(
-    el("h2", "", t("Workspace studio", "สตูดิโอไฟล์")),
-    el("p", "", t("Edit and process files on the host.", "แก้ไขและประมวลผลไฟล์บนโฮสต์")),
+    el("h2", "", t("Workspace studio")),
+    el("p", "", t("Edit and process files on the host.")),
   );
-  const task = selector(t("Link saves to my task", "เชื่อมการบันทึกกับงานของฉัน"));
+  const task = selector(t("Link saves to my task"));
   task.className = "studio-job";
   const tools = el("div", "studio-actions");
-  const upload = action("upload", t("Upload", "อัปโหลด"), () =>
+  const upload = action("upload", t("Upload"), () =>
     uploadDialog(
       () => switchTab(false),
       async () => {
@@ -41,7 +42,7 @@ export function createStudio(ctx) {
   tools.append(
     task,
     upload,
-    action("plus", t("New file", "สร้างไฟล์"), () => editor.create(), "primary"),
+    action("plus", t("New file"), () => editor.create(), "primary"),
   );
   head.append(name, tools);
   const banner = el("div", "studio-source");
@@ -51,24 +52,19 @@ export function createStudio(ctx) {
   const layout = el("div", "studio-layout");
   const pane = el("div", "studio-pane");
   const tabs = el("div", "studio-tabs");
-  const local = action(
-    "folder",
-    t("Workspace", "พื้นที่ทำงาน"),
-    () => switchTab(false),
-    "studio-tab",
-  );
+  const local = action("folder", t("Workspace"), () => switchTab(false), "studio-tab");
   const github = action("network", "GitHub", () => switchTab(true), "studio-tab");
   tabs.append(local, github);
   const filter = el("input", "studio-search");
   filter.type = "search";
   filter.maxLength = 180;
-  filter.placeholder = t("Find a file…", "ค้นหาไฟล์…");
-  filter.setAttribute("aria-label", t("Find a file", "ค้นหาไฟล์"));
+  filter.placeholder = t("Find a file…");
+  filter.setAttribute("aria-label", t("Find a file"));
   const directory = el("div", "studio-directory");
   const list = el("div", "studio-list");
   const pages = el("div", "studio-pages");
   const prev = button(
-    t("Previous", "ก่อนหน้า"),
+    t("Previous"),
     () => {
       skip = Math.max(0, skip - 100);
       return loadList();
@@ -77,7 +73,7 @@ export function createStudio(ctx) {
   );
   const page = el("span");
   const next = button(
-    t("Next", "ถัดไป"),
+    t("Next"),
     () => {
       skip += 100;
       return loadList();
@@ -103,13 +99,25 @@ export function createStudio(ctx) {
       await ctx.refresh().catch((err) => toast(err.message));
     },
   });
+  if (previous) {
+    git = previous.git;
+    filter.value = previous.filter;
+    if (ctx.getState()) {
+      jobs();
+      task.value = previous.job;
+    }
+    editor.restore(previous.draft);
+  }
+  function snapshot() {
+    return { git, filter: filter.value, job: task.value, draft: editor.snapshot() };
+  }
   const owner = () => ctx.getState().role === "owner";
   function jobs() {
     const state = ctx.getState();
     const mine = state.jobs.filter((j) => j.member === state.me && !j.ended);
     options(
       task,
-      t("No linked task", "ไม่ระบุงาน"),
+      t("No linked task"),
       mine.map((j) => [j.id, "#" + j.seq + " · " + j.title]),
     );
     task.hidden = !mine.length;
@@ -122,8 +130,8 @@ export function createStudio(ctx) {
   function linkDialog() {
     const prior = source;
     const area = modal(
-      prior ? t("Change GitHub source", "เปลี่ยนต้นทาง GitHub") : t("Link GitHub", "เชื่อม GitHub"),
-      t("Read repository", "อ่านรีโพซิทอรี"),
+      prior ? t("Change GitHub source") : t("Link GitHub"),
+      t("Read repository"),
       async () => {
         await link(repo.value.trim(), branch.value.trim(), prior);
       },
@@ -134,23 +142,18 @@ export function createStudio(ctx) {
         "",
         t(
           "Use a public GitHub repository. Everyone here can browse the pinned commit and import files. The host keeps edits in this workspace.",
-          "ใช้รีโพซิทอรีสาธารณะบน GitHub ทุกคนในพื้นที่เปิดดู commit ที่เลือกและนำเข้าไฟล์ได้ การแก้ไขจะเก็บที่โฮสต์",
         ),
       ),
     );
-    const repo = field(
-      t("GitHub URL or owner/repository", "ลิงก์ GitHub หรือ ชื่อเจ้าของ/ชื่อรีโป"),
-      "text",
-      {
-        required: true,
-        maxLength: 170,
-        placeholder: "https://github.com/owner/project",
-        value: prior?.repo || "",
-      },
-    );
-    const branch = field(t("Branch (optional)", "สาขา (ไม่จำเป็น)"), "text", {
+    const repo = field(t("GitHub URL or owner/repository"), "text", {
+      required: true,
+      maxLength: 170,
+      placeholder: "https://github.com/owner/project",
+      value: prior?.repo || "",
+    });
+    const branch = field(t("Branch (optional)"), "text", {
       maxLength: 160,
-      placeholder: t("Default branch", "ใช้สาขาเริ่มต้น"),
+      placeholder: t("Default branch"),
       value: prior?.branch || "",
     });
     area.append(
@@ -159,7 +162,6 @@ export function createStudio(ctx) {
         "",
         t(
           "No access tokens. Up to 5,000 entries and 8 MiB per import. Use Upload for larger files.",
-          "ไม่ต้องใส่คีย์ รองรับไม่เกิน 5,000 รายการและนำเข้าได้สูงสุด 8 MiB ต่อไฟล์ ไฟล์ใหญ่ให้ใช้อัปโหลด",
         ),
       ),
     );
@@ -171,26 +173,20 @@ export function createStudio(ctx) {
     displaySource();
     await switchTab(true);
     toast(
-      (prior?.head === source.head
-        ? t("Already current", "เป็นเวอร์ชันล่าสุดแล้ว")
-        : t("Pinned GitHub commit", "เลือก GitHub commit แล้ว")) +
+      (prior?.head === source.head ? t("Already current") : t("Pinned GitHub commit")) +
         " · " +
         source.head.slice(0, 8),
     );
   }
   function unlink() {
     const prior = source;
-    const area = modal(
-      t("Disconnect GitHub?", "ยกเลิกการเชื่อม GitHub หรือไม่"),
-      t("Disconnect", "ยกเลิกการเชื่อม"),
-      async () => {
-        await api("/repository?head=" + prior.head, "DELETE");
-        changed++;
-        source = null;
-        displaySource();
-        await switchTab(false);
-      },
-    );
+    const area = modal(t("Disconnect GitHub?"), t("Disconnect"), async () => {
+      await api("/repository?head=" + prior.head, "DELETE");
+      changed++;
+      source = null;
+      displaySource();
+      await switchTab(false);
+    });
     area.append(
       el("p", "mono", prior.repo + " @ " + prior.head.slice(0, 8)),
       el(
@@ -198,7 +194,6 @@ export function createStudio(ctx) {
         "",
         t(
           "This removes the repository browser for everyone. Imported versions remain in this workspace.",
-          "ทุกคนจะไม่เห็นรายการไฟล์จากรีโป ไฟล์ที่นำเข้าแล้วจะยังอยู่ครบ",
         ),
       ),
     );
@@ -213,19 +208,16 @@ export function createStudio(ctx) {
     badge.append(icon("network"));
     if (!source) {
       text.append(
-        el("strong", "", t("GitHub source", "ต้นทาง GitHub")),
+        el("strong", "", t("GitHub source")),
         el(
           "span",
           "",
           owner()
-            ? t("Import files from a public repository.", "นำเข้าไฟล์จากรีโพซิทอรีสาธารณะ")
-            : t(
-                "The owner can link a public repository.",
-                "เจ้าของพื้นที่สามารถเชื่อมรีโพซิทอรีสาธารณะ",
-              ),
+            ? t("Import files from a public repository.")
+            : t("The owner can link a public repository."),
         ),
       );
-      if (owner()) controls.append(button(t("Link GitHub", "เชื่อม GitHub"), linkDialog));
+      if (owner()) controls.append(button(t("Link GitHub"), linkDialog));
     } else {
       const repo = source;
       const title = el("a", "", repo.repo);
@@ -234,24 +226,21 @@ export function createStudio(ctx) {
       title.rel = "noopener noreferrer";
       const rev = el("code", "", repo.branch + " @ " + repo.head.slice(0, 8));
       rev.title = repo.head;
-      const tag = el("span", "", repo.files + t(" files · Read only", " ไฟล์ · อ่านอย่างเดียว"));
-      tag.title = t("Checked ", "ตรวจเมื่อ ") + new Date(repo.checked * 1000).toLocaleString();
+      const tag = el("span", "", repo.files + t(" files · Read only"));
+      tag.title = t("Checked ") + new Date(repo.checked * 1000).toLocaleString();
       text.append(title, rev, tag);
       if (owner())
         controls.append(
-          button(t("Check for updates", "ตรวจอัปเดต"), async () => {
+          button(t("Check for updates"), async () => {
             if (
               confirm(
-                t(
-                  "Pin the latest commit on this branch? Saved workspace versions will be kept.",
-                  "ใช้ commit ล่าสุดของสาขานี้หรือไม่ เวอร์ชันในพื้นที่ทำงานจะยังอยู่ครบ",
-                ),
+                t("Pin the latest commit on this branch? Saved workspace versions will be kept."),
               )
             )
               await link(repo.repo, repo.branch, repo);
           }),
-          button(t("Change", "เปลี่ยน"), linkDialog, "text"),
-          button(t("Disconnect", "ยกเลิกการเชื่อม"), unlink, "text"),
+          button(t("Change"), linkDialog, "text"),
+          button(t("Disconnect"), unlink, "text"),
         );
     }
     banner.replaceChildren(badge, text, controls);
@@ -263,30 +252,25 @@ export function createStudio(ctx) {
       async () => {
         if (importing) return;
         if (!repo || entry.imported) return editor.open({ id: entry.file_id || entry.id });
-        if (big)
-          return toast(t("Use Upload for files over 8 MiB.", "ไฟล์เกิน 8 MiB ให้อัปโหลดเอง"));
-        const fields = modal(
-          t("Import to workspace", "นำเข้าไฟล์"),
-          t("Import file", "นำเข้าไฟล์"),
-          async () => {
-            if (importing || !editor.guard()) return false;
-            importing = true;
-            try {
-              const version = await post("/repository/import", {
-                head: repo.head,
-                path: entry.path,
-                base: entry.base,
-                job: task.value || null,
-              });
-              await editor.open(version, true);
-              await switchTab(false);
-              await ctx.refresh().catch((err) => toast(err.message));
-              toast(t("Imported ", "นำเข้าแล้ว ") + version.path + " · v" + version.version);
-            } finally {
-              importing = false;
-            }
-          },
-        );
+        if (big) return toast(t("Use Upload for files over 8 MiB."));
+        const fields = modal(t("Import to workspace"), t("Import file"), async () => {
+          if (importing || !editor.guard()) return false;
+          importing = true;
+          try {
+            const version = await post("/repository/import", {
+              head: repo.head,
+              path: entry.path,
+              base: entry.base,
+              job: task.value || null,
+            });
+            await editor.open(version, true);
+            await switchTab(false);
+            await ctx.refresh().catch((err) => toast(err.message));
+            toast(t("Imported ") + version.path + " · v" + version.version);
+          } finally {
+            importing = false;
+          }
+        });
         fields.append(
           el("p", "mono", entry.path),
           el("p", "", repo.repo + " @ " + repo.head.slice(0, 8) + " · " + bytes(entry.size)),
@@ -294,13 +278,10 @@ export function createStudio(ctx) {
             "p",
             "",
             entry.base
-              ? t("This adds a new version after v", "จะเพิ่มเวอร์ชันใหม่ต่อจาก v") +
+              ? t("This adds a new version after v") +
                   entry.base +
-                  t(". Your previous versions remain available.", " เวอร์ชันเดิมจะยังอยู่ครบ")
-              : t(
-                  "A copy will be saved here for all members. Your edits will stay on the host.",
-                  "บันทึกสำเนาสำหรับสมาชิกทุกคนในพื้นที่ การแก้ไขจะอยู่บนโฮสต์",
-                ),
+                  t(". Your previous versions remain available.")
+              : t("A copy will be saved here for all members. Your edits will stay on the host."),
           ),
         );
       },
@@ -311,12 +292,12 @@ export function createStudio(ctx) {
     file.append(el("strong", "", entry.path.slice(index + 1)));
     const extra = repo
       ? big
-        ? t("Upload instead", "ต้องอัปโหลด")
+        ? t("Upload instead")
         : entry.imported
-          ? t("Open v", "เปิด v") + entry.base
+          ? t("Open v") + entry.base
           : entry.base
-            ? t("Import over v", "นำเข้าต่อจาก v") + entry.base
-            : t("Import", "นำเข้า")
+            ? t("Import over v") + entry.base
+            : t("Import")
       : "v" + entry.version;
     const detail = el("span", "", extra + " · " + bytes(entry.size));
     if (index >= 0) file.append(el("span", "studio-dirname", entry.path.slice(0, index + 1)));
@@ -341,15 +322,12 @@ export function createStudio(ctx) {
       lastList = null;
       const call = empty(
         "network",
-        t("No source linked", "ยังไม่เชื่อมรีโป"),
+        t("No source linked"),
         owner()
-          ? t(
-              "Link a public GitHub repository to browse its files.",
-              "เชื่อมรีโปสาธารณะบน GitHub เพื่อเปิดดูไฟล์",
-            )
-          : t("Ask the workspace owner to connect GitHub.", "ให้เจ้าของพื้นที่เชื่อม GitHub"),
+          ? t("Link a public GitHub repository to browse its files.")
+          : t("Ask the workspace owner to connect GitHub."),
       );
-      if (owner()) call.append(button(t("Link repository", "เชื่อมรีโป"), linkDialog));
+      if (owner()) call.append(button(t("Link repository"), linkDialog));
       list.replaceChildren(call);
       pages.hidden = true;
       return;
@@ -373,9 +351,7 @@ export function createStudio(ctx) {
           el(
             "p",
             "studio-nothing",
-            filter.value
-              ? t("No matching files.", "ไม่พบไฟล์ที่ค้นหา")
-              : t("No files here yet.", "ยังไม่มีไฟล์"),
+            filter.value ? t("No matching files.") : t("No files here yet."),
           ),
         );
       prev.hidden = skip === 0;
@@ -438,5 +414,5 @@ export function createStudio(ctx) {
     ctx.navigate("studio");
     if (mounted) return editor.open(target);
   }
-  return { show, refresh, openFile, modified: editor.modified };
+  return { show, refresh, openFile, modified: editor.modified, snapshot };
 }
