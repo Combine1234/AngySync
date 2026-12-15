@@ -27,6 +27,7 @@ body.partnership {
   gap: 16px;
 }
 .mast {
+  flex-wrap: wrap;
   border-bottom: 1px solid #272b2c;
 }
 .mast .brand {
@@ -71,6 +72,12 @@ body.partnership {
   letter-spacing: -0.035em;
   line-height: 1.23;
   max-width: 10ch;
+}
+.intro h1:is(:lang(zh), :lang(ja)) {
+  line-height: 1.22;
+  letter-spacing: normal;
+  max-width: none;
+  text-wrap: balance;
 }
 .intro p {
   font-size: 17px;
@@ -305,6 +312,8 @@ body.partnership {
   }
   .mast {
     min-height: 66px;
+    padding-block: 13px;
+    row-gap: 10px;
   }
   .mast .brand {
     font-size: 20px;
@@ -368,6 +377,10 @@ body.partnership {
   }
 }
 @media (max-width: 540px) {
+  .lang button {
+    min-width: 42px;
+    padding-inline: 9px;
+  }
   .who {
     grid-template-columns: 100%;
   }

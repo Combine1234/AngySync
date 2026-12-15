@@ -1,3 +1,4 @@
+import { preferredLanguage, rememberLanguage, translate } from "../language.js";
 import { questionnaire } from "./questions.js";
 
 const byId = (id) => document.getElementById(id);
@@ -8,18 +9,14 @@ const feedback = byId("feedback");
 const outcome = byId("outcome");
 const preference = new URLSearchParams(location.search).get("lang");
 const receiptKey = "angysync.hosting.v1";
-let language = ["en", "th"].includes(preference)
-  ? preference
-  : navigator.language.toLowerCase().startsWith("th")
-    ? "th"
-    : "en";
+let language = preferredLanguage(preference);
 let questions,
   step = 0,
   phase = "loading",
   busy = false,
   receipt;
 const answers = {};
-const t = (en, th) => (language === "th" ? th : en);
+const t = (source) => translate(language, source);
 
 function localReceipt() {
   try {
@@ -57,7 +54,7 @@ function row(question, key, title) {
         fields.querySelector('[value="none"]').checked = false;
         if (fields.querySelectorAll("input:checked").length > 3) {
           control.checked = false;
-          feedback.textContent = t("Choose up to three options.", "เลือกได้สูงสุด 3 ข้อ");
+          feedback.textContent = t("Choose up to three options.");
         }
       }
     }
@@ -74,73 +71,62 @@ function showOutcome() {
   const action = document.createElement(phase === "failed" ? "button" : "a");
   action.className = "secondary";
   if (phase === "done") {
-    byId("question").textContent = t(
-      "Thanks for helping shape AngySync.",
-      "ขอบคุณที่ช่วยออกแบบ AngySync",
-    );
+    byId("question").textContent = t("Thanks for helping shape AngySync.");
     byId("hint").textContent = t(
       "Your response has been counted. Invite a teammate to share their own view, too.",
-      "นับคำตอบของคุณแล้ว คุณส่งลิงก์แบบสำรวจให้เพื่อนในทีมตอบได้ด้วย",
     );
     action.href = "/";
-    action.textContent = t("Back to AngySync", "กลับไปที่ AngySync");
+    action.textContent = t("Back to AngySync");
     const share = document.createElement("button");
     share.type = "button";
     share.className = "primary";
-    share.textContent = t("Copy survey link", "คัดลอกลิงก์แบบสำรวจ");
+    share.textContent = t("Copy survey link");
     share.onclick = async () => {
       const url = new URL("/survey/?lang=" + language, location.origin).href;
       try {
         await navigator.clipboard.writeText(url);
-        share.textContent = t("Copied", "คัดลอกแล้ว");
+        share.textContent = t("Copied");
       } catch {
         const link = document.createElement("input");
         link.readOnly = true;
         link.value = url;
-        link.setAttribute("aria-label", t("Survey link", "ลิงก์แบบสำรวจ"));
+        link.setAttribute("aria-label", t("Survey link"));
         share.replaceWith(link);
         link.select();
       }
     };
     outcome.append(share);
   } else if (phase === "failed") {
-    byId("question").textContent = t("Couldn’t reach the survey", "เชื่อมต่อแบบสำรวจไม่ได้");
-    byId("hint").textContent = t(
-      "Check your connection and try again.",
-      "ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง",
-    );
-    action.textContent = t("Retry", "ลองอีกครั้ง");
+    byId("question").textContent = t("Couldn’t reach the survey");
+    byId("hint").textContent = t("Check your connection and try again.");
+    action.textContent = t("Retry");
     action.onclick = load;
   } else {
-    byId("question").textContent = t(
-      "This host isn’t collecting responses.",
-      "โฮสต์นี้ยังไม่เปิดรับคำตอบ",
-    );
+    byId("question").textContent = t("This host isn’t collecting responses.");
     byId("hint").textContent = t(
       "No workspace information has been sent. Contact RoboTarn if you have a suggestion.",
-      "ไม่มีการส่งข้อมูลงานของคุณ หากมีข้อเสนอแนะติดต่อทีม RoboTarn ได้โดยตรง",
     );
     action.href = "mailto:thanawatsukamporn@gmail.com";
-    action.textContent = t("Email RoboTarn", "ส่งอีเมลถึง RoboTarn");
+    action.textContent = t("Email RoboTarn");
   }
   outcome.append(action);
 }
 
 function render(focus = false) {
   document.documentElement.lang = language;
+  document.querySelector(".survey-language").setAttribute("aria-label", t("Language"));
   questions = questionnaire(language);
   for (const control of document.querySelectorAll("[data-language]")) {
     control.setAttribute("aria-pressed", String(control.dataset.language === language));
   }
-  const title = t("Workspace survey", "แบบสำรวจ Workspace");
+  const title = t("Workspace survey");
   byId("kicker").textContent = title;
   document.title = title + " · AngySync";
   byId("privacy").textContent = t(
     "RoboTarn is exploring this service. We count choices only. No name, email, project or files are requested. A random receipt helps prevent duplicate submissions.",
-    "แบบสำรวจแนวทางบริการของ RoboTarn ไม่มีการสมัครบริการ เรานับเฉพาะยอดรวมแต่ละตัวเลือก ไม่ขอชื่อ อีเมล โปรเจกต์หรือไฟล์ และใช้รหัสสุ่มเพื่อป้องกันการส่งซ้ำ",
   );
-  byId("contact").textContent = t("Contact RoboTarn", "ติดต่อ RoboTarn");
-  byId("home").textContent = t("Open AngySync ↗", "เปิด AngySync ↗");
+  byId("contact").textContent = t("Contact RoboTarn");
+  byId("home").textContent = t("Open AngySync ↗");
   const active = phase === "form";
   progress.hidden = form.hidden = !active;
   outcome.hidden = active || phase === "loading";
@@ -164,11 +150,10 @@ function render(focus = false) {
       ...Object.entries(question.choices).map(([key, title]) => row(question, key, title)),
     );
     byId("back").hidden = step === 0;
-    byId("back").textContent = t("← Back", "← ย้อนกลับ");
-    byId("next").textContent =
-      step === questions.length - 1 ? t("Submit answers", "ส่งคำตอบ") : t("Next →", "ถัดไป →");
+    byId("back").textContent = t("← Back");
+    byId("next").textContent = step === questions.length - 1 ? t("Submit answers") : t("Next →");
   } else if (phase === "loading") {
-    byId("question").textContent = t("Loading survey…", "กำลังเปิดแบบสำรวจ…");
+    byId("question").textContent = t("Loading survey…");
     byId("hint").textContent = "";
   } else {
     showOutcome();
@@ -201,6 +186,7 @@ for (const control of document.querySelectorAll("[data-language]")) {
   control.onclick = () => {
     if (busy) return;
     language = control.dataset.language;
+    rememberLanguage(language);
     history.replaceState(null, "", location.pathname + "?lang=" + language);
     render();
   };
@@ -216,7 +202,7 @@ form.onsubmit = async (event) => {
   if (busy || phase !== "form") return;
   const key = questions[step].key;
   if (!answers[key]?.length) {
-    feedback.textContent = t("Choose an option to continue.", "เลือกคำตอบก่อนดำเนินการต่อ");
+    feedback.textContent = t("Choose an option to continue.");
     fields.querySelector("input").focus();
     return;
   }
@@ -232,7 +218,7 @@ form.onsubmit = async (event) => {
   }
   busy = true;
   fields.disabled = byId("next").disabled = byId("back").disabled = true;
-  byId("next").textContent = t("Sending…", "กำลังส่ง…");
+  byId("next").textContent = t("Sending…");
   feedback.textContent = "";
   try {
     receipt ||=
@@ -251,10 +237,7 @@ form.onsubmit = async (event) => {
       body: JSON.stringify(body),
     });
     if (response.status === 429) {
-      feedback.textContent = t(
-        "The survey is busy. Try again later.",
-        "มีผู้ตอบจำนวนมาก โปรดลองใหม่ภายหลัง",
-      );
+      feedback.textContent = t("The survey is busy. Try again later.");
       return;
     }
     if (!response.ok || (await response.json()).accepted !== true) throw Error();
@@ -262,14 +245,11 @@ form.onsubmit = async (event) => {
     phase = "done";
     render(true);
   } catch {
-    feedback.textContent = t(
-      "We couldn’t confirm your response. Try sending it again.",
-      "ยังยืนยันการส่งไม่ได้ กรุณาลองส่งอีกครั้ง",
-    );
+    feedback.textContent = t("We couldn’t confirm your response. Try sending it again.");
   } finally {
     busy = false;
     fields.disabled = byId("next").disabled = byId("back").disabled = false;
-    byId("next").textContent = t("Submit answers", "ส่งคำตอบ");
+    byId("next").textContent = t("Submit answers");
   }
 };
 load();

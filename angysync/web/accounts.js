@@ -260,7 +260,7 @@ export function account(ctx, joined = false) {
     fields.append(reveal);
   }
   const exit = button(
-    token ? t("Sign out of this tab") : "Sign out of this device",
+    token ? t("Sign out of this tab") : t("Sign out of this device"),
     () => signOut(),
     "danger",
   );

@@ -30,6 +30,7 @@ body.survey {
   gap: 14px;
 }
 .survey-top {
+  flex-wrap: wrap;
   padding-bottom: 22px;
   border-bottom: 1px solid #23272a;
 }
@@ -69,6 +70,7 @@ body.survey {
 }
 #status {
   color: #bdc8cc;
+  white-space: nowrap;
 }
 #progress {
   display: flex;
@@ -232,5 +234,6 @@ body.survey {
   }
   .survey-language button {
     min-width: 42px;
+    padding-inline: 9px;
   }
 }

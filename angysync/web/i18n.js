@@ -1,32 +1,10 @@
 import { messages } from "./messages.js";
-
-const preference = "angysync.language";
-const languages = { en: "English", "zh-CN": "简体中文", th: "ไทย", ja: "日本語" };
-
-function preferredLanguage() {
-  try {
-    const saved = localStorage.getItem(preference);
-    if (Object.hasOwn(languages, saved)) return saved;
-  } catch {
-    // The dashboard can still change language if persistent storage is disabled.
-  }
-  for (const tag of navigator.languages || [navigator.language]) {
-    const code = tag.toLowerCase().split("-")[0];
-    if (code === "zh") return "zh-CN";
-    if (Object.hasOwn(languages, code)) return code;
-  }
-  return "en";
-}
+import { languages, preferredLanguage, rememberLanguage, translate } from "./language.js";
 
 export let locale = preferredLanguage();
-const column = { "zh-CN": 0, th: 1, ja: 2 };
 
 export function t(source, values) {
-  const translation = messages[source]?.[column[locale]] ?? source;
-  if (!values) return translation;
-  return translation.replace(/\{(\w+)\}/g, (match, key) =>
-    Object.hasOwn(values, key) ? String(values[key]) : match,
-  );
+  return translate(locale, source, values);
 }
 
 export function quantity(count, one, many) {
@@ -71,11 +49,7 @@ export function setupLanguages(onChange) {
     select.onchange = () => {
       if (!Object.hasOwn(languages, select.value) || select.value === locale) return;
       locale = select.value;
-      try {
-        localStorage.setItem(preference, locale);
-      } catch {
-        // Keep the current tab usable in private mode.
-      }
+      rememberLanguage(locale);
       applyLanguage();
       onChange();
     };

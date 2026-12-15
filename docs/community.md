@@ -1,11 +1,13 @@
 # Team and workspace survey
 
-[Open AngySync](https://angysync.robotarn.org/) · [English survey](https://angysync.robotarn.org/survey/?lang=en) · [ตอบแบบสำรวจภาษาไทย](https://angysync.robotarn.org/survey/?lang=th) · [All guides](README.md)
+[Open AngySync](https://angysync.robotarn.org/) · [English survey](https://angysync.robotarn.org/survey/?lang=en) · [ตอบแบบสำรวจภาษาไทย](https://angysync.robotarn.org/survey/?lang=th) · [简体中文问卷](https://angysync.robotarn.org/survey/?lang=zh-CN) · [日本語のアンケート](https://angysync.robotarn.org/survey/?lang=ja) · [All guides](README.md)
 
 **RoboTarn** · Thanawat Sukamporn and Tanakorn suansan<br />
 For project work and partnerships, email [thanawatsukamporn@gmail.com](mailto:thanawatsukamporn@gmail.com). You can also open **Team & contact** on the sign-in page or in your profile. Donations are currently closed.
 
 ## แบบสำรวจบริการฝากงาน
+
+หน้าแบบสำรวจและหน้าติดต่อใช้ภาษาเดียวกับแดชบอร์ด กดเปลี่ยนภาษามุมบนของหน้าได้โดยคำตอบและข้อความที่กำลังพิมพ์ยังอยู่ ถ้าเปิดลิงก์ที่ระบุภาษาไว้ ระบบจะใช้ภาษานั้นก่อน
 
 แบบสำรวจมี 4 ข้อ คุณอยากฝากทั้งโปรเจกต์ไว้กับ RoboTarn ฝากเฉพาะไฟล์หรือประวัติงาน หรือเก็บทุกอย่างไว้กับทีมเอง อีก 3 ข้อถามถึงวิธีส่งต่องานให้เพื่อน พื้นที่ที่ต้องใช้ และฟีเจอร์ที่สำคัญกับทีมที่สุด
 
@@ -18,6 +20,8 @@ For project work and partnerships, email [thanawatsukamporn@gmail.com](mailto:th
 **ผู้ดูแลที่ได้รับสิทธิ์** เปิดโปรเจกต์ที่ตั้งค่าไว้ แล้วกดโปรไฟล์ → **Team & contact → Survey results → ไทย → ดาวน์โหลด CSV** ภาพด้านล่างใช้คำตอบตัวอย่างจากระบบทดสอบ
 
 ## What the four questions measure
+
+The survey and [inquiry form](https://angysync.robotarn.org/sponsor/) open in the dashboard language. A link can request a specific language. Switching languages keeps the current answers or draft and saves the preference in this browser.
 
 | Question | What we want to learn |
 | --- | --- |
@@ -32,7 +36,7 @@ A persistent working folder is a proposal. Today, your checkout stays on your ma
 
 1. Sign in as the designated owner and select the project associated with that membership.
 2. Open your profile, then **Team & contact → Survey results**. Other project owners and members cannot open the results.
-3. Choose **English** or **ไทย** and select **Download CSV**. The export contains one row per choice, with a stable code, translated label, vote count and total responses. Percentages use all submissions as the denominator. The last question allows several votes per submission.
+3. Choose **English**, **ไทย**, **简体中文** or **日本語** and select **Download CSV**. The export contains one row per choice, with a stable code, translated label, vote count and total responses. Percentages use all submissions as the denominator. The last question allows several votes per submission.
 
 <p align="center"><img src="images/survey-results.png" width="460" alt="Example with one local test response, the language switch and Download CSV" /></p>
 

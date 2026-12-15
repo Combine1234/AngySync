@@ -1,4 +1,5 @@
-import { t } from "./i18n.js";
+import { locale as dashboardLocale, t } from "./i18n.js";
+import { languages, translate } from "./language.js";
 import { api } from "./api.js";
 import { button, el, modal } from "./ui.js";
 import { questionnaire } from "./survey/questions.js";
@@ -13,7 +14,6 @@ const contactSettings = fetch("/v1/contact", {
 })
   .then((r) => (r.ok ? r.json() : null))
   .catch(() => null);
-const language = () => (document.documentElement.lang.startsWith("th") ? "th" : "en");
 
 const settings = fetch("/v1/community", {
   credentials: "omit",
@@ -46,7 +46,7 @@ function workLink() {
   const a = link("/sponsor/", t("Sponsor or hire us ↗"), "work-link");
   contactSettings.then((options) => {
     const url = new URL("/sponsor/", options?.open === false ? officialSurvey : location.origin);
-    url.searchParams.set("lang", language());
+    url.searchParams.set("lang", dashboardLocale);
     a.href = url.href;
     a.title = url.hostname;
   });
@@ -57,7 +57,7 @@ function surveyLink() {
   const a = link("/survey/", t("Service survey ↗"), "survey-link");
   settings.then((options) => {
     const url = new URL(options?.survey === false ? officialSurvey : "/survey/", location.origin);
-    url.searchParams.set("lang", language());
+    url.searchParams.set("lang", dashboardLocale);
     a.href = url.href;
     a.title = url.hostname;
   });
@@ -78,27 +78,25 @@ function download(rows) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-function summary(data, locale = language()) {
+function summary(data, locale = dashboardLocale) {
   const { total, counts } = data;
-  const thai = locale === "th";
-  const fields = modal(thai ? "ผลแบบสำรวจ" : "Survey results", "", null);
+  const tr = (source, values) => translate(locale, source, values);
+  const fields = modal(tr("Survey results"), "", null);
   const panel = el("section", "survey-summary");
   panel.lang = locale;
   const top = el("div", "survey-total");
   const rows = [["question", "choice", "label", "votes", "responses"]];
   top.append(
-    el("strong", "", thai ? total + " คำตอบ" : total === 1 ? "1 response" : total + " responses"),
-    button(thai ? "English" : "ไทย", () => summary(data, thai ? "en" : "th"), "text"),
-    button(thai ? "ดาวน์โหลด CSV" : "Download CSV", () => download(rows)),
+    el("strong", "", tr(total === 1 ? "{count} response" : "{count} responses", { count: total })),
   );
-  panel.append(
-    top,
-    el(
-      "p",
-      "small",
-      thai ? "ข้อสุดท้ายเลือกได้สูงสุด 3 ข้อ" : "The last question allows up to three choices.",
-    ),
-  );
+  for (const [code, name] of Object.entries(languages)) {
+    if (code === locale) continue;
+    const change = button(name, () => summary(data, code), "text");
+    change.lang = code;
+    top.append(change);
+  }
+  top.append(button(tr("Download CSV"), () => download(rows)));
+  panel.append(top, el("p", "small", tr("The last question allows up to three choices.")));
   for (const { key, title, choices } of questionnaire(locale)) {
     const group = el("section", "survey-tally");
     group.append(el("h3", "", title));

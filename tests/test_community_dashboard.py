@@ -130,5 +130,20 @@ def test_public_survey_and_private_results(live, survey_owner):  # noqa: F811
             "restore",
             "permissions",
         }
+        for language, button, label in [
+            ("简体中文", "下载 CSV", "整个项目"),
+            ("日本語", "CSV をダウンロード", "プロジェクト全体"),
+        ]:
+            page.locator(".survey-total").get_by_text(language, exact=True).click()
+            assert label in page.locator(".survey-summary").inner_text()
+            with page.expect_download() as translated:
+                page.get_by_role("button", name=button).click()
+            with Path(translated.value.path()).open(encoding="utf-8-sig", newline="") as file:
+                report_rows = list(csv.DictReader(file))
+            assert label in report_rows[0]["label"]
+            keys = ("question", "choice", "votes", "responses")
+            assert [[row[k] for k in keys] for row in report_rows] == [
+                [row[k] for k in keys] for row in rows
+            ]
         assert not errors and not outside
         browser.close()
