@@ -1,0 +1,189 @@
+"""Workspace membership and the human/agent message stream."""
+
+import secrets
+import sqlite3
+import unicodedata
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+from .paths import clean_text
+from .store import INVITE_SECONDS, LEASE_SECONDS, Auth, Store, digest, issue, new_id
+
+router = APIRouter(prefix="/v1", tags=["Workspace"])
+Name = Annotated[str, Field(min_length=1, max_length=64), AfterValidator(clean_text)]
+Line = Annotated[str, Field(min_length=1, max_length=2000), AfterValidator(clean_text)]
+
+
+class Body(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Workspace(Body):
+    name: Name
+    display: Name
+
+
+class Join(Body):
+    invite: str = Field(max_length=128)
+    display: Name
+
+
+class Message(Body):
+    text: Line
+    to: str | None = Field(default=None, max_length=64)
+
+
+def add_member(db, room, display, role):
+    token = issue("angy")
+    member = new_id()
+    try:
+        db.execute(
+            "INSERT INTO members(id,room,display,display_key,role,digest) VALUES(?,?,?,?,?,?)",
+            (
+                member,
+                room,
+                display,
+                unicodedata.normalize("NFKC", display).casefold(),
+                role,
+                digest(token),
+            ),
+        )
+    except sqlite3.IntegrityError as exc:
+        raise HTTPException(409, "That name is in use. Choose another name.") from exc
+    name = db.execute("SELECT name FROM rooms WHERE id=?", (room,)).fetchone()[0]
+    return {
+        "room": room,
+        "name": name,
+        "display": display,
+        "role": role,
+        "id": member,
+        "token": token,
+    }
+
+
+@router.post("/workspaces", status_code=201)
+def create_workspace(body: Workspace, access: Auth):
+    """Operator key only. Returns an owner token once."""
+    store = access.store
+    if not secrets.compare_digest(digest(access.token), store.admin_digest):
+        raise HTTPException(403, "Operator key required to provision a workspace")
+    with store.db(write=True) as db:
+        room = new_id()
+        db.execute(
+            "INSERT INTO rooms(id,name,created) VALUES(?,?,?)", (room, body.name, store.clock())
+        )
+        return add_member(db, room, body.display, "owner")
+
+
+@router.post("/invites", status_code=201)
+def invite(access: Auth):
+    """Create a single-use invitation valid for an hour."""
+    with access.session(write=True) as s:
+        s.owner_only()
+        code = issue("join")
+        expires = s.now + INVITE_SECONDS
+        s.db.execute("DELETE FROM invites WHERE expires<=?", (s.now,))
+        s.db.execute("INSERT INTO invites VALUES(?,?,?)", (digest(code), s.room, expires))
+        return {"invite": code, "expires": expires}
+
+
+@router.post("/join", status_code=201)
+def join(body: Join, request: Request):
+    """Redeem an invitation. The resulting bearer token is shown once."""
+    store: Store = request.app.state.store
+    with store.db(write=True) as db:
+        row = db.execute(
+            "DELETE FROM invites WHERE digest=? AND expires>? RETURNING room",
+            (digest(body.invite), store.clock()),
+        ).fetchone()
+        if not row:
+            raise HTTPException(403, "Invalid, used or expired invite")
+        return add_member(db, row["room"], body.display, "member")
+
+
+@router.delete("/members/{member_id}")
+def revoke(member_id: str, access: Auth):
+    with access.session(write=True) as s:
+        s.owner_only()
+        s.find_member(member_id)
+        if s.member == member_id:
+            raise HTTPException(409, "The workspace owner cannot revoke themselves")
+        s.db.execute("UPDATE members SET revoked=? WHERE id=?", (s.now, member_id))
+        s.db.execute("UPDATE jobs SET ended=? WHERE member=? AND ended IS NULL", (s.now, member_id))
+        s.db.execute(
+            "DELETE FROM leases WHERE job IN (SELECT id FROM jobs WHERE member=?)", (member_id,)
+        )
+        s.db.execute(
+            "DELETE FROM waits WHERE requester IN (SELECT id FROM jobs WHERE member=?)",
+            (member_id,),
+        )
+        s.db.execute("DELETE FROM offers WHERE recipient=?", (member_id,))
+        s.db.execute("UPDATE uploads SET expires=? WHERE member=?", (s.now, member_id))
+        return {"revoked": member_id}
+
+
+@router.get("/state")
+def state(access: Auth):
+    """Current roster, active plans, live file reservations and storage usage."""
+    with access.session() as s:
+        room = s.db.execute("SELECT id,name FROM rooms WHERE id=?", (s.room,)).fetchone()
+        members = s.db.execute(
+            "SELECT id,display,role FROM members WHERE room=? AND revoked IS NULL ORDER BY rowid",
+            (s.room,),
+        )
+        jobs = s.db.execute(
+            """SELECT id,member,title,agent,seq,created,last_seen FROM jobs
+               WHERE room=? AND ended IS NULL AND last_seen>? ORDER BY seq""",
+            (s.room, s.now - 3600),
+        )
+        leases = s.db.execute(
+            """SELECT l.id,l.job,l.path,l.expires,j.member FROM leases l JOIN jobs j ON l.job=j.id
+               WHERE l.room=? AND l.expires>? ORDER BY l.path_key""",
+            (s.room, s.now),
+        )
+        return {
+            "room": dict(room),
+            "me": s.member,
+            "role": s.role,
+            "members": list(map(dict, members)),
+            "jobs": list(map(dict, jobs)),
+            "leases": list(map(dict, leases)),
+            "lease_seconds": LEASE_SECONDS,
+            "storage": s.store.usage(s.db, s.room),
+            "now": s.now,
+        }
+
+
+@router.post("/messages", status_code=201, tags=["Chat"])
+def send_message(body: Message, access: Auth):
+    """Send a room message or a private message addressed to a member ID."""
+    with access.session(write=True) as s:
+        if body.to is not None:
+            s.find_member(body.to)
+        cur = s.db.execute(
+            "INSERT INTO messages(room,sender,recipient,text,created) VALUES(?,?,?,?,?)",
+            (s.room, s.member, body.to, body.text, s.now),
+        )
+        return {"id": cur.lastrowid, "created": s.now}
+
+
+@router.get("/messages", tags=["Chat"])
+def messages(
+    access: Auth, after: int | None = Query(None, ge=0), limit: int = Query(60, ge=1, le=200)
+):
+    """Without a cursor, return the latest page. Otherwise read forward from after."""
+    with access.session() as s:
+        order = "DESC" if after is None else "ASC"
+        rows = s.db.execute(
+            f"""SELECT m.id,m.sender,m.recipient AS 'to',m.text,m.created,u.display
+                FROM messages m JOIN members u ON u.id=m.sender
+                WHERE m.room=? AND (m.recipient IS NULL OR m.sender=? OR m.recipient=?)
+                AND m.id>? ORDER BY m.id {order} LIMIT ?""",
+            (s.room, s.member, s.member, after or 0, limit),
+        )
+        items = list(map(dict, rows))
+        if after is None:
+            items.reverse()
+        return {"messages": items, "cursor": items[-1]["id"] if items else after or 0}

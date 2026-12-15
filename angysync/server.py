@@ -1,0 +1,55 @@
+"""AngySync HTTP entry point. A data directory belongs to one running provider."""
+
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from . import __version__, coordination, room
+from .store import CHUNK_BYTES, DEFAULT_QUOTA, Store
+
+
+def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> FastAPI:
+    app = FastAPI(
+        title="AngySync",
+        version=__version__,
+        docs_url=None,
+        redoc_url=None,
+        description="Coordinate coding agents, send messages and share selected files.",
+    )
+    app.state.store = Store(data_dir, admin_key, quota)
+
+    @app.middleware("http")
+    async def boundaries(request: Request, call_next):
+        if request.method in {"POST", "PATCH", "PUT", "DELETE"}:
+            # Bound memory ahead of JSON parsing. Streamed unknown-length bodies are unsupported.
+            size = request.headers.get("content-length", "0")
+            limit = CHUNK_BYTES if request.method == "PATCH" else 64 * 1024
+            if "transfer-encoding" in request.headers or not size.isdecimal() or len(size) > 10:
+                return JSONResponse({"detail": "A fixed content length is required"}, 411)
+            if int(size) > limit:
+                return JSONResponse({"detail": "Request too large"}, 413)
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "private, no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+        )
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(_request: Request, exc: RequestValidationError):
+        # Do not echo submitted tokens, raw user data or the rejected request body.
+        issue = exc.errors()[0]
+        field = ".".join(map(str, issue["loc"][:3]))
+        return JSONResponse({"detail": f"{field}: {issue['msg']}"}, 422)
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok", "version": __version__}
+
+    app.include_router(room.router)
+    app.include_router(coordination.router)
+    return app
