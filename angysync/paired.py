@@ -126,7 +126,7 @@ def pair(root, args):
 
 
 def paired_command(root: Path, args):
-    from .cli import active_job, history, output
+    from .cli import active_job, history, output, report_subagent
 
     if args.action == "pair":
         return pair(root, args)
@@ -170,6 +170,8 @@ def paired_command(root: Path, args):
             result = client.post(
                 prefix + op, title=args.text, role="Working", mode=args.mode, model=args.model
             )
+        elif op == "subagent":
+            result = report_subagent(client, job, args)
         elif op == "claim":
             paths = [local_path(found, path, root) for path in args.paths]
             result = client.post(prefix + op, paths=paths, atomic=True)

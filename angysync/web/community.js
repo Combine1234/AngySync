@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { api } from "./api.js";
 import { button, el, modal } from "./ui.js";
 import { questionnaire } from "./survey/questions.js";
@@ -13,7 +14,7 @@ const contactSettings = fetch("/v1/contact", {
   .then((r) => (r.ok ? r.json() : null))
   .catch(() => null);
 const language = () => (document.documentElement.lang.startsWith("th") ? "th" : "en");
-const t = (en, th) => (language() === "th" ? th : en);
+
 const settings = fetch("/v1/community", {
   credentials: "omit",
   redirect: "error",
@@ -42,7 +43,7 @@ function link(href, text, cls = "") {
 }
 
 function workLink() {
-  const a = link("/sponsor/", t("Sponsor or hire us ↗", "สนับสนุนหรือติดต่องาน ↗"), "work-link");
+  const a = link("/sponsor/", t("Sponsor or hire us ↗"), "work-link");
   contactSettings.then((options) => {
     const url = new URL("/sponsor/", options?.open === false ? officialSurvey : location.origin);
     url.searchParams.set("lang", language());
@@ -53,7 +54,7 @@ function workLink() {
 }
 
 function surveyLink() {
-  const a = link("/survey/", t("Service survey ↗", "แบบสำรวจบริการ ↗"), "survey-link");
+  const a = link("/survey/", t("Service survey ↗"), "survey-link");
   settings.then((options) => {
     const url = new URL(options?.survey === false ? officialSurvey : "/survey/", location.origin);
     url.searchParams.set("lang", language());
@@ -120,7 +121,7 @@ function summary(data, locale = language()) {
 }
 
 function team(ctx) {
-  const fields = modal(t("Team & contact", "ทีมและการติดต่อ"), "", null);
+  const fields = modal(t("Team & contact"), "", null);
   const panel = el("section", "team-panel");
   const signature = el("div", "team-head");
   signature.append(
@@ -130,7 +131,7 @@ function team(ctx) {
   );
   const contact = el("section");
   contact.append(
-    el("h3", "", t("Work & partnerships", "ติดต่องานและความร่วมมือ")),
+    el("h3", "", t("Work & partnerships")),
     link("mailto:" + email, email, "team-email"),
     workLink(),
   );
@@ -138,26 +139,22 @@ function team(ctx) {
     if (!config?.open || ctx?.getState().role !== "owner" || !panel.isConnected) return;
     const page = await api("/contact/inbox").catch(() => null);
     if (page && panel.isConnected)
-      contact.append(
-        button(t("Partnership inbox", "กล่องรับเรื่อง") + " (" + page.open + ")", () =>
-          inquiries(),
-        ),
-      );
+      contact.append(button(t("Partnership inbox") + " (" + page.open + ")", () => inquiries()));
   });
   const survey = el("section");
   const formLink = surveyLink();
   const actions = el("div", "team-survey-actions");
   const copy = button(
-    t("Copy survey link", "คัดลอกลิงก์แบบสำรวจ"),
+    t("Copy survey link"),
     async () => {
       await settings;
       try {
         await navigator.clipboard.writeText(formLink.href);
-        copy.textContent = t("Copied", "คัดลอกแล้ว");
+        copy.textContent = t("Copied");
       } catch {
         const input = el("input");
         input.readOnly = true;
-        input.setAttribute("aria-label", t("Survey link", "ลิงก์แบบสำรวจ"));
+        input.setAttribute("aria-label", t("Survey link"));
         input.value = formLink.href;
         copy.replaceWith(input);
         input.select();
@@ -168,19 +165,12 @@ function team(ctx) {
   actions.append(copy);
   survey.append(
     formLink,
-    el(
-      "p",
-      "small",
-      t(
-        "How should teams store projects and pick up work from one another?",
-        "อยากให้ทีมเก็บโปรเจกต์และส่งต่องานกันแบบไหน",
-      ),
-    ),
+    el("p", "small", t("How should teams store projects and pick up work from one another?")),
     actions,
   );
   const support = el("section", "team-support");
-  support.append(el("h3", "", t("Donate", "สนับสนุนทีม")));
-  const inactive = el("p", "small", t("Donations are not open yet.", "ยังไม่เปิดรับเงินสนับสนุน"));
+  support.append(el("h3", "", t("Donate")));
+  const inactive = el("p", "small", t("Donations are not open yet."));
   support.append(inactive);
   panel.append(signature, contact, survey, support);
   fields.append(panel);
@@ -188,17 +178,12 @@ function team(ctx) {
   settings.then(async (options) => {
     if (!panel.isConnected) return;
     if (/^https:\/\/ko-fi\.com\/[A-Za-z0-9_]{1,40}$/.test(options?.donation_url)) {
-      inactive.replaceWith(
-        link(
-          options.donation_url,
-          t("Support this host on Ko-fi ↗", "สนับสนุนผู้ดูแลโฮสต์ผ่าน Ko-fi ↗"),
-        ),
-      );
+      inactive.replaceWith(link(options.donation_url, t("Support this host on Ko-fi ↗")));
     }
     if (options?.survey && ctx?.getState().role === "owner") {
       const result = await api("/community/results").catch(() => null);
       if (result && panel.isConnected) {
-        actions.append(button(t("Survey results", "ผลแบบสำรวจ"), () => summary(result)));
+        actions.append(button(t("Survey results"), () => summary(result)));
       }
     }
   });
@@ -207,7 +192,7 @@ function team(ctx) {
 export function communityBar(ctx = null) {
   const bar = el("footer", "community-bar");
   const about = button("", () => team(ctx), "team-link");
-  about.append(logo(), el("span", "", t("Team & contact", "ทีมและการติดต่อ")));
+  about.append(logo(), el("span", "", t("Team & contact")));
   bar.append(about, workLink(), surveyLink());
   return bar;
 }

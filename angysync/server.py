@@ -19,6 +19,7 @@ from . import (
     pairing,
     projects,
     room,
+    trash,
 )
 from .store import CHUNK_BYTES, DEFAULT_QUOTA, Store
 
@@ -83,6 +84,7 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
     app.include_router(files.router)
     flow.install(app)
     community.install(app)
+    app.include_router(trash.router)
     app.mount(
         "/", StaticFiles(directory=Path(__file__).parent / "web", html=True), name="dashboard"
     )

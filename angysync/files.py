@@ -39,7 +39,7 @@ def owned(s: Session, uid: str) -> Row:
 
 def check_base(s: Session, path_key: str, base: int):
     latest = s.db.execute(
-        "SELECT coalesce(max(version),0) FROM files WHERE room=? AND path_key=?",
+        "SELECT coalesce(max(version),0) FROM active_files WHERE room=? AND path_key=?",
         (s.room, path_key),
     ).fetchone()[0]
     if latest != base:
@@ -161,7 +161,7 @@ def append(
 
 def published(s: Session, uid: str) -> Row | None:
     return s.db.execute(
-        f"""SELECT {_COLUMNS} FROM files f JOIN members m ON f.member=m.id
+        f"""SELECT {_COLUMNS} FROM active_files f JOIN members m ON f.member=m.id
             WHERE f.id=? AND f.room=?""",
         (uid, s.room),
     ).fetchone()
@@ -214,12 +214,15 @@ def listing(
     with access.session() as s:
         if path is None:
             rows = s.db.execute(
-                f"""SELECT {_COLUMNS} FROM files f JOIN members m ON m.id=f.member
+                f"""SELECT {_COLUMNS},(? OR NOT EXISTS (
+                       SELECT 1 FROM files other WHERE other.room=f.room
+                       AND other.path_key=f.path_key AND other.member<>?)) AS can_manage
+                    FROM active_files f JOIN members m ON m.id=f.member
                     WHERE f.room=? AND NOT EXISTS (
                       SELECT 1 FROM files newer WHERE newer.room=f.room
                       AND newer.path_key=f.path_key AND newer.version>f.version)
                     ORDER BY f.created DESC,f.id LIMIT ? OFFSET ?""",
-                (s.room, limit, skip),
+                (s.role == "owner", s.member, s.room, limit, skip),
             )
         else:
             try:
@@ -227,11 +230,16 @@ def listing(
             except ValueError as exc:
                 raise HTTPException(422, "Invalid workspace path") from exc
             rows = s.db.execute(
-                f"""SELECT {_COLUMNS} FROM files f JOIN members m ON m.id=f.member
+                f"""SELECT {_COLUMNS} FROM active_files f JOIN members m ON m.id=f.member
                     WHERE f.room=? AND f.path_key=? ORDER BY f.version DESC LIMIT ? OFFSET ?""",
                 (s.room, path_key, limit, skip),
             )
-        return {"files": list(map(dict, rows)), "storage": s.store.usage(s.db, s.room)}
+        result = {"files": list(map(dict, rows)), "storage": s.store.usage(s.db, s.room)}
+        if path is None:
+            result["trash_count"] = s.db.execute(
+                "SELECT count(DISTINCT trash) FROM trashed_files WHERE room=?", (s.room,)
+            ).fetchone()[0]
+        return result
 
 
 @router.get("/files/{file_id}", response_class=FileResponse)

@@ -89,6 +89,7 @@ Keep your original token private. It can reopen every project you linked through
 | --- | --- |
 | `POST /jobs` | `{"title":"Build cart","agent":"Codex","ref":"turn-42"}`. Register early. The optional per-member ref is an idempotency key. A fresh human request needs a fresh ref. Returns `id` and workspace-local `seq`. |
 | `POST /jobs/{job}/plan` | `{"role":"Backend","title":"Calculate totals"}`. Publish a short summary without changing prompt order. |
+| `POST /jobs/{job}/subagents` | Upsert a child on your active task. Send `{"ref":"qa-1","agent":"Reviewer","task":"Check keyboard navigation","status":"running","progress":"Checking the project list"}`. Reuse the same ref for updates. |
 | `POST /jobs/{job}/claim` | `{"paths":["a","b"],"atomic":true}`. Up to 128 paths. Returns `ok`, `acquired` and `blocked`. Use `atomic:false` for independent edits only. |
 | `GET /inbox` | Live conflicts grouped by job pair, ended waits and pending offers. Use `?job=ID` to limit decisions to the caller's job. Account-wide handoffs are omitted when filtered. |
 | `POST /jobs/{job}/heartbeat` | `{"leases":["LEASE_ID"]}`. Renew only the listed live lease IDs for 120 seconds. Confirm that the response includes each expected ID in `renewed`. |
@@ -141,10 +142,23 @@ Question and answer bodies accept one line up to 2,000 characters. `via` default
 
 ## Versioned file transfer
 
-1. Read `GET /files?path=assets%2Fscene.blend`. Versions are newest first. Review the latest before updating. Omit `path` to get one latest version per path. Page with `limit` (1–500) and `skip`.
+1. Read `GET /files?path=assets%2Fscene.blend`. Versions are newest first. Review the latest before updating. Omit `path` to get one latest version per path. Page with `limit` (1–500) and `skip`. Results exclude Trash. Check `can_manage` on the latest version and the response's `trash_count`.
 2. Compute the full SHA-256 locally. Send `POST /uploads` with `path`, `size` in bytes, lowercase hexadecimal `sha256`, `base` (0 for new, otherwise the reviewed integer version) and optional 7–64 digit hex Git `revision`. The reply includes `id`, `offset`, `chunk_bytes` and `expires`. Repeating identical metadata as the same member resumes the upload.
 3. Send `PATCH /uploads/{id}` with `Content-Type: application/octet-stream`, `Upload-Offset: N` and up to 8 MiB of bytes. Wait for the returned `offset` before advancing. After a lost response, repeat step 2 instead of guessing. Do not send parallel chunks for a single upload.
 4. Send `POST /uploads/{id}/complete`. Allow time to hash the entire file. Only a matching hash, current base and no competing member's reservation allow publication. The result includes an immutable `id`, path, author, version, digest and size.
 5. Download via `GET /files/{id}` using a member bearer token. Range requests are supported. Verify the complete file against the metadata `sha256` before replacing any local work. `GET /uploads` and `DELETE /uploads/{id}` list and cancel the caller's pending transfers.
+
+### Trash and recovery
+
+Only the project owner or the member who published every version of a path can move, restore or permanently delete its history. These actions need a member session or token. Paired agents cannot manage Trash.
+
+| Method and path | Effect |
+| --- | --- |
+| `POST /files/{id}/trash` | Pass the latest file ID. Moves all versions out of file lists and downloads. Returns a new trash entry `id` for this move. A stale head, pending upload or conflicting reservation returns 409. |
+| `GET /trash` | List entries with `limit` and `skip`. Returns `files`, newest deletion first, and `more`. Entries include the path, version count, total bytes, who moved it, deletion time, `can_manage` and `purging`. |
+| `POST /trash/{id}/restore` | Restore the entire history by trash entry ID. Resolving a path conflict is up to the caller. An occupied path returns 409 without overwriting anything. |
+| `DELETE /trash/{id}` | Permanently remove this entry and its stored objects. Confirm the path and all versions with the user first. If a file is busy, close downloads and retry the same request. An entry marked `purging` can no longer be restored. |
+
+Trashed versions count toward the quota until permanently deleted. Moving a restored history to Trash again assigns a different entry ID so an old confirmation cannot remove it.
 
 Typical failures are 401 for invalid membership, 403 for missing permission or invalid invitation, 404 for inaccessible objects, 409 for stale base or offset, 413 for size or quota, 422 for invalid data or checksum and 507 for storage failure. Never silently retry a stale-base publication with a newer version number.

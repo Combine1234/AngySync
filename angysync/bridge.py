@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from .client import Client, Problem, job_origin, safe_id
+from .coordination import SubagentStatus
 from .paths import local_path
 
 
@@ -94,7 +95,9 @@ def make_bridge(client: Client, keeper: Keeper | None = None, paired_job: str | 
             "Read workspace_status before edits. Reuse paired_job if present, otherwise start "
             "a job unless a hook supplied one. "
             "Use describe_job to share your assigned role and plan, then report_progress at "
-            "milestones. Use work_history and exchange_history for prior context. Active bridges exchange public "
+            "milestones. For each actual delegation use report_subagent with a stable ref, name, "
+            "and short public task, then update that ref on progress and completion. Reuse a "
+            "hook-supplied ref when present. Use work_history and exchange_history for prior context. Active bridges exchange public "
             "plans automatically. Use ask_agent for dependencies and check agent_inbox before "
             "edits and before finishing. Answer relevant questions with answer_agent. "
             "Claim before every write. Never write blocked paths. Finish when done. "
@@ -128,18 +131,45 @@ def make_bridge(client: Client, keeper: Keeper | None = None, paired_job: str | 
         keeper.touch(job, [])
         return result
 
-    @server.tool()
-    def report_progress(
-        title: str, mode: str | None = None, model: str | None = None, job: str | None = None
-    ) -> dict[str, Any]:
-        """Publish a brief public update. Supply job unless paired. Never include secrets or code."""
+    def progress_job(job: str | None) -> str:
         if paired_job and job and paired_job != job:
             raise Problem("Use the paired task to report progress.")
         target = paired_job or job
         if not target:
             raise Problem("Supply your active job ID from workspace_status.")
+        return safe_id(target)
+
+    @server.tool()
+    def report_progress(
+        title: str, mode: str | None = None, model: str | None = None, job: str | None = None
+    ) -> dict[str, Any]:
+        """Publish a brief public update. Supply job unless paired. Never include secrets or code."""
+        target = progress_job(job)
         result = client.post(
-            f"/jobs/{safe_id(target)}/plan", role="Working", title=title, mode=mode, model=model
+            f"/jobs/{target}/plan", role="Working", title=title, mode=mode, model=model
+        )
+        keeper.touch(target, [])
+        return result
+
+    @server.tool()
+    def report_subagent(
+        ref: str,
+        agent: str | None = None,
+        task: str | None = None,
+        status: SubagentStatus = "running",
+        progress: str | None = None,
+        job: str | None = None,
+    ) -> dict[str, Any]:
+        """Track a child of job (omit job if paired). Use a public ref such as qa-1, agent and
+        short task on creation. Reuse ref for updates and final status. Never copy prompts or code."""
+        target = progress_job(job)
+        result = client.post(
+            f"/jobs/{target}/subagents",
+            ref=ref,
+            agent=agent,
+            task=task,
+            status=status,
+            progress=progress,
         )
         keeper.touch(target, [])
         return result

@@ -442,8 +442,47 @@ header {
   font: 17px var(--pixel);
   color: #666;
 }
-#guide {
+.mobile-copy {
+  display: none;
+}
+.language-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  margin: 0;
+}
+.language-picker .icon {
+  position: absolute;
+  left: 10px;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+.language-picker select {
+  width: 100%;
+  padding: 6px 6px 6px 32px;
+  margin: 0;
+  min-height: 35px;
+  background: transparent;
+  color: #d3d3d7;
+  border: 1px solid transparent;
+  font-size: 13px;
+  cursor: pointer;
+}
+.language-picker select:hover,
+.language-picker select:focus-visible {
+  border-color: var(--border);
+  background: var(--panel);
+}
+.language-picker option {
+  background: #171719;
+}
+.gate-bar .language-picker {
   margin-left: auto;
+  flex: none;
+}
+#guide {
   padding: 5px 11px;
   min-height: 33px;
   font-size: 13px;
@@ -858,7 +897,7 @@ header {
 }
 #welcome h2,
 .detail-head h2 {
-  font: 630 clamp(24px, 2vw, 30px)/1.24 var(--pixel);
+  font: 630 clamp(24px, 2vw, 30px) / 1.24 var(--pixel);
   letter-spacing: -0.02em;
 }
 #welcome p {
@@ -1167,6 +1206,66 @@ header {
 #cards .file-row strong {
   font-size: 14px;
 }
+#storageTabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+#storageTabs button {
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  color: var(--muted);
+}
+#storageTabs button[aria-pressed="true"] {
+  border-color: #6692ff;
+  color: var(--ink);
+}
+#storageTabs button:hover {
+  background: #19191a;
+}
+#trashCount:not(:empty) {
+  border-radius: 6px;
+  padding: 1px 6px;
+  background: #29292c;
+  font: 12px/1.4 var(--mono);
+}
+#trashCount:empty {
+  display: none;
+}
+.move-trash:hover,
+.purge-pending {
+  color: var(--danger);
+}
+.trash-filename,
+.trash-row small {
+  overflow-wrap: anywhere;
+}
+#toast .text {
+  pointer-events: auto;
+  margin-left: 8px;
+  min-height: 28px;
+}
+@media (max-width: 580px) {
+  #cards .file-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 8px;
+  }
+  #cards .file-row > div {
+    grid-column: 2/-1;
+  }
+  #cards .file-row .secondary {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .trash-row .file-actions {
+    grid-column: 1/-1;
+  }
+}
 .empty {
   border: 1px dashed var(--border);
   padding: 56px 20px;
@@ -1338,6 +1437,10 @@ dialog::backdrop {
   }
 }
 @media (max-width: 950px) {
+  .gate-bar .crumb,
+  .gate-bar .slash {
+    display: none;
+  }
   #rail {
     display: none;
   }
@@ -1399,10 +1502,22 @@ dialog::backdrop {
     height: auto;
     border: 0;
   }
+  .mobile-copy {
+    display: inline;
+  }
+  .gate-bar .language-picker {
+    position: absolute;
+    top: 12px;
+    right: 57px;
+  }
   #guide {
     position: absolute;
     top: 13px;
     right: 15px;
+    width: 34px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
   }
   .entry {
     margin: auto;

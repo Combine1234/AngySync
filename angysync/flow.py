@@ -172,7 +172,7 @@ def action(job_id: str, body: Action, access: Auth):
         if (
             body.file_id
             and not s.db.execute(
-                "SELECT 1 FROM files WHERE id=? AND room=?", (body.file_id, s.room)
+                "SELECT 1 FROM active_files WHERE id=? AND room=?", (body.file_id, s.room)
             ).fetchone()
         ):
             raise HTTPException(404, "Shared file not found")
@@ -216,7 +216,7 @@ def events(
                 FROM flow_events e JOIN members m ON m.id=e.member AND m.room=e.room
                 LEFT JOIN jobs j ON j.id=e.job AND j.room=e.room
                 LEFT JOIN job_origins o ON o.job=j.id
-                LEFT JOIN files f ON f.id=e.file_id AND f.room=e.room
+                LEFT JOIN active_files f ON f.id=e.file_id AND f.room=e.room
                 WHERE {" AND ".join(conditions)}
                 ORDER BY e.id DESC LIMIT ?""",
             (*params, limit + 1),

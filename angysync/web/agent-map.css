@@ -142,9 +142,128 @@
   min-width: 0;
 }
 .route {
-  grid-template-columns: 39% 17% 44%;
+  --columns: 39% 17% 44%;
+  grid-template-columns: var(--columns);
 }
 .route > :nth-child(2) {
+  grid-column: 3;
+}
+.subagents {
+  min-width: 0;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.route .subagents {
+  grid-column: 1/-1;
+  margin-top: 2px;
+}
+.subagents summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 6px;
+  width: fit-content;
+  min-height: 34px;
+  padding: 4px 6px;
+  color: #d4d7e1;
+  font-weight: 550;
+  list-style: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.subagents summary::-webkit-details-marker {
+  display: none;
+}
+.subagents summary:hover {
+  background: #222329;
+}
+.subagents summary .icon {
+  width: 14px;
+  height: 14px;
+}
+.subagents[open] summary .icon {
+  transform: rotate(90deg);
+}
+.subagent-count {
+  color: #9cbbff;
+  font-size: 12px;
+  font-weight: 450;
+}
+.subagents ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.subagent {
+  display: grid;
+  grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+  align-items: center;
+  position: relative;
+}
+.subagent::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 0;
+  height: 100%;
+  border-left: 1px solid #434754;
+}
+.subagent:last-child::before {
+  height: 50%;
+}
+.subagent::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  width: 11px;
+  border-top: 1px solid #434754;
+}
+.subagent-identity,
+.subagent-assignment {
+  display: grid;
+  min-width: 0;
+  padding: 6px 4px 6px 30px;
+  gap: 2px;
+}
+.subagent-assignment {
+  padding-left: 10px;
+  color: #d7d8df;
+}
+.subagent-status,
+.subagent-assignment small {
+  color: #a4a5b1;
+  font-size: 12px;
+}
+.subagent-status::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  vertical-align: 0.1em;
+  background: currentColor;
+  border-radius: 50%;
+}
+.subagent-status.running {
+  color: #95b7ff;
+}
+.subagent-status.waiting,
+.subagent-status.blocked {
+  color: #e9bf76;
+}
+.subagent-status.completed {
+  color: #78d8ae;
+}
+.subagent-status.failed {
+  color: #ff9999;
+}
+.route .subagent {
+  grid-template-columns: var(--columns);
+}
+.route .subagent-assignment {
   grid-column: 3;
 }
 .column-labels {
@@ -814,7 +933,7 @@
     --wire: 8%;
   }
   .route {
-    grid-template-columns: 42% 14% 44%;
+    --columns: 42% 14% 44%;
   }
   .mode {
     display: none;
@@ -844,7 +963,28 @@
     padding: 21px 49px 15px 15px;
   }
   .route {
-    grid-template-columns: minmax(0, 1fr);
+    --columns: minmax(0, 1fr);
+  }
+  .route .subagent-assignment {
+    grid-column: 1;
+    padding: 0 0 8px 24px;
+  }
+  .route .subagent-identity {
+    padding: 6px 0 2px 24px;
+  }
+  .route .subagent::after {
+    top: 15px;
+    width: 7px;
+  }
+  .route .subagent:last-child::before {
+    height: 15px;
+  }
+  .route .subagent-count {
+    display: none;
+  }
+  .route .subagents summary {
+    font-size: 12px;
+    min-height: 40px;
   }
   .route .task-node,
   .route .task-label {

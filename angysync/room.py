@@ -142,6 +142,22 @@ def revoke(member_id: str, access: Auth):
         return {"revoked": member_id}
 
 
+def attach_subagents(s: Session, parents: dict[str, dict]):
+    """Attach children to the already room-scoped tasks in start order, in bounded batches."""
+    ids = list(parents)
+    for parent in parents.values():
+        parent["subagents"] = []
+    for offset in range(0, len(ids), 500):
+        batch = ids[offset : offset + 500]
+        placeholders = ",".join("?" for _ in batch)
+        rows = s.db.execute(
+            f"SELECT * FROM job_subagents WHERE job IN ({placeholders}) ORDER BY rowid", batch
+        )
+        for row in rows:
+            child = dict(row)
+            parents[child.pop("job")]["subagents"].append(child)
+
+
 @router.get("/state")
 def state(access: Auth):
     """Current roster, active plans, live file reservations and storage usage."""
@@ -161,6 +177,8 @@ def state(access: Auth):
                WHERE j.room=? AND j.ended IS NULL AND j.last_seen>? ORDER BY j.seq""",
             (s.now - BRIDGE_SECONDS, s.room, s.now - 3600),
         )
+        tasks = [dict(job) for job in jobs]
+        attach_subagents(s, {task["id"]: task for task in tasks})
         leases = s.db.execute(
             """SELECT l.id,l.job,l.path,l.expires,j.member FROM leases l JOIN jobs j ON l.job=j.id
                WHERE l.room=? AND l.expires>? ORDER BY l.path_key""",
@@ -182,7 +200,7 @@ def state(access: Auth):
             "share_prompts": s.shares_prompts(),
             "hosted": s.store.hosted,
             "members": list(map(dict, members)),
-            "jobs": list(map(dict, jobs)),
+            "jobs": tasks,
             "questions": questions,
             "leases": list(map(dict, leases)),
             "lease_seconds": LEASE_SECONDS,

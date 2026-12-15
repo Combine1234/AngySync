@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { api, currentAccess, projectAccess, request } from "./api.js";
 import { openProject, projectList } from "./projects.js";
 import { publishFile } from "./transfers.js";
@@ -14,7 +15,7 @@ function remoteFile(file, token) {
         Range: "bytes=" + start + "-" + (end - 1),
       });
       if (response.status !== 206 || Number(response.headers.get("Content-Length")) !== end - start)
-        throw Error("Unexpected source range. Reopen the file and retry.");
+        throw Error(t("Unexpected source range. Reopen the file and retry."));
       return response.blob();
     },
   };
@@ -27,7 +28,7 @@ async function preview(file) {
   const hash = Array.from(sha256.create().update(data).digest(), (n) =>
     n.toString(16).padStart(2, "0"),
   ).join("");
-  if (file.sha256 && file.sha256 !== hash) throw Error("Source checksum mismatch.");
+  if (file.sha256 && file.sha256 !== hash) throw Error(t("Source checksum mismatch."));
   if (data.includes(0)) return null;
   try {
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
@@ -65,9 +66,10 @@ async function suggest(current, incoming, before, after, token) {
   ]);
   const common = ours.find((v) => theirs.some((t) => v.sha256 === t.sha256));
   if (!common || common.sha256 === incoming.sha256) return null;
-  const note = "Based on matching content in destination v" + common.version + ". ";
+  const note =
+    t("Based on matching content in destination v{version}.", { version: common.version }) + " ";
   if (common.sha256 === current.sha256)
-    return { text: after, note: note + "Review the incoming changes below." };
+    return { text: after, note: note + t("Review the incoming changes below.") };
   const ancestor = await preview(remoteFile(common, currentAccess()));
   if (ancestor === null) return null;
   const lines = (text) => text.replace(/\r\n?/g, "\n").split("\n");
@@ -80,24 +82,24 @@ async function suggest(current, incoming, before, after, token) {
     a.start === b.start ||
     (a.end === b.start && (a.start === a.end || b.start === b.end))
   )
-    return { note: note + "Changes overlap. Resolve them in Merged result before publishing." };
+    return { note: note + t("Changes overlap. Resolve them in Merged result before publishing.") };
   const text = base
     .slice(0, a.start)
     .concat(a.replacement, base.slice(a.end, b.start), b.replacement, base.slice(b.end))
     .join("\n");
   return {
     text,
-    note: note + "Combined non-overlapping changes. Review the result before publishing.",
+    note: note + t("Combined non-overlapping changes. Review the result before publishing."),
   };
 }
 
 export async function mergeDialog(state, refresh) {
-  const fields = modal("Merge into shared files", "Review merge", async () => {
+  const fields = modal(t("Merge into shared files"), t("Review merge"), async () => {
     const local = !project.value;
     const file = local ? upload.files[0] : items[Number(source.value)];
-    if (!file || (!local && !source.value)) throw Error("Choose a source file.");
+    if (!file || (!local && !source.value)) throw Error(t("Choose a source file."));
     const path = destination.value.trim();
-    if (!path) throw Error("Enter a destination path.");
+    if (!path) throw Error(t("Enter a destination path."));
     const sourceToken = token;
     const incoming = local ? file : remoteFile(file, sourceToken);
     const origin = local
@@ -105,7 +107,7 @@ export async function mergeDialog(state, refresh) {
       : project.selectedOptions[0].text + " / " + file.path + " · v" + file.version;
     const [current] = (await api("/files?limit=1&path=" + encodeURIComponent(path))).files;
     if (current && current.sha256 === incoming.sha256)
-      throw Error("The destination already contains this exact file. Choose another path.");
+      throw Error(t("The destination already contains this exact file. Choose another path."));
     const [before, after] = await Promise.all([
       current ? preview(remoteFile(current, currentAccess())) : null,
       preview(incoming),
@@ -122,20 +124,20 @@ export async function mergeDialog(state, refresh) {
       review(state, refresh, { path, origin, current, incoming, before, after, proposal });
     return false;
   });
-  fields.append(el("p", "", "Destination · " + state.room.name + " / Shared files"));
-  const project = field("Source project", "select");
-  project.add(new Option("Local file", ""));
-  const upload = field("Local file", "file", { required: true });
-  const source = field("Shared file", "select");
-  const more = button("Load more files", () => load(false), "text");
+  fields.append(el("p", "", t("Destination · {room} / Shared files", { room: state.room.name })));
+  const project = field(t("Source project"), "select");
+  project.add(new Option(t("Local file"), ""));
+  const upload = field(t("Local file"), "file", { required: true });
+  const source = field(t("Shared file"), "select");
+  const more = button(t("Load more files"), () => load(false), "text");
   fields.append(more);
   source.parentElement.hidden = more.hidden = true;
-  const destination = field("Destination path", "text", {
+  const destination = field(t("Destination path"), "text", {
     required: true,
     placeholder: "src/main.py",
   });
   fields.append(
-    el("p", "small", "Use an existing path to combine work or a new path to keep both files."),
+    el("p", "small", t("Use an existing path to combine work or a new path to keep both files.")),
   );
   let items = [],
     token,
@@ -153,7 +155,7 @@ export async function mergeDialog(state, refresh) {
     if (reset) {
       items = [];
       destination.value = "";
-      source.replaceChildren(new Option("Loading…", ""));
+      source.replaceChildren(new Option(t("Loading…"), ""));
       source.parentElement.hidden = !room;
       source.required = !!room;
       upload.parentElement.hidden = !!room;
@@ -168,7 +170,9 @@ export async function mergeDialog(state, refresh) {
       if (seq !== sequence || !source.isConnected) return;
       token = key;
       if (reset)
-        source.replaceChildren(new Option(files.length ? "Choose a file" : "No shared files", ""));
+        source.replaceChildren(
+          new Option(files.length ? t("Choose a file") : t("No shared files"), ""),
+        );
       for (const file of files) {
         source.add(
           new Option(file.path + " · v" + file.version + " · " + file.author, String(items.length)),
@@ -178,7 +182,7 @@ export async function mergeDialog(state, refresh) {
       more.hidden = files.length < 100;
     } catch (error) {
       if (seq !== sequence || !source.isConnected) return;
-      if (reset) source.replaceChildren(new Option("Unavailable", ""));
+      if (reset) source.replaceChildren(new Option(t("Unavailable"), ""));
       $("formError").textContent = error.message;
     }
   }
@@ -186,7 +190,9 @@ export async function mergeDialog(state, refresh) {
   try {
     const projects = await projectList();
     for (const p of projects)
-      project.add(new Option(p.name + (p.room === state.room.id ? " (current)" : ""), p.room));
+      project.add(
+        new Option(p.name + (p.room === state.room.id ? " " + t("(current)") : ""), p.room),
+      );
   } catch (error) {
     if (project.isConnected) $("formError").textContent = error.message;
   }
@@ -194,52 +200,53 @@ export async function mergeDialog(state, refresh) {
 
 function review(state, refresh, { path, origin, current, incoming, before, after, proposal }) {
   const editable = current && before !== null && after !== null;
-  const fields = modal("Review merge", current ? "Publish new version" : "Share file", async () => {
-    let result = incoming;
-    if (editable && method.value === "edit") {
-      if (editor.value === editor.defaultValue)
-        throw Error("Edit the result or choose the incoming file.");
-      const text = before.includes("\r\n") ? editor.value.replaceAll("\n", "\r\n") : editor.value;
-      result = new Blob([text]);
-    }
-    const controls = fields.querySelectorAll("button, select, textarea");
-    controls.forEach((node) => (node.disabled = true));
-    try {
-      await publishFile(result, path, current?.version || 0, null, refresh, true);
-    } finally {
-      controls.forEach((node) => (node.disabled = false));
-    }
-  });
+  const fields = modal(
+    t("Review merge"),
+    current ? t("Publish new version") : t("Share file"),
+    async () => {
+      let result = incoming;
+      if (editable && method.value === "edit") {
+        if (editor.value === editor.defaultValue)
+          throw Error(t("Edit the result or choose the incoming file."));
+        const text = before.includes("\r\n") ? editor.value.replaceAll("\n", "\r\n") : editor.value;
+        result = new Blob([text]);
+      }
+      const controls = fields.querySelectorAll("button, select, textarea");
+      controls.forEach((node) => (node.disabled = true));
+      try {
+        await publishFile(result, path, current?.version || 0, null, refresh, true);
+      } finally {
+        controls.forEach((node) => (node.disabled = false));
+      }
+    },
+  );
   fields.append(
-    el("p", "small", "From " + origin + " · " + bytes(incoming.size)),
+    el("p", "small", t("From {name}", { name: origin }) + " · " + bytes(incoming.size)),
     el("strong", "merge-destination", state.room.name + " / " + path),
     el(
       "p",
       "",
       current
-        ? "Current v" +
-            current.version +
-            " by " +
-            current.author +
-            " · " +
-            bytes(current.size) +
-            ". Previous versions stay available."
-        : "This creates a new file. Everyone in this project can download it.",
+        ? t("Current v{version} by {author}. Previous versions stay available.", {
+            version: current.version,
+            author: current.author + " · " + bytes(current.size),
+          })
+        : t("This creates a new file. Everyone in this project can download it."),
     ),
   );
   let method, editor;
   if (current) {
-    method = field("How to merge", "select", { required: true });
-    if (editable) method.add(new Option("Edit combined text", "edit"));
-    else method.add(new Option("Select an action", ""));
-    method.add(new Option("Use incoming file as the next version", "replace"));
+    method = field(t("How to merge"), "select", { required: true });
+    if (editable) method.add(new Option(t("Edit combined text"), "edit"));
+    else method.add(new Option(t("Select an action"), ""));
+    method.add(new Option(t("Use incoming file as the next version"), "replace"));
   }
   if (editable) {
     const panes = el("div", "merge-panes");
     fields.append(panes);
     const options = { readOnly: true, spellcheck: false, rows: 8 };
-    field("Current", "textarea", { ...options, value: before }, panes);
-    const source = field("Incoming", "textarea", { ...options, value: after }, panes);
+    field(t("Current"), "textarea", { ...options, value: before }, panes);
+    const source = field(t("Incoming"), "textarea", { ...options, value: after }, panes);
     const edit = el("div", "merge-edit");
     fields.append(edit);
     edit.append(
@@ -247,16 +254,18 @@ function review(state, refresh, { path, origin, current, incoming, before, after
         "p",
         "small",
         proposal?.note ||
-          "Start with the current version. Insert selected lines from Incoming or edit the result directly.",
+          t(
+            "Start with the current version. Insert selected lines from Incoming or edit the result directly.",
+          ),
       ),
     );
-    const insert = button("Insert selected text", () => {
+    const insert = button(t("Insert selected text"), () => {
       const selection = source.value.slice(source.selectionStart, source.selectionEnd);
-      if (!selection) throw Error("Select text in Incoming first.");
+      if (!selection) throw Error(t("Select text in Incoming first."));
       editor.setRangeText(selection, editor.selectionStart, editor.selectionEnd, "end");
       editor.focus();
     });
-    const append = button("Append incoming", () => {
+    const append = button(t("Append incoming"), () => {
       editor.value += (editor.value && !editor.value.endsWith("\n") ? "\n" : "") + source.value;
       editor.focus();
       editor.scrollTop = editor.scrollHeight;
@@ -265,7 +274,7 @@ function review(state, refresh, { path, origin, current, incoming, before, after
       insert,
       append,
       button(
-        "Reset",
+        t("Reset"),
         () => {
           editor.value = before;
         },
@@ -273,7 +282,7 @@ function review(state, refresh, { path, origin, current, incoming, before, after
       ),
     );
     editor = field(
-      "Merged result",
+      t("Merged result"),
       "textarea",
       {
         rows: 10,
@@ -291,12 +300,14 @@ function review(state, refresh, { path, origin, current, incoming, before, after
       el(
         "p",
         "small",
-        "Binary files and files over 512 KiB must be combined externally or published as a whole. Choose a different path to keep both.",
+        t(
+          "Binary files and files over 512 KiB must be combined externally or published as a whole. Choose a different path to keep both.",
+        ),
       ),
     );
   } else if (after !== null) {
-    field("Incoming", "textarea", { value: after, readOnly: true, rows: 7 });
+    field(t("Incoming"), "textarea", { value: after, readOnly: true, rows: 7 });
   }
-  fields.append(button("Change source or path", () => mergeDialog(state, refresh), "text"));
+  fields.append(button(t("Change source or path"), () => mergeDialog(state, refresh), "text"));
   $("modal").scrollTop = 0;
 }

@@ -1,4 +1,6 @@
+import { t, locale } from "./i18n.js";
 import { api, post } from "./api.js";
+import { appendSubagents } from "./subagents.js";
 import { $, avatar, button, el, empty, field, icon, modal, toast } from "./ui.js";
 
 const owned = new Set(JSON.parse(sessionStorage.getItem("angysync.owned") || "[]"));
@@ -21,8 +23,8 @@ export function workDialogs(ctx) {
     const ref = crypto.randomUUID();
     const origin = {};
     const fields = modal(
-      job ? "Reserve files" : "Start a task",
-      job ? "Reserve" : "Start task",
+      job ? t("Reserve files") : t("Start a task"),
+      job ? t("Reserve") : t("Start task"),
       async () => {
         const paths = files.value
           .split("\n")
@@ -48,7 +50,7 @@ export function workDialogs(ctx) {
             text: promptText.value.trim(),
             ref,
           });
-          if (!result.shared) toast("This prompt was kept private.");
+          if (!result.shared) toast(t("This prompt was kept private."));
         }
         if (paths.length) {
           let result;
@@ -66,10 +68,10 @@ export function workDialogs(ctx) {
           }
           if (!result.ok)
             toast(
-              result.blocked.length +
-                " busy. " +
-                result.acquired.length +
-                " reserved. Check your inbox.",
+              t("{blocked} busy. {reserved} reserved. Check your inbox.", {
+                blocked: result.blocked.length,
+                reserved: result.acquired.length,
+              }),
             );
         }
         await refresh();
@@ -80,38 +82,38 @@ export function workDialogs(ctx) {
     let promptText;
     const title = job
       ? null
-      : field("What are you working on?", "text", {
+      : field(t("What are you working on?"), "text", {
           required: true,
           maxLength: 240,
-          placeholder: "Build the cart summary",
+          placeholder: t("Build the cart summary"),
         });
     if (!job && getState().share_prompts) {
-      const shared = el("label", "", "Prompt visible to this workspace (optional)");
+      const shared = el("label", "", t("Prompt visible to this workspace (optional)"));
       promptText = el("textarea");
       promptText.maxLength = 6000;
       promptText.rows = 3;
-      promptText.placeholder = "Do not include credentials or private information.";
+      promptText.placeholder = t("Do not include credentials or private information.");
       shared.append(promptText);
       fields.append(shared);
     }
-    const files = field("File paths · one per line", "textarea", {
+    const files = field(t("File paths · one per line"), "textarea", {
       placeholder: "src/cart.ts\nassets/cart.blend",
       required: !!job,
     });
     const label = el("label");
     const partial = el("input");
     partial.type = "checkbox";
-    label.append(partial, "Reserve independent paths even if another is busy");
+    label.append(partial, t("Reserve independent paths even if another is busy"));
     fields.append(label);
     if (!job) {
       const details = el("details", "origin-fields");
-      details.append(el("summary", "", "Agent & device · optional"));
+      details.append(el("summary", "", t("Agent & device · optional")));
       const grid = el("div", "origin-grid");
       for (const [key, name, placeholder] of [
-        ["agent", "Agent", "Browser"],
-        ["device", "Device nickname", "Studio laptop"],
-        ["model", "Model", "Model name"],
-        ["mode", "Mode", "Plan, Build, Review"],
+        ["agent", t("Agent"), "Browser"],
+        ["device", t("Device nickname"), t("Studio laptop")],
+        ["model", t("Model"), t("Model name")],
+        ["mode", t("Mode"), t("Plan, Build, Review")],
       ]) {
         origin[key] = field(
           name,
@@ -131,7 +133,9 @@ export function workDialogs(ctx) {
         el(
           "p",
           "small",
-          "These labels are public in this workspace. Enter a nickname, never an IP or private path.",
+          t(
+            "These labels are public in this workspace. Enter a nickname, never an IP or private path.",
+          ),
         ),
       );
       fields.append(details);
@@ -140,19 +144,21 @@ export function workDialogs(ctx) {
       el(
         "p",
         "small",
-        "The team can see your plan and paths. This tab renews reservations every 30 seconds. Finish the task to release them.",
+        t(
+          "The team can see your plan and paths. This tab renews reservations every 30 seconds. Finish the task to release them.",
+        ),
       ),
     );
     (title || files).focus();
   }
   function offer(lease) {
     const state = getState();
-    const fields = modal("Offer a handoff", "Send offer", async () => {
+    const fields = modal(t("Offer a handoff"), t("Send offer"), async () => {
       await post("/handoffs", { lease: lease.id, to: select.value });
-      toast("Offer sent. Keep this task open until acceptance.");
+      toast(t("Offer sent. Keep this task open until acceptance."));
     });
     fields.append(el("p", "mono", lease.path));
-    const select = field("Recipient", "select", { required: true });
+    const select = field(t("Recipient"), "select", { required: true });
     for (const person of state.members.filter((m) => m.id !== state.me)) {
       select.add(new Option(person.display, person.id));
     }
@@ -176,24 +182,21 @@ export function workDialogs(ctx) {
         el(
           "p",
           "small",
-          "Prompt #" +
-            job.seq +
+          t("Prompt #{seq} · {count} reserved", { seq: job.seq, count: leases.length }) +
             " · " +
-            leases.length +
-            " reserved · " +
-            new Date(job.created * 1000).toLocaleString(),
+            new Date(job.created * 1000).toLocaleString(locale),
         ),
       );
-    if (!leases.length && compact) card.append(el("small", "", "Planning · no files reserved"));
+    if (!leases.length && compact) card.append(el("small", "", t("Planning · no files reserved")));
     for (const lease of compact ? leases.slice(0, 2) : leases) {
       const path = el("div", "path");
       path.append(icon("lock"), el("span", "", lease.path));
       if (!compact && own) {
         path.append(el("div", "stretch-inline"));
-        if (state.members.length > 1) path.append(button("Offer", () => offer(lease), "text"));
+        if (state.members.length > 1) path.append(button(t("Offer"), () => offer(lease), "text"));
         path.append(
           button(
-            "Release",
+            t("Release"),
             async () => {
               await post("/jobs/" + job.id + "/release", { leases: [lease.id] });
               await refresh();
@@ -205,12 +208,13 @@ export function workDialogs(ctx) {
       card.append(path);
     }
     if (compact && leases.length > 2)
-      card.append(el("small", "", "+" + (leases.length - 2) + " more files"));
+      card.append(el("small", "", t("+{count} more files", { count: leases.length - 2 })));
+    if (!compact) appendSubagents(card, job, "work");
     if (!compact && own) {
       const controls = el("div", "controls");
       controls.append(
-        button("Reserve files", () => start(job)),
-        button("Finish task", async () => {
+        button(t("Reserve files"), () => start(job)),
+        button(t("Finish task"), async () => {
           await post("/jobs/" + job.id + "/finish");
           remember(job.id, false);
           await refresh();
@@ -225,27 +229,30 @@ export function workDialogs(ctx) {
     for (const alert of inbox.conflicts) {
       const card = el("div", "notice");
       card.append(
-        el("h3", "", alert.holding ? "You hold these files" : "Reservation paused"),
+        el("h3", "", alert.holding ? t("You hold these files") : t("Reservation paused")),
         el(
           "p",
           "",
           alert.holding
-            ? alert.other +
-                " started earlier and is waiting. You can keep working or offer a handoff."
-            : alert.other + " is working here. Wait for release or choose a different path.",
+            ? t("{name} started earlier and is waiting. You can keep working or offer a handoff.", {
+                name: alert.other,
+              })
+            : t("{name} is working here. Wait for release or choose a different path.", {
+                name: alert.other,
+              }),
         ),
         ...alert.paths.map((p) => el("div", "path", p)),
-        button("View work", () => navigate("work"), "text"),
+        button(t("View work"), () => navigate("work"), "text"),
       );
       target.append(card);
     }
     for (const offer of inbox.offers) {
       const card = el("div", "notice");
       card.append(
-        el("h3", "", offer.sender + " offered a handoff"),
+        el("h3", "", t("{name} offered a handoff", { name: offer.sender })),
         el("p", "mono", offer.path),
-        button("Review handoff", () => {
-          const fields = modal("Accept handoff", "Accept and reserve", async () => {
+        button(t("Review handoff"), () => {
+          const fields = modal(t("Accept handoff"), t("Accept and reserve"), async () => {
             const result = await post("/handoffs/" + offer.id + "/accept", { checked: true });
             remember(result.job);
             await refresh();
@@ -255,14 +262,14 @@ export function workDialogs(ctx) {
             el(
               "p",
               "",
-              "Only the reservation will move. Check the version in your local folder first.",
+              t("Only the reservation will move. Check the version in your local folder first."),
             ),
           );
           const label = el("label"),
             check = el("input");
           check.type = "checkbox";
           check.required = true;
-          label.append(check, "I checked my local copy of " + offer.path);
+          label.append(check, t("I checked my local copy of {path}", { path: offer.path }));
           fields.append(label);
         }),
       );
@@ -272,11 +279,11 @@ export function workDialogs(ctx) {
       const card = el("div", "notice");
       card.append(
         el("h3", "", wait.path),
-        el("p", "", "The prior reservation ended. Check your local copy before trying again."),
-        button("Try to reserve again", async () => {
+        el("p", "", t("The prior reservation ended. Check your local copy before trying again.")),
+        button(t("Try to reserve again"), async () => {
           const r = await post("/jobs/" + wait.job + "/claim", { paths: [wait.path] });
           if (r.ok) remember(wait.job);
-          toast(r.ok ? "Reserved" : "The path has another reservation.");
+          toast(r.ok ? t("Reserved") : t("The path has another reservation."));
           await refresh();
         }),
       );
@@ -284,7 +291,11 @@ export function workDialogs(ctx) {
     }
     if (!target.children.length)
       target.append(
-        empty("bell", "You're caught up", "Conflicts and incoming handoffs will appear here."),
+        empty(
+          "bell",
+          t("You're caught up"),
+          t("Conflicts and incoming handoffs will appear here."),
+        ),
       );
   }
   return { start, taskCard, renderInbox };

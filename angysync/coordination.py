@@ -8,7 +8,7 @@ from pydantic import AfterValidator, Field, field_validator
 
 from .flow import record
 from .paths import key, portable, public_text
-from .room import Body, Name
+from .room import Body, Name, attach_subagents
 from .store import LEASE_SECONDS, Auth, Session, new_id
 
 router = APIRouter(prefix="/v1", tags=["Coordination"])
@@ -40,6 +40,17 @@ class Plan(Body):
     role: Name
     mode: Name | None = None
     model: Name | None = None
+
+
+SubagentStatus = Literal["running", "waiting", "blocked", "completed", "failed", "stopped"]
+
+
+class Subagent(Body):
+    ref: Annotated[Name, Field(pattern=r"^[A-Za-z0-9._:-]+$")]
+    agent: Name | None = None
+    task: Title | None = None
+    status: SubagentStatus = "running"
+    progress: Title | None = None
 
 
 class Claim(Body):
@@ -124,8 +135,10 @@ def activity(
             + " ORDER BY u.id DESC LIMIT ?",
             (*values, limit + 1),
         ).fetchall()
+        updates = [dict(row) for row in rows[:limit]]
+        attach_subagents(s, {u["job"]: u for u in updates if u["kind"] == "finished"})
         return {
-            "updates": [dict(row) for row in rows[:limit]],
+            "updates": updates,
             "before": rows[limit - 1]["id"] if len(rows) > limit else None,
         }
 
@@ -181,6 +194,49 @@ def plan(job_id: str, body: Plan, access: Auth):
         s.db.execute("UPDATE jobs SET title=?,last_seen=? WHERE id=?", (title, s.now, job_id))
         _record_update(s, job_id, "progress")
         return {"id": job_id, "seq": job["seq"], "title": title}
+
+
+@router.post("/jobs/{job_id}/subagents")
+def report_subagent(job_id: str, body: Subagent, access: Auth):
+    """Publish a delegation under the caller's active job without creating a new identity."""
+    with access.session(write=True) as s:
+        s.job(job_id)
+        prior = s.db.execute(
+            "SELECT * FROM job_subagents WHERE job=? AND ref=?", (job_id, body.ref)
+        ).fetchone()
+        if not prior:
+            if not body.agent:
+                raise HTTPException(422, "Supply an agent name for a new subagent")
+            if (
+                s.db.execute(
+                    "SELECT count(*) FROM job_subagents WHERE job=?", (job_id,)
+                ).fetchone()[0]
+                >= 128
+            ):
+                raise HTTPException(409, "This task already has 128 subagents")
+        elif body.status == "stopped" and prior["status"] in ("completed", "failed"):
+            # A generic stop hook must not erase a more specific outcome.
+            return dict(prior)
+        row = s.db.execute(
+            """INSERT INTO job_subagents(job,ref,agent,task,status,progress,created,updated)
+               VALUES(?,?,?,?,?,?,?,?)
+               ON CONFLICT(job,ref) DO UPDATE SET
+                   agent=excluded.agent, task=coalesce(excluded.task,task), status=excluded.status,
+                   progress=coalesce(excluded.progress,progress), updated=excluded.updated
+               RETURNING *""",
+            (
+                job_id,
+                body.ref,
+                body.agent or prior["agent"],
+                body.task,
+                body.status,
+                body.progress,
+                s.now,
+                s.now,
+            ),
+        ).fetchone()
+        s.db.execute("UPDATE jobs SET last_seen=? WHERE id=?", (s.now, job_id))
+        return dict(row)
 
 
 def reserve(s: Session, job: str, path: str, lease_id: str | None = None) -> dict:

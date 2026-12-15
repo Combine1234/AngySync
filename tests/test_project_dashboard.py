@@ -55,6 +55,9 @@ def test_project_dashboard(live, password_login):  # noqa: F811
             page.locator("#agentMap, #loginError:not(:empty)").wait_for()
             assert not page.locator("#loginError").inner_text(), errors
         a.locator("#projects").click()
+        assert a.locator("#projects").get_attribute("aria-expanded") == "true"
+        assert a.locator("#modal").is_hidden()
+        a.locator("#nav #projectPanel").wait_for()
         a.get_by_role("button", name="Create project").click()
         a.get_by_label("Project name").fill("Team")
         a.locator("#submit").click()
@@ -80,9 +83,18 @@ def test_project_dashboard(live, password_login):  # noqa: F811
         b.locator("#agentMap").wait_for()
         b.locator("#menu").click()
         b.locator("#projects").click()
-        b.locator(".project-row").last.wait_for()
-        assert b.locator(".project-row").count() == 2
-        assert b.locator("#modal").evaluate("el => el.scrollWidth <= el.clientWidth")
+        b.locator("#nav .project-row").wait_for()
+        assert b.locator("#modal").is_hidden()
+        assert b.locator("#nav").evaluate("el => el.scrollWidth <= el.clientWidth")
+        assert b.locator("#projects").get_attribute("aria-expanded") == "true"
+        assert b.locator("#menu").get_attribute("aria-expanded") == "true"
+        assert b.locator(".main").evaluate("e => e.inert")
+        assert "Guest" in b.locator(".project-row").inner_text()
+        b.keyboard.press("Escape")
+        assert b.locator("#projectPanel").is_hidden()
+        assert b.locator("#nav").is_visible()
+        assert b.locator("#projects").evaluate("e => e === document.activeElement")
+        b.keyboard.press("Enter")
         b.locator(".project-row").first.click()
         b.locator("#subtitle").get_by_text("Guest", exact=False).wait_for()
         a.locator('[data-view="files"]').click()
@@ -136,8 +148,16 @@ def test_project_dashboard(live, password_login):  # noqa: F811
         a.get_by_text("Changes overlap", exact=False).wait_for()
         assert a.get_by_label("Merged result").input_value() == "A\nb\nC\n"
         a.locator("#close").click()
-        a.locator("#projects").click()
-        a.locator(".project-row").first.click()
+        toggle = a.locator("#projects")
+        before = toggle.bounding_box()
+        toggle.click()
+        row = a.locator("#nav .project-row")
+        row.wait_for()
+        assert toggle.bounding_box() == before
+        target = row.bounding_box()
+        assert 0 <= target["y"] - (before["y"] + before["height"]) <= 10
+        assert target["x"] <= before["x"] + before["width"] / 2 <= target["x"] + target["width"]
+        row.click()
         a.locator("#roomName").get_by_text("Home", exact=True).wait_for()
         a.locator("#profile").click()
         exit_text = "Sign out of this device" if password_login else "Sign out of this tab"

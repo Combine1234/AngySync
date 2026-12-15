@@ -1,4 +1,6 @@
+import { t, locale } from "./i18n.js";
 import { api } from "./api.js";
+import { appendSubagents } from "./subagents.js";
 import { $, button, el, field, icon, modal } from "./ui.js";
 
 const labels = {
@@ -21,7 +23,7 @@ export function historyList(ctx, { path, select, search, list, query, rows, rend
     query(params, select.value);
     $("formError").textContent = "";
     list.setAttribute("aria-busy", "true");
-    if (!before) list.replaceChildren(el("p", "small", "Loading…"));
+    if (!before) list.replaceChildren(el("p", "small", t("Loading…")));
     const valid = () => request === version && list.isConnected && ctx.getState().room.id === room;
     try {
       const data = await api(path + "?" + params);
@@ -31,7 +33,7 @@ export function historyList(ctx, { path, select, search, list, query, rows, rend
       list.append(...data[rows].map(render));
       if (!list.children.length) list.append(el("p", "small", empty));
       if (data.before)
-        list.append(button("Load older", () => load(data.before), "secondary older"));
+        list.append(button(t("Load older"), () => load(data.before), "secondary older"));
     } catch (error) {
       if (!valid()) return;
       if (!before) list.replaceChildren();
@@ -58,13 +60,13 @@ export function historyList(ctx, { path, select, search, list, query, rows, rend
 export function workLog(ctx, exchanges) {
   const { getState, member } = ctx;
   function show(task = null) {
-    const fields = modal("Work log", "", null);
+    const fields = modal(t("Work log"), "", null);
     const filters = el("div", "history-filters");
     fields.append(filters);
-    const select = field("Task", "select", {}, filters);
-    select.add(new Option("All updates", "all"));
-    select.add(new Option("Finished tasks", "finished"));
-    select.add(new Option("My tasks", "mine"));
+    const select = field(t("Task"), "select", {}, filters);
+    select.add(new Option(t("All updates"), "all"));
+    select.add(new Option(t("Finished tasks"), "finished"));
+    select.add(new Option(t("My tasks"), "mine"));
     for (const job of getState().jobs)
       select.add(
         new Option("#" + job.seq + " · " + member(job.member).display + " / " + job.agent, job.id),
@@ -73,9 +75,9 @@ export function workLog(ctx, exchanges) {
       select.add(new Option("#" + task.seq + " · " + task.agent, task.id));
     select.value = task?.id || "all";
     const search = field(
-      "Search work log",
+      t("Search work log"),
       "search",
-      { maxLength: 120, placeholder: "#, person or plan" },
+      { maxLength: 120, placeholder: t("#, person or plan") },
       filters,
     );
     const list = el("div", "work-timeline");
@@ -87,7 +89,7 @@ export function workLog(ctx, exchanges) {
       const stamp = el(
         "time",
         "",
-        time.toLocaleString(undefined, {
+        time.toLocaleString(locale, {
           month: "short",
           day: "numeric",
           hour: "2-digit",
@@ -95,11 +97,11 @@ export function workLog(ctx, exchanges) {
         }),
       );
       stamp.dateTime = time.toISOString();
-      stamp.title = time.toLocaleString();
+      stamp.title = time.toLocaleString(locale);
       const labelKind =
         item.kind === "snapshot" && item.ended != null
-          ? "Finished · saved state"
-          : labels[item.kind];
+          ? t("Finished · saved state")
+          : t(labels[item.kind]);
       meta.append(el("span", "", labelKind), stamp);
       const label = "#" + item.seq + " · " + item.display + " / " + item.agent;
       const summary = el("strong", "work-owner", label);
@@ -109,11 +111,12 @@ export function workLog(ctx, exchanges) {
       entry.append(meta, summary);
       if (origin.length) entry.append(el("small", "work-origin", origin.join(" · ")));
       entry.append(el("p", "work-title", item.title));
+      appendSubagents(entry, item, "history");
       const links = el("div", "work-links");
       if (select.value !== item.job) {
-        links.append(button("Task #" + item.seq, () => show({ ...item, id: item.job }), "text"));
+        links.append(button(t("Task #") + item.seq, () => show({ ...item, id: item.job }), "text"));
       }
-      links.append(button("Exchanges", () => exchanges.history(item.job, item.seq), "text"));
+      links.append(button(t("Exchanges"), () => exchanges.history(item.job, item.seq), "text"));
       entry.append(links);
       return entry;
     }
@@ -124,14 +127,14 @@ export function workLog(ctx, exchanges) {
       list,
       rows: "updates",
       render: row,
-      empty: "No matching work updates.",
+      empty: t("No matching work updates."),
       query: (params, value) => {
         if (value === "finished" || value === "mine") params.set("view", value);
         else if (value !== "all") params.set("job", value);
       },
     });
   }
-  const open = button("Work log", () => show(), "work-log-button");
+  const open = button(t("Work log"), () => show(), "work-log-button");
   open.prepend(icon("clock"));
   open.id = "workLog";
   $("roster").closest(".map-head").querySelector("h2").after(open);

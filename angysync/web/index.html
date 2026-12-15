@@ -32,7 +32,8 @@
           </button>
           <button data-mode="join"><i data-icon="invite"></i>Use invite</button>
           <button data-mode="create">
-            <i data-icon="plus"></i><span>Create<span class="desktop-copy"> workspace</span></span>
+            <i data-icon="plus"></i><span class="desktop-copy">Create workspace</span
+            ><span class="mobile-copy">Create</span>
           </button>
         </nav>
         <div class="endpoint">
@@ -45,7 +46,11 @@
           <span class="crumb">AngySync</span>
           <span class="slash" aria-hidden="true">/</span>
           <span id="method">Sign in</span>
-          <button type="button" id="guide" class="secondary">
+          <label class="language-picker">
+            <i data-icon="globe"></i>
+            <select id="gateLanguage" class="locale-select" aria-label="Language"></select>
+          </label>
+          <button type="button" id="guide" class="secondary" title="Setup guide">
             <i data-icon="terminal"></i>Setup guide
           </button>
         </div>
@@ -149,18 +154,43 @@
             <i data-icon="panel"></i>
           </button>
         </div>
-        <button
-          class="space"
-          id="projects"
-          aria-haspopup="dialog"
-          title="Create, join or switch projects"
-        >
-          <span class="tile" id="workspaceInitial"></span>
-          <span class="project-info"
-            ><strong id="roomName"></strong><small>Projects · <span id="teamSize"></span></small
-          ></span>
-          <i data-icon="chevron"></i>
-        </button>
+        <div id="projectSwitcher">
+          <button
+            class="space"
+            id="projects"
+            aria-expanded="false"
+            aria-controls="projectPanel"
+            title="Create, join or switch projects"
+          >
+            <span class="tile" id="workspaceInitial"></span>
+            <span class="project-info">
+              <strong id="roomName"></strong>
+              <small><span id="projectLabel">Projects</span> · <span id="teamSize"></span></small>
+            </span>
+            <i data-icon="chevron"></i>
+          </button>
+          <div id="projectPanel" role="region" aria-label="Switch projects" hidden>
+            <input
+              id="projectSearch"
+              type="search"
+              placeholder="Search projects"
+              aria-label="Search projects"
+              autocomplete="off"
+              hidden
+            />
+            <div id="projectList"></div>
+            <p id="projectStatus" role="status"></p>
+            <button id="retryProjects" class="text" hidden>Try again</button>
+            <div id="projectActions" hidden>
+              <button id="projectCreate" aria-label="Create project" title="Create project">
+                <i data-icon="plus"></i>Create
+              </button>
+              <button id="projectJoin" aria-label="Join project" title="Join project">
+                <i data-icon="login"></i>Join
+              </button>
+            </div>
+          </div>
+        </div>
         <nav aria-label="Workspace">
           <button data-view="map">
             <i data-icon="network"></i>Agent map<span id="questionCount"></span>
@@ -183,6 +213,10 @@
           <div id="people"></div>
         </div>
         <div class="stretch"></div>
+        <label class="language-picker">
+          <i data-icon="globe"></i>
+          <select id="language" class="locale-select" aria-label="Language"></select>
+        </label>
         <div class="usage">
           <p><span>Storage</span><span id="used"></span></p>
           <progress id="meter" value="0" max="1"></progress>
@@ -286,6 +320,12 @@
                 </button>
                 <button id="action" class="primary"></button>
               </div>
+            </div>
+            <div id="storageTabs" role="group" aria-label="Shared files" hidden>
+              <button id="filesTab" aria-pressed="true"><i data-icon="folder"></i>Files</button>
+              <button id="trashTab" aria-pressed="false">
+                <i data-icon="trash"></i>Trash<span id="trashCount"></span>
+              </button>
             </div>
             <div id="transfer" hidden>
               <p></p>

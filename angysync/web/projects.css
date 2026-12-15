@@ -1,28 +1,39 @@
-#projects {
-  width: 100%;
+#projectSwitcher {
+  flex: none;
+  min-width: 0;
+  margin: 15px 0 14px;
+  border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--panel);
+}
+#projects {
+  width: 100%;
+  margin: 0;
   text-align: left;
   border-radius: 9px;
 }
 #projects:hover,
-.project-row:hover {
+.project-row:hover,
+#projectActions button:hover {
   background: var(--hover);
 }
 .workspace-limits {
   display: grid;
-  gap: 8px;
-  margin-bottom: 18px;
+  padding: 9px 7px 6px;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 .workspace-limits > div,
 .joined-project {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px;
 }
 .workspace-limits span {
-  font-size: 13px;
+  font-size: 12px;
   color: #91dece;
 }
 .workspace-limits progress {
@@ -30,10 +41,12 @@
   width: 100%;
   height: 5px;
 }
-#fields .workspace-limits p {
+.workspace-limits p {
   margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
 }
-.project-actions button:disabled {
+#projectActions button:disabled {
   opacity: 0.44;
   cursor: default;
 }
@@ -42,8 +55,13 @@
   flex: 1;
 }
 .leave-workspace {
-  font-size: 13px;
   color: var(--muted);
+}
+.leave-workspace:hover {
+  color: var(--danger);
+}
+.leave-workspace .icon {
+  transform: rotate(180deg);
 }
 .project-info {
   flex: 1;
@@ -57,44 +75,118 @@
 }
 #projects .icon {
   transform: rotate(90deg);
+  transition: transform 140ms ease;
 }
-#projects small {
+#projects small,
+#projects[aria-expanded="true"] .icon {
   color: var(--link);
 }
-.project-actions,
+#projects[aria-expanded="true"] {
+  background: #111b31;
+  border-radius: 9px 9px 0 0;
+}
+#projects[aria-expanded="true"] .icon {
+  transform: rotate(-90deg);
+}
+#projects[aria-expanded="true"] .tile {
+  background: #1a3266;
+  border-color: #345790;
+  color: #ccdeff;
+}
+#projectPanel {
+  padding: 4px;
+  border-top: 1px solid var(--border);
+}
+#projectSearch {
+  margin: 2px 0 5px;
+  padding: 7px 9px;
+}
+#projectList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  max-height: min(250px, 34dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.project-row {
+  padding: 7px 6px;
+  min-height: 48px;
+  gap: 12px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.project-row .tile {
+  font-size: 17px;
+  width: 30px;
+  height: 30px;
+  margin: 0 2px;
+}
+.project-row :is(strong, small) {
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.project-row small,
+#projectStatus {
+  color: var(--muted);
+  font-size: 12px;
+}
+.project-row .icon {
+  width: 15px;
+}
+#projectPanel :focus-visible {
+  outline-offset: -2px;
+}
+#projectStatus:not(:empty) {
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+#retryProjects {
+  padding: 0 8px 8px;
+}
+#projectPanel[aria-busy] button {
+  pointer-events: none;
+}
+.project-row[aria-busy] {
+  background: var(--hover);
+  opacity: 0.65;
+}
+#projectActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+#projectActions button {
+  color: var(--link);
+  font-size: 13px;
+  min-height: 36px;
+  gap: 6px;
+  border-radius: 6px;
+}
+#projectActions .icon {
+  width: 16px;
+}
+@media (max-width: 740px) {
+  #projectActions button {
+    min-height: 44px;
+  }
+  #projectSearch {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #projects .icon {
+    transition: none;
+  }
+}
 .file-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-.project-actions button {
-  flex: 1 1 auto;
-}
-#fields .project-actions button {
-  margin: 0;
-}
-.project-list {
-  display: grid;
-  gap: 4px;
-  margin: 18px 0;
-}
-.project-row {
-  padding: 12px;
-  gap: 12px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  overflow-wrap: anywhere;
-}
-.project-row small {
-  display: block;
-  color: var(--muted);
-}
-.project-row[aria-current] {
-  background: #101c36;
-  border-color: #294777;
-}
-.project-row[aria-current] .icon {
-  color: var(--link);
 }
 .merge-destination {
   display: block;

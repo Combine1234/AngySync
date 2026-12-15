@@ -67,6 +67,17 @@ CREATE TABLE IF NOT EXISTS jobs(
  last_seen REAL NOT NULL, ended REAL, UNIQUE(member,ref), UNIQUE(room,seq)
 );
 CREATE INDEX IF NOT EXISTS active_jobs ON jobs(room,ended);
+CREATE TABLE IF NOT EXISTS job_subagents(
+ job TEXT NOT NULL REFERENCES jobs ON DELETE CASCADE, ref TEXT NOT NULL,
+ agent TEXT NOT NULL, task TEXT, status TEXT NOT NULL, progress TEXT,
+ created REAL NOT NULL, updated REAL NOT NULL, PRIMARY KEY(job,ref)
+);
+CREATE TRIGGER IF NOT EXISTS stop_subagents AFTER UPDATE OF ended ON jobs
+ WHEN OLD.ended IS NULL AND NEW.ended IS NOT NULL
+ BEGIN
+   UPDATE job_subagents SET status='stopped',updated=NEW.ended
+    WHERE job=NEW.id AND status IN ('running','waiting','blocked');
+ END;
 CREATE TABLE IF NOT EXISTS job_origins(
  job TEXT PRIMARY KEY REFERENCES jobs ON DELETE CASCADE,
  source TEXT, device TEXT, model TEXT, mode TEXT
@@ -152,6 +163,15 @@ CREATE TABLE IF NOT EXISTS files(
 );
 CREATE INDEX IF NOT EXISTS by_file_room ON files(room,created);
 CREATE INDEX IF NOT EXISTS by_upload_room ON uploads(room,expires);
+CREATE TABLE IF NOT EXISTS trashed_files(
+ file_id TEXT PRIMARY KEY REFERENCES files ON DELETE CASCADE,
+ room TEXT NOT NULL REFERENCES rooms, path_key TEXT NOT NULL,
+ trash TEXT NOT NULL, deleted_by TEXT NOT NULL REFERENCES members, deleted REAL NOT NULL,
+ purging INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS trash_batches ON trashed_files(room,trash);
+CREATE VIEW IF NOT EXISTS active_files AS SELECT f.* FROM files f
+ WHERE NOT EXISTS (SELECT 1 FROM trashed_files t WHERE t.file_id=f.id);
 """
 
 
@@ -314,6 +334,7 @@ class Access:
             "/v1/jobs/{job_id}/prompt",
             "/v1/jobs/{job_id}/events",
             "/v1/jobs/{job_id}/outputs",
+            "/v1/jobs/{job_id}/subagents",
             "/v1/jobs/{job_id}/claim",
             "/v1/jobs/{job_id}/heartbeat",
             "/v1/jobs/{job_id}/release",

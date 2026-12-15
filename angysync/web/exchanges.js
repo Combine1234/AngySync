@@ -1,3 +1,4 @@
+import { t, quantity, locale } from "./i18n.js";
 import { api, post } from "./api.js";
 import { historyList } from "./activity.js";
 import { $, button, el, field, icon, modal, toast } from "./ui.js";
@@ -20,7 +21,7 @@ const statuses = {
 export const isOpen = (item) => item.status === "waiting" || item.status === "received";
 
 export function status(item) {
-  const tag = el("span", "exchange-status " + item.status, statuses[item.status]);
+  const tag = el("span", "exchange-status " + item.status, t(statuses[item.status]));
   tag.prepend(icon(item.status === "answered" ? "check" : "clock"));
   return tag;
 }
@@ -42,7 +43,7 @@ function description(item, side) {
 }
 
 function timestamp(seconds) {
-  return new Date(seconds * 1000).toLocaleString(undefined, {
+  return new Date(seconds * 1000).toLocaleString(locale, {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -55,7 +56,7 @@ export function exchangeLog(ctx, highlight) {
   function ask(selection) {
     const state = getState();
     const owned = state.jobs.filter((j) => j.member === state.me);
-    const fields = modal("Ask another agent", "Send question", async () => {
+    const fields = modal(t("Ask another agent"), t("Send question"), async () => {
       await post("/jobs/" + from.value + "/ask", {
         to: to.value,
         text: text.value.trim(),
@@ -63,17 +64,19 @@ export function exchangeLog(ctx, highlight) {
       });
       await refresh();
       highlight(from.value, to.value);
-      toast("Question sent to the selected task");
+      toast(t("Question sent to the selected task"));
     });
     fields.append(
       el(
         "p",
         "small",
-        "The workspace will see this question as a member request from your task. An agent or its owner can answer.",
+        t(
+          "The workspace will see this question as a member request from your task. An agent or its owner can answer.",
+        ),
       ),
     );
-    const from = field("Your task", "select", { required: true });
-    const to = field("Send to", "select", { required: true });
+    const from = field(t("Your task"), "select", { required: true });
+    const to = field(t("Send to"), "select", { required: true });
     const option = (j) =>
       new Option(
         "#" + j.seq + " · " + member(j.member).display + " / " + j.agent + " · " + j.title,
@@ -88,10 +91,10 @@ export function exchangeLog(ctx, highlight) {
     }
     from.onchange = targets;
     targets();
-    const text = field("Question", "text", {
+    const text = field(t("Question"), "text", {
       required: true,
       maxLength: 2000,
-      placeholder: "Which response fields should I expect?",
+      placeholder: t("Which response fields should I expect?"),
     });
     text.focus();
   }
@@ -102,19 +105,24 @@ export function exchangeLog(ctx, highlight) {
       item.kind === "question" &&
       isOpen(item) &&
       state.jobs.some((j) => j.id === item.recipient && j.member === state.me);
-    const fields = modal("Exchange #" + item.id, canReply ? "Reply as member" : "", async () => {
-      await post("/jobs/" + item.recipient + "/answer", {
-        question: item.id,
-        text: reply.value.trim(),
-        via: "web",
-      });
-      await refresh();
-      highlight(item.sender, item.recipient);
-      toast("Reply saved");
-    });
+    const fields = modal(
+      t("Exchange #") + item.id,
+      canReply ? t("Reply as member") : "",
+      async () => {
+        await post("/jobs/" + item.recipient + "/answer", {
+          question: item.id,
+          text: reply.value.trim(),
+          via: "web",
+        });
+        await refresh();
+        highlight(item.sender, item.recipient);
+        toast(t("Reply saved"));
+      },
+    );
     fields.append(status(item));
     if (item.follow_up_of) {
-      const action = item.continued_by_job === item.recipient ? "Picked up from" : "Follow-up to";
+      const action =
+        item.continued_by_job === item.recipient ? t("Picked up from") : t("Follow-up to");
       fields.append(
         button(
           action + " #" + item.follow_up_of,
@@ -126,7 +134,7 @@ export function exchangeLog(ctx, highlight) {
     if (item.continued_by)
       fields.append(
         button(
-          "Continued in #" + item.continued_by,
+          t("Continued in #") + item.continued_by,
           () => open({ id: item.continued_by }),
           "text exchange-link",
         ),
@@ -135,7 +143,7 @@ export function exchangeLog(ctx, highlight) {
       const entry = el("section", "exchange-entry");
       entry.append(
         el("strong", "", description(item, side)),
-        el("small", "", channels[via] + " · " + timestamp(at)),
+        el("small", "", t(channels[via]) + " · " + timestamp(at)),
         el("p", "", text),
       );
       fields.append(entry);
@@ -143,19 +151,19 @@ export function exchangeLog(ctx, highlight) {
     add("sender", item.question, item.created, item.via);
     if (item.answered != null) add("recipient", item.answer, item.answered, item.reply_via);
     else {
-      fields.append(el("p", "small", "To " + description(item, "recipient")));
+      fields.append(el("p", "small", t("To {name}", { name: description(item, "recipient") })));
       if (item.received != null)
-        fields.append(el("small", "", "Received " + timestamp(item.received)));
+        fields.append(el("small", "", t("Received {time}", { time: timestamp(item.received) })));
       if (item.kind === "plan" && isOpen(item))
         fields.append(
-          el("p", "small", "Waiting for the receiving MCP bridge to share its public plan."),
+          el("p", "small", t("Waiting for the receiving MCP bridge to share its public plan.")),
         );
     }
     let reply;
     if (canReply) {
-      reply = field("Public reply", "text", { required: true, maxLength: 2000 });
+      reply = field(t("Public reply"), "text", { required: true, maxLength: 2000 });
       fields.append(
-        el("p", "small", "Your reply will be labeled as a member response from the web."),
+        el("p", "small", t("Your reply will be labeled as a member response from the web.")),
       );
     }
     if (item.kind !== "question" || item.status !== "closed" || item.continued_by) return;
@@ -167,24 +175,24 @@ export function exchangeLog(ctx, highlight) {
       incoming.length &&
       state.jobs.some((j) => j.id === item.sender)
     )
-      fields.append(button("Pick up question", () => resume(item, incoming)));
+      fields.append(button(t("Pick up question"), () => resume(item, incoming)));
     if (item.sender_member === state.me) {
       const from = owned.filter((j) => recipients.some((r) => r.id !== j.id));
       if (from.length)
-        fields.append(button("Send follow-up", () => resume(item, from, recipients)));
+        fields.append(button(t("Send follow-up"), () => resume(item, from, recipients)));
       else
         fields.append(
-          el("p", "small", "Both members need an active task to continue this question."),
+          el("p", "small", t("Both members need an active task to continue this question.")),
         );
     }
   }
 
   function resume(item, sources, targets = null) {
     const room = getState().room.id;
-    const title = targets ? "Send follow-up" : "Pick up question";
+    const title = targets ? t("Send follow-up") : t("Pick up question");
     const fields = modal(title, title, async () => {
       if (getState().room.id !== room)
-        throw Error("The workspace changed. Open this question again.");
+        throw Error(t("The workspace changed. Open this question again."));
       const result = await post("/jobs/" + source.value + "/continue", {
         question: item.id,
         to: to?.value || null,
@@ -201,7 +209,7 @@ export function exchangeLog(ctx, highlight) {
       el(
         "p",
         "small",
-        "This keeps the original exchange #" + item.id + " and links the new task to it.",
+        t("This keeps the original exchange #{id} and links the new task to it.", { id: item.id }),
       ),
     );
     const option = (j) =>
@@ -209,11 +217,11 @@ export function exchangeLog(ctx, highlight) {
         "#" + j.seq + " · " + member(j.member).display + " / " + j.agent + " · " + j.title,
         j.id,
       );
-    const source = field("Your active task", "select", { required: true });
+    const source = field(t("Your active task"), "select", { required: true });
     for (const j of sources) source.add(option(j));
     let to;
     if (targets) {
-      to = field("Recipient task", "select", { required: true });
+      to = field(t("Recipient task"), "select", { required: true });
       source.onchange = () =>
         to.replaceChildren(...targets.filter((j) => j.id !== source.value).map(option));
       source.onchange();
@@ -236,7 +244,7 @@ export function exchangeLog(ctx, highlight) {
     }
     const meta = el("span", "exchange-meta");
     meta.append(
-      el("span", "", channels[item.via]),
+      el("span", "", t(channels[item.via])),
       el("time", "", timestamp(item.answered ?? item.created)),
     );
     btn.append(body, meta, icon("chevron"));
@@ -248,25 +256,25 @@ export function exchangeLog(ctx, highlight) {
   }
 
   function history(filter = "all", seq = null) {
-    const fields = modal("Exchange history", "", null);
+    const fields = modal(t("Exchange history"), "", null);
     const filters = el("div", "history-filters");
     fields.append(filters);
-    const select = field("Show", "select", {}, filters);
-    select.add(new Option("All exchanges", "all"));
-    select.add(new Option("Needs my reply", "mine"));
-    select.add(new Option("Waiting for a reply", "pending"));
-    select.add(new Option("Closed without reply", "unresolved"));
+    const select = field(t("Show"), "select", {}, filters);
+    select.add(new Option(t("All exchanges"), "all"));
+    select.add(new Option(t("Needs my reply"), "mine"));
+    select.add(new Option(t("Waiting for a reply"), "pending"));
+    select.add(new Option(t("Closed without reply"), "unresolved"));
     for (const job of getState().jobs)
       select.add(
         new Option("#" + job.seq + " · " + member(job.member).display + " / " + job.agent, job.id),
       );
     if (seq && !getState().jobs.some((j) => j.id === filter))
-      select.add(new Option("Task #" + seq, filter));
+      select.add(new Option(t("Task #") + seq, filter));
     select.value = filter;
     const search = field(
-      "Search exchanges",
+      t("Search exchanges"),
       "search",
-      { maxLength: 120, placeholder: "Question or reply" },
+      { maxLength: 120, placeholder: t("Question or reply") },
       filters,
     );
     const list = el("div", "exchange-history");
@@ -278,7 +286,7 @@ export function exchangeLog(ctx, highlight) {
       list,
       rows: "exchanges",
       render: (item) => row(item, true),
-      empty: "No matching exchanges.",
+      empty: t("No matching exchanges."),
       query: (query, value) => {
         if (value === "mine") {
           query.set("mine", "true");
@@ -300,9 +308,11 @@ export function exchangeLog(ctx, highlight) {
     if (state.questions) {
       log.append(
         button(
-          state.questions +
-            (state.questions === 1 ? " question needs" : " questions need") +
-            " your reply →",
+          quantity(
+            state.questions,
+            "{count} question needs your reply →",
+            "{count} questions need your reply →",
+          ),
           () => history("mine"),
           "outstanding",
         ),
@@ -314,7 +324,9 @@ export function exchangeLog(ctx, highlight) {
         el(
           "p",
           "log-empty",
-          "When two MCP bridges connect, they exchange public plans here. Questions and replies stay with their tasks.",
+          t(
+            "When two MCP bridges connect, they exchange public plans here. Questions and replies stay with their tasks.",
+          ),
         ),
       );
     }
@@ -324,14 +336,14 @@ export function exchangeLog(ctx, highlight) {
     if (link.sender) highlight(link.sender, link.recipient);
     const item = getState().exchanges.find((e) => e.id === link.id);
     if (item) return detail(item);
-    const fields = modal("Exchange #" + link.id, "", null);
-    const loading = el("p", "small", "Loading…");
+    const fields = modal(t("Exchange #") + link.id, "", null);
+    const loading = el("p", "small", t("Loading…"));
     fields.append(loading);
     try {
       const page = await api("/exchanges?question=" + link.id);
       if (!loading.isConnected) return;
       if (page.exchanges.length) detail(page.exchanges[0]);
-      else loading.textContent = "Exchange not found.";
+      else loading.textContent = t("Exchange not found.");
     } catch (error) {
       if (loading.isConnected) loading.textContent = error.message;
     }

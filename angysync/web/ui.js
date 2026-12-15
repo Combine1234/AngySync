@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 // All application data is inserted as text, never as HTML or SVG markup.
 export const $ = (id) => document.getElementById(id);
 export function el(tag, cls, text) {
@@ -7,6 +8,7 @@ export function el(tag, cls, text) {
   return node;
 }
 const paths = {
+  globe: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18",
   network: "M2 9h6v6H2zM16 3h6v6h-6zM16 15h6v6h-6zM8 12h4m0 0V6h4m-4 6v6h4",
   exchange: "M3 8h17l-4-4m5 12H4l4 4",
   chip: "M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 19v3m6-3v3",
@@ -25,6 +27,7 @@ const paths = {
   chat: "M5 4h14a2 2 0 012 2v10a2 2 0 01-2 2H9l-6 4V6a2 2 0 012-2M8 9h8m-8 4h5",
   layers: "M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
   folder: "M3 5h7l2 3h9v11H3zM3 11h18",
+  trash: "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7",
   bell: "M5 10a7 7 0 0114 0v4l2 4H3l2-4zM10 21h4",
   more: "M5 12h.1M12 12h.1M19 12h.1",
   invite: "M14 21v-2a5 5 0 00-5-5H7a5 5 0 00-5 5v2M8 3a4 4 0 100 8 4 4 0 100-8M15 10h7M18.5 6.5v7",
@@ -152,28 +155,31 @@ export function copyField(label, value, { concealed = false } = {}) {
   input.onclick = () => input.select();
   const actions = el("div", "copy-actions");
   actions.append(
-    button(concealed ? "Copy " + label.toLowerCase() : "Copy", async () => {
+    button(concealed ? t("Copy {label}", { label: label.toLowerCase() }) : t("Copy"), async () => {
       input.select();
       if (navigator.clipboard) await navigator.clipboard.writeText(value);
       else if (!document.execCommand("copy"))
-        throw new Error("Select the text and copy it manually.");
+        throw new Error(t("Select the text and copy it manually."));
       $("formError").textContent = "";
       $("modal").close();
-      toast("Copied to clipboard");
+      toast(t("Copied to clipboard"));
     }),
   );
   if (concealed) {
     const reveal = button(
-      "Show",
+      t("Show"),
       () => {
         const hidden = input.type === "password";
         input.type = hidden ? "text" : "password";
-        reveal.textContent = hidden ? "Hide" : "Show";
-        reveal.setAttribute("aria-label", reveal.textContent + " " + label.toLowerCase());
+        reveal.textContent = hidden ? t("Hide") : t("Show");
+        reveal.setAttribute(
+          "aria-label",
+          t(hidden ? "Hide {label}" : "Show {label}", { label: label.toLowerCase() }),
+        );
       },
       "text",
     );
-    reveal.setAttribute("aria-label", "Show " + label.toLowerCase());
+    reveal.setAttribute("aria-label", t("Show {label}", { label: label.toLowerCase() }));
     actions.append(reveal);
   }
   $("fields").append(actions);
@@ -189,15 +195,15 @@ export function commandRow(command) {
   const copy = button(
     "",
     async () => {
-      if (!navigator.clipboard) throw new Error("Select the command and copy it manually.");
+      if (!navigator.clipboard) throw new Error(t("Select the command and copy it manually."));
       await navigator.clipboard.writeText(command);
       copy.replaceChildren(icon("check"));
-      copy.setAttribute("aria-label", "Copied");
+      copy.setAttribute("aria-label", t("Copied"));
     },
     "bare",
   );
-  copy.setAttribute("aria-label", "Copy " + command);
-  copy.title = "Copy command";
+  copy.setAttribute("aria-label", t("Copy {label}", { label: command }));
+  copy.title = t("Copy command");
   copy.append(icon("copy"));
   row.append(el("code", "", command), copy);
   return row;

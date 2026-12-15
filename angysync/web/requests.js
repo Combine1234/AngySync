@@ -1,12 +1,13 @@
+import { t, locale } from "./i18n.js";
 import { api } from "./api.js";
 import { button, el, modal } from "./ui.js";
 
 const topics = { sponsor: "Sponsorship", project: "Project", other: "General" };
 
 export async function inquiries(closed = false, offset = 0) {
-  const fields = modal("Partnership inquiries", "", null);
+  const fields = modal(t("Partnership inquiries"), "", null);
   const box = el("section", "partnership-inbox");
-  const status = el("p", "small", "Checking inbox…");
+  const status = el("p", "small", t("Checking inbox…"));
   box.append(status);
   fields.append(box);
   try {
@@ -17,7 +18,7 @@ export async function inquiries(closed = false, offset = 0) {
     for (const done of [false, true]) {
       const name = done ? "Closed" : "Open";
       const tab = button(
-        name + " (" + page[name.toLowerCase()] + ")",
+        t(name) + " (" + page[name.toLowerCase()] + ")",
         () => inquiries(done),
         closed === done ? "secondary" : "text",
       );
@@ -26,7 +27,7 @@ export async function inquiries(closed = false, offset = 0) {
     }
     status.replaceWith(tabs);
     if (!page.items.length)
-      box.append(el("p", "small", closed ? "No closed inquiries." : "No open inquiries."));
+      box.append(el("p", "small", closed ? t("No closed inquiries.") : t("No open inquiries.")));
     for (const item of page.items) {
       const row = el("details");
       const head = el("summary");
@@ -35,7 +36,7 @@ export async function inquiries(closed = false, offset = 0) {
         el(
           "small",
           "",
-          topics[item.topic] + " · " + new Date(item.created * 1000).toLocaleString(),
+          t(topics[item.topic]) + " · " + new Date(item.created * 1000).toLocaleString(locale),
         ),
       );
       const link = el("a", "team-email", item.email);
@@ -46,14 +47,14 @@ export async function inquiries(closed = false, offset = 0) {
         encodeURIComponent("AngySync · " + topics[item.topic] + " #" + item.id);
       const actions = el("div", "inquiry-tabs");
       actions.append(
-        button(closed ? "Reopen" : "Mark closed", async () => {
+        button(closed ? t("Reopen") : t("Mark closed"), async () => {
           await api("/contact/inbox/" + item.id, "POST", { closed: !closed });
           return inquiries(closed, offset);
         }),
         button(
-          "Delete",
+          t("Delete"),
           async () => {
-            if (!confirm("Permanently delete this inquiry and the sender’s contact details?"))
+            if (!confirm(t("Permanently delete this inquiry and the sender’s contact details?")))
               return;
             await api("/contact/inbox/" + item.id, "DELETE");
             return inquiries(closed, offset);
@@ -71,9 +72,9 @@ export async function inquiries(closed = false, offset = 0) {
       box.append(row);
     }
     const pages = el("div", "inquiry-tabs");
-    if (offset) pages.append(button("Newer", () => inquiries(closed, offset - 15)));
+    if (offset) pages.append(button(t("Newer"), () => inquiries(closed, offset - 15)));
     if (page[closed ? "closed" : "open"] > offset + 15)
-      pages.append(button("Older", () => inquiries(closed, offset + 15)));
+      pages.append(button(t("Older"), () => inquiries(closed, offset + 15)));
     if (pages.childElementCount) box.append(pages);
     fields.closest("dialog").scrollTop = 0;
   } catch (e) {

@@ -1,3 +1,4 @@
+import { t, quantity, setupLanguages, locale } from "./i18n.js";
 import {
   accountToken,
   api,
@@ -9,8 +10,9 @@ import {
 } from "./api.js";
 import { account, signInForm } from "./accounts.js";
 import { setupGuide } from "./setup.js";
-import { projectMenu, joinProject, inviteCode } from "./projects.js";
+import { projectAccordion, joinProject, inviteCode } from "./projects.js";
 import { mergeDialog } from "./merge.js";
+import { moveButton, renderTrash } from "./trash.js";
 import {
   $,
   avatar,
@@ -31,6 +33,9 @@ import { agentMap } from "./agent-map.js";
 let state,
   inbox,
   files = [],
+  trashPage = null,
+  trash = null,
+  trashCount = 0,
   pending = [],
   view = "map",
   direct = null,
@@ -41,7 +46,7 @@ let mode = "login",
   fingerprint = "";
 const unread = new Map();
 const member = (id) =>
-  state.members.find((m) => m.id === id) || { id, display: "Former member", color: 0 };
+  state.members.find((m) => m.id === id) || { id, display: t("Former member"), color: 0 };
 const context = {
   getState: () => state,
   member,
@@ -87,42 +92,43 @@ $("guide").onclick = setupGuide;
 $("copyCommand").onclick = async () => {
   try {
     await navigator.clipboard.writeText(document.querySelector("#commandStep code").textContent);
-    toast("Command copied");
+    toast(t("Command copied"));
   } catch {
-    toast("Select the command and copy it manually.");
+    toast(t("Select the command and copy it manually."));
   }
 };
 $("otherMode").onclick = () =>
   document.querySelector(mode === "login" ? '[data-mode="join"]' : '[data-mode="login"]').click();
-document.querySelectorAll("[data-mode]").forEach(
-  (btn) =>
-    (btn.onclick = () => {
-      mode = btn.dataset.mode;
-      const [label, placeholder, action, help, title, description] = labels[mode];
-      document.querySelectorAll("[data-mode]").forEach((b) => {
-        b.classList.toggle("selected", b === btn);
-        if (b === btn) b.setAttribute("aria-current", "page");
-        else b.removeAttribute("aria-current");
-      });
-      $("method").textContent = btn.textContent.trim();
-      $("entryTitle").textContent = title;
-      $("entryInfo").textContent = description;
-      $("commandStep").hidden = mode !== "login";
-      $("login").classList.toggle("step", mode === "login");
-      $("otherMode").textContent = mode === "login" ? "Join with an invite" : "Back to sign in";
-      $("workspaceField").hidden = mode !== "create";
-      $("displayField").hidden = mode === "login";
-      $("login").elements.room.required = mode === "create";
-      $("login").elements.display.required = mode !== "login";
-      $("login").elements.key.value = "";
-      $("keyLabel").textContent = label;
-      $("login").elements.key.placeholder = placeholder;
-      $("keyHelp").textContent = help;
-      $("loginError").textContent = "";
-      $("connect").textContent = action;
-      signIn.choose(mode);
-    }),
-);
+function showEntry(btn, preserve = false) {
+  mode = btn.dataset.mode;
+  const [label, placeholder, action, help, title, description] = labels[mode].map((key) => t(key));
+  document.querySelectorAll("[data-mode]").forEach((b) => {
+    b.classList.toggle("selected", b === btn);
+    if (b === btn) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
+  $("method").textContent = mode === "create" ? t("Create workspace") : btn.textContent.trim();
+  $("entryTitle").textContent = title;
+  $("entryInfo").textContent = description;
+  $("commandStep").hidden = mode !== "login";
+  $("login").classList.toggle("step", mode === "login");
+  $("otherMode").textContent = mode === "login" ? t("Join with an invite") : t("Back to sign in");
+  $("workspaceField").hidden = mode !== "create";
+  $("displayField").hidden = mode === "login";
+  $("login").elements.room.required = mode === "create";
+  $("login").elements.display.required = mode !== "login";
+  if (!preserve) $("login").elements.key.value = "";
+  $("keyLabel").textContent = label;
+  $("login").elements.key.placeholder = placeholder;
+  $("keyHelp").textContent = help;
+  $("loginError").textContent = "";
+  $("connect").textContent = action;
+  if (preserve) signIn.translate(mode);
+  else signIn.choose(mode);
+}
+document.querySelectorAll("[data-mode]").forEach((btn) => {
+  btn.onclick = () => showEntry(btn);
+});
 $("login").onsubmit = async (event) => {
   event.preventDefault();
   const data = new FormData(event.currentTarget),
@@ -149,7 +155,25 @@ $("login").onsubmit = async (event) => {
 };
 
 const narrow = matchMedia("(max-width: 740px)");
+const closeProjects = projectAccordion(context);
+setupLanguages(() => {
+  $("toast").hidden = true;
+  $("workLog").lastChild.textContent = t("Work log");
+  if (!state) {
+    showEntry(document.querySelector('[data-mode="' + mode + '"]'), true);
+    if (context.hostOnDevice)
+      document.querySelector("#commandStep > p").textContent = t(
+        "Hosting on this computer? Open the owner dashboard",
+      );
+    return;
+  }
+  closeProjects();
+  $("projectLabel").textContent = t("Projects");
+  $("live").textContent = t($("live").classList.contains("off") ? "Offline" : "Live");
+  render();
+});
 function menu(open) {
+  if (!open) closeProjects();
   const drawer = narrow.matches && open;
   $("nav").classList.toggle("open", drawer);
   $("shade").hidden = !drawer;
@@ -162,6 +186,7 @@ narrow.addEventListener("change", () => menu(false));
 $("navClose").onclick = () => {
   if (narrow.matches) menu(false);
   else {
+    closeProjects();
     $("app").classList.add("collapsed");
     $("menu").focus();
   }
@@ -175,7 +200,12 @@ $("menu").onclick = () => {
 };
 $("shade").onclick = () => menu(false);
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !$("modal").open) menu(false);
+  if (e.key !== "Escape" || $("modal").open) return;
+  if (!$("projectPanel").hidden) {
+    e.preventDefault();
+    closeProjects();
+    $("projects").focus();
+  } else menu(false);
 });
 document
   .querySelectorAll("[data-view]")
@@ -187,24 +217,21 @@ $("start").onclick = () => work.start();
 $("share").onclick = upload;
 $("attach").onclick = upload;
 $("profile").onclick = () => account(context);
-$("projects").onclick = () => {
-  menu(false);
-  projectMenu(state);
-};
 $("merge").onclick = () => mergeDialog(state, refresh);
 $("invite").onclick = async () => {
   $("invite").disabled = true;
   try {
     const result = await post("/invites");
     const origin = state.public_url || location.origin;
-    const fields = modal("Invite a teammate", "", null);
+    const fields = modal(t("Invite a teammate"), "", null);
     fields.append(
       el(
         "p",
         "",
-        "Invite someone to “" +
-          state.room.name +
-          "”. They can use Projects → Join project or open this link. It works once and expires in one hour.",
+        t(
+          "Invite someone to “{name}”. They can use Projects → Join project or open this link. It works once and expires in one hour.",
+          { name: state.room.name },
+        ),
       ),
       el("p", "mono", origin),
     );
@@ -213,23 +240,25 @@ $("invite").onclick = async () => {
         el(
           "p",
           "small",
-          "This link is local to this computer. For a remote teammate, use the HTTPS address of your provider.",
+          t(
+            "This link is local to this computer. For a remote teammate, use the HTTPS address of your provider.",
+          ),
         ),
       );
     if (navigator.clipboard)
       fields.append(
         button(
-          "Copy invite link",
+          t("Copy invite link"),
           async () => {
             await navigator.clipboard.writeText(origin + "/#invite=" + result.invite);
             $("modal").close();
-            toast("Invite link copied");
+            toast(t("Invite link copied"));
           },
           "primary wide",
         ),
       );
-    else copyField("Invite link", origin + "/#invite=" + result.invite, { concealed: true });
-    copyField("Invite code", result.invite, { concealed: true });
+    else copyField(t("Invite link"), origin + "/#invite=" + result.invite, { concealed: true });
+    copyField(t("Invite code"), result.invite, { concealed: true });
   } catch (error) {
     toast(error.message);
   } finally {
@@ -237,7 +266,20 @@ $("invite").onclick = async () => {
   }
 };
 
+async function changeFolder(page) {
+  if (view !== "files") return;
+  if (page === trashPage && !trash?.error) return;
+  trashPage = page;
+  trash = null;
+  $("detail").scrollTop = 0;
+  render();
+  if (page !== null) await refresh();
+}
+$("filesTab").onclick = () => changeFolder(null);
+$("trashTab").onclick = () => changeFolder(0).catch((e) => toast(e.message));
+
 function navigate(next, person = null) {
+  trashPage = trash = null;
   if (person !== direct) $("message").value = "";
   if (next === "room") unread.delete(person);
   view = next;
@@ -252,12 +294,11 @@ function rail() {
   $("invite").hidden = state.role !== "owner";
   $("workspaceInitial").textContent = Array.from(state.room.name)[0].toUpperCase();
   $("roomName").textContent = state.room.name;
-  $("teamSize").textContent =
-    state.members.length + " member" + (state.members.length === 1 ? "" : "s");
+  $("teamSize").textContent = quantity(state.members.length, "{count} member", "{count} members");
   $("myAvatar").replaceChildren(avatar(mine));
   $("identity").replaceChildren(
     el("strong", "truncate", mine.display),
-    el("small", "", state.role === "owner" ? "Workspace owner" : "Member"),
+    el("small", "", state.role === "owner" ? t("Workspace owner") : t("Member")),
   );
   $("jobCount").textContent = state.jobs.length || "";
   $("roomUnread").textContent =
@@ -270,15 +311,16 @@ function rail() {
   if (!$("warning").hidden) {
     const alert = inbox.conflicts[0];
     $("warning").textContent =
-      (alert.holding ? "An earlier task is waiting on you" : "Reservation paused") +
+      (alert.holding ? t("An earlier task is waiting on you") : t("Reservation paused")) +
       " · " +
       alert.paths[0] +
-      " · Review inbox →";
+      " · " +
+      t("Review inbox →");
   }
   const { used, reserved, quota } = state.storage;
   $("used").textContent = quota
     ? bytes(used + reserved) + " / " + (quota === 2_000_000_000 ? "2 GB" : bytes(quota))
-    : "Off";
+    : t("Off");
   $("meter").value = quota ? (used + reserved) / quota : 0;
   $("people").replaceChildren();
   for (const user of state.members.filter((m) => m.id !== state.me)) {
@@ -287,7 +329,7 @@ function rail() {
     if (unread.has(user.id)) peer.append(el("span", "unread", unread.get(user.id)));
     $("people").append(peer);
   }
-  if (!$("people").children.length) $("people").append(el("p", "small", "No teammates yet."));
+  if (!$("people").children.length) $("people").append(el("p", "small", t("No teammates yet.")));
   document.querySelectorAll("[data-view]").forEach((btn) => {
     const current = btn.dataset.view === view && !direct;
     btn.classList.toggle("current", current);
@@ -302,7 +344,7 @@ function rail() {
   );
   if (!state.jobs.length)
     $("summary").append(
-      el("p", "small", "Start a task to let teammates know which files you plan to edit."),
+      el("p", "small", t("Start a task to let teammates know which files you plan to edit.")),
     );
   $("latest").replaceChildren(...files.slice(0, 3).map((f) => fileRow(f, true)));
   if (!files.length)
@@ -311,8 +353,8 @@ function rail() {
         "p",
         "small",
         quota
-          ? "Share a build, design or dataset with this workspace."
-          : "File sharing is disabled on this provider.",
+          ? t("Share a build, design or dataset with this workspace.")
+          : t("File sharing is disabled on this provider."),
       ),
     );
   $("share").hidden = !quota;
@@ -331,12 +373,13 @@ function fileRow(file, mini = false) {
     el("small", "", "v" + file.version + " · " + bytes(file.size) + " · " + file.author),
   );
   item.append(mark, desc);
-  if (!mini) item.append(button("Versions", () => history(file, browse, refresh)));
+  if (!mini) item.append(button(t("Versions"), () => history(file, browse, refresh)));
   const save = button("", () => download(file), "bare");
-  save.title = "Download " + file.path;
+  save.title = t("Download {name}", { name: file.path });
   save.setAttribute("aria-label", save.title);
   save.append(icon("download"));
   item.append(save);
+  if (!mini && file.can_manage) item.append(moveButton(file, refresh));
   return item;
 }
 
@@ -346,38 +389,48 @@ function renderMessages(force = false) {
   const peer = direct ? member(direct) : null;
   $("welcome").replaceChildren(
     tagged(peer ? "lock" : "terminal"),
-    el("h2", "", peer ? "Chat with " + peer.display : "Welcome to " + state.room.name),
+    el(
+      "h2",
+      "",
+      peer
+        ? t("Chat with {name}", { name: peer.display })
+        : t("Welcome to {name}", { name: state.room.name }),
+    ),
     el(
       "p",
       "",
       peer
-        ? "Only you and " + peer.display + " can see this conversation in the workspace."
-        : "Share a plan, agree on an interface or let your team know which files are ready.",
+        ? t("Only you and {name} can see this conversation in the workspace.", {
+            name: peer.display,
+          })
+        : t("Share a plan, agree on an interface or let your team know which files are ready."),
     ),
   );
-  $("message").placeholder = peer ? "Message " + peer.display : "Message the team…";
+  $("message").placeholder = peer
+    ? t("Message {name}…", { name: peer.display })
+    : t("Message the team…");
   $("hint").textContent = peer
-    ? "Private message · Enter to send"
-    : "Visible to everyone in this workspace · Enter to send";
+    ? t("Private message · Enter to send")
+    : t("Visible to everyone in this workspace · Enter to send");
   const feed = $("feed");
   feed.replaceChildren();
   let day = "";
   for (const msg of messages) {
     if (direct ? !(msg.to && (msg.sender === direct || msg.to === direct)) : msg.to) continue;
     const dt = new Date(msg.created * 1000),
-      date = dt.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+      date = dt.toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" });
     if (day !== date) {
       feed.append(
-        el("div", "date", dt.toDateString() === new Date().toDateString() ? "Today" : date),
+        el("div", "date", dt.toDateString() === new Date().toDateString() ? t("Today") : date),
       );
       day = date;
     }
     const row = el("article", "message"),
       body = el("div");
     body.append(el("strong", "", msg.display));
-    if (msg.sender === state.me) body.append(el("span", "you", "You"));
+    if (msg.sender === state.me) body.append(el("span", "you", t("You")));
     body.append(
-      el("time", "", dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })),
+      el("time", "", dt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })),
       el("p", "", msg.text),
     );
     row.append(avatar({ ...member(msg.sender), display: msg.display }), body);
@@ -393,16 +446,16 @@ function render() {
   $("detail").hidden = isRoom || view === "map";
   $("rail").hidden = !isRoom;
   const title = {
-    map: "Agent map",
-    room: direct ? member(direct).display : "Team chat",
-    work: "Active work",
-    files: "Shared files",
-    inbox: "Inbox",
+    map: t("Agent map"),
+    room: direct ? member(direct).display : t("Team chat"),
+    work: t("Active work"),
+    files: t("Shared files"),
+    inbox: t("Inbox"),
   }[view];
   $("title").textContent = title;
   document.title = title + " · " + state.room.name + " · AngySync";
   $("subtitle").textContent = direct
-    ? "Private conversation"
+    ? t("Private conversation")
     : state.room.name + "  ·  " + $("teamSize").textContent;
   if (view === "map") {
     map.render();
@@ -414,32 +467,55 @@ function render() {
   }
   const cards = $("cards");
   cards.replaceChildren();
-  $("action").hidden = view === "inbox" || (view === "files" && !state.storage.quota);
-  $("merge").hidden = view !== "files" || !state.storage.quota;
+  const inTrash = trashPage !== null;
+  $("storageTabs").hidden = view !== "files";
+  $("action").hidden = view === "inbox" || inTrash || (view === "files" && !state.storage.quota);
+  $("merge").hidden = view !== "files" || inTrash || !state.storage.quota;
   if (view === "work") {
-    $("sectionName").textContent = "Work in progress";
-    $("sectionInfo").textContent =
-      "Reserve a path before editing. Idle reservations expire after 2 minutes.";
-    $("action").textContent = "+ Start task";
+    $("sectionName").textContent = t("Work in progress");
+    $("sectionInfo").textContent = t(
+      "Reserve a path before editing. Idle reservations expire after 2 minutes.",
+    );
+    $("action").textContent = t("+ Start task");
     $("action").onclick = () => work.start();
     cards.append(...[...state.jobs].reverse().map((j) => work.taskCard(j)));
     if (!state.jobs.length)
       cards.append(
-        empty("layers", "No active tasks", "Start one to tell teammates what you plan to change."),
+        empty(
+          "layers",
+          t("No active tasks"),
+          t("Start one to tell teammates what you plan to change."),
+        ),
       );
   } else if (view === "files") {
-    $("sectionName").textContent = "Project storage";
-    $("sectionInfo").textContent =
-      "Merge files into this project or upload a new file. All versions count toward the shared quota.";
-    $("action").textContent = "Upload file";
+    $("filesTab").setAttribute("aria-pressed", String(!inTrash));
+    $("trashTab").setAttribute("aria-pressed", String(inTrash));
+    $("trashCount").textContent = trashCount || "";
+    if (inTrash) {
+      $("sectionName").textContent = t("Trash");
+      $("sectionInfo").textContent = t(
+        "Restore all versions or delete them permanently. Files in Trash still count toward the shared quota.",
+      );
+      renderTrash(cards, trash, trashPage, changeFolder, refresh);
+      return;
+    }
+    $("sectionName").textContent = t("Project storage");
+    $("sectionInfo").textContent = t(
+      "Merge files into this project or upload a new file. All versions count toward the shared quota.",
+    );
+    $("action").textContent = t("Upload file");
     $("action").onclick = upload;
     for (const p of pending) {
       const item = el("div", "notice");
       item.append(
-        el("strong", "", p.path + " · " + bytes(p.offset) + " of " + bytes(p.size)),
-        el("p", "small", "Unfinished. Upload the same file and path to resume."),
+        el(
+          "strong",
+          "",
+          p.path + " · " + t("{done} of {total}", { done: bytes(p.offset), total: bytes(p.size) }),
+        ),
+        el("p", "small", t("Unfinished. Upload the same file and path to resume.")),
         button(
-          "Discard upload",
+          t("Discard upload"),
           async () => {
             await api("/uploads/" + p.id, "DELETE");
             await refresh();
@@ -454,24 +530,28 @@ function render() {
       cards.append(
         empty(
           "folder",
-          state.storage.quota ? "Nothing shared yet" : "Storage disabled",
-          "Your local folder is never uploaded automatically.",
+          state.storage.quota ? t("Nothing shared yet") : t("Storage disabled"),
+          t("Your local folder is never uploaded automatically."),
         ),
       );
   } else {
-    $("sectionName").textContent = "Personal inbox";
-    $("sectionInfo").textContent = "Only you see these conflicts and handoff offers.";
+    $("sectionName").textContent = t("Personal inbox");
+    $("sectionInfo").textContent = t("Only you see these conflicts and handoff offers.");
     work.renderInbox(inbox);
   }
 }
 async function sync() {
-  const [next, alerts, page, shared, uploads, activity] = await Promise.all([
+  const requestedTrash = trashPage;
+  const [next, alerts, page, shared, uploads, activity, bin] = await Promise.all([
     api("/state"),
     api("/inbox"),
     api("/messages" + (cursor ? "?after=" + cursor : "")),
     api("/files"),
     api("/uploads"),
     api("/exchanges/activity"),
+    requestedTrash === null
+      ? null
+      : api("/trash?limit=50&skip=" + requestedTrash * 50).catch((e) => ({ error: e.message })),
   ]);
   next.members.forEach((m, i) => (m.color = i));
   next.exchanges = activity.exchanges;
@@ -479,7 +559,13 @@ async function sync() {
   if (state && $("toast").hidden) {
     const known = new Set(state.members.map((m) => m.id));
     const joined = next.members.filter((m) => !known.has(m.id));
-    if (joined.length) toast(joined.map((m) => m.display).join(", ") + " joined " + next.room.name);
+    if (joined.length)
+      toast(
+        t("{who} joined {room}", {
+          who: joined.map((m) => m.display).join(", "),
+          room: next.room.name,
+        }),
+      );
     else {
       const previous = new Set(state.jobs.filter((j) => j.bridge).map((j) => j.id));
       const seen = new Set(state.jobs.map((j) => j.id));
@@ -492,8 +578,9 @@ async function sync() {
         const who = next.members.find((m) => m.id === connected.member);
         if (who)
           toast(
-            [who.display, connected.agent, connected.mode].filter(Boolean).join(" · ") +
-              (connected.bridge ? " connected via MCP" : " linked an agent"),
+            t(connected.bridge ? "{name} connected via MCP" : "{name} linked an agent", {
+              name: [who.display, connected.agent, connected.mode].filter(Boolean).join(" · "),
+            }),
           );
       }
     }
@@ -502,6 +589,9 @@ async function sync() {
   context.pairStatus?.(state);
   inbox = alerts;
   files = shared.files;
+  trashCount = shared.trash_count;
+  const showTrash = requestedTrash === trashPage && bin && !trash;
+  if (requestedTrash === trashPage) trash = bin;
   pending = uploads.uploads;
   if (direct && !state.members.some((m) => m.id === direct)) {
     direct = null;
@@ -528,6 +618,7 @@ async function sync() {
       j.mode,
       j.model,
       j.paired_until,
+      j.subagents,
     ]),
     state.exchanges,
     state.links,
@@ -536,17 +627,20 @@ async function sync() {
     state.leases.map((l) => l.id),
     inbox,
     files,
+    trashCount,
+    trashPage,
+    trash,
     pending,
     state.storage,
     state.share_prompts,
     direct,
     [...unread],
   ]);
-  if (sig !== fingerprint) {
+  if (sig !== fingerprint || showTrash) {
     render();
     fingerprint = sig;
   } else if (cursor !== before && view === "room") renderMessages();
-  $("live").textContent = "Live";
+  $("live").textContent = t("Live");
   $("live").classList.remove("off");
 }
 async function refresh() {
@@ -555,7 +649,7 @@ async function refresh() {
   try {
     await syncing;
   } catch (e) {
-    $("live").textContent = "Offline";
+    $("live").textContent = t("Offline");
     $("live").classList.add("off");
     throw e;
   } finally {
@@ -591,7 +685,7 @@ async function enter() {
     if (!syncing) refresh().catch(() => {});
   }, 3000);
   setInterval(
-    () => heartbeat(state).catch((e) => toast("Check your reservations. " + e.message)),
+    () => heartbeat(state).catch((e) => toast(t("Check your reservations.") + " " + e.message)),
     30000,
   );
 }
@@ -612,8 +706,9 @@ if (!memberToken() || location.hostname === "127.0.0.1")
       document.querySelector('[data-mode="create"]').hidden = true;
       if (location.hostname === "127.0.0.1") {
         context.hostOnDevice = true;
-        document.querySelector("#commandStep > p").textContent =
-          "Hosting on this computer? Open the owner dashboard";
+        document.querySelector("#commandStep > p").textContent = t(
+          "Hosting on this computer? Open the owner dashboard",
+        );
         document.querySelector("#commandStep code").textContent = "angysync --local open";
       }
     })

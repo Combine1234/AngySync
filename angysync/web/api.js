@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 const key = "angysync.member";
 const projectKey = "angysync.project";
 const selectedKey = "angysync.browserProject";
@@ -32,7 +33,7 @@ export function saveToken(token) {
 }
 export function projectAccess(entry) {
   if (entry.token) return entry.token;
-  if (!browserMember || !entry.id) throw Error("Sign in to this workspace again.");
+  if (!browserMember || !entry.id) throw Error(t("Sign in to this workspace again."));
   return entry.id === browserMember ? "" : { project: entry.id };
 }
 export function currentAccess() {
@@ -111,7 +112,13 @@ export async function request(
     }
     if (selected && access === selected && response.headers.has("X-AngySync-Project-Ended"))
       switchProject("");
-    throw Error(message.detail || "Request failed (" + response.status + ")");
+    const detail = typeof message.detail === "string" ? message.detail : "";
+    const conflict = /^Shared version is now (\d+)\. Review it before retrying\.$/.exec(detail);
+    if (conflict)
+      throw Error(
+        t("Shared version is now {version}. Review it before retrying.", { version: conflict[1] }),
+      );
+    throw Error(detail ? t(detail) : t("Request failed ({status})", { status: response.status }));
   }
   return response;
 }

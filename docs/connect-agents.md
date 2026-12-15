@@ -93,6 +93,22 @@ The bridge also supports `shared_files` (metadata only), `release_files` and `of
 
 Reservations made through MCP renew every 30 seconds for up to five minutes after the last tracked job activity while the bridge stays open. An agent must recheck before each write. Hook-only claims without an MCP renewal expire after two minutes. Run `angysync watch JOB_ID` if a long manual task needs continued renewal.
 
+## Show delegated work under its parent
+
+In **Agent map**, expand the subagent list under the AI that delegated the work. **Active work** shows the same assignments. When the parent finishes, the last reported status of each child stays in **Work log**.
+
+Have the parent report each real delegation with the MCP tool `report_subagent`. Use the existing job ID and a short public `ref` unique within that job. A paired connection already knows the job. Reuse the ref when sending progress or the outcome. The dashboard cannot discover an unreported child in an unrelated AI client.
+
+```sh
+angysync subagent JOB_ID qa-1 --agent Reviewer --task "Check project navigation"
+angysync subagent JOB_ID qa-1 --progress "Testing Escape on mobile"
+angysync subagent JOB_ID qa-1 --status completed --progress "Verified on desktop and mobile"
+```
+
+For a paired CLI, use `angysync agent subagent qa-1` with the same options. Each task accepts up to 128 children. Status is `running` by default, with `waiting`, `blocked`, `completed`, `failed` and `stopped` also available. Finishing the parent marks unfinished children as stopped. A child row does not grant separate access or create an independent reservation.
+
+The optional `SubagentStart` and `SubagentStop` hooks below register the agent type and lifecycle on clients that expose these events. For the assignment and progress, use the generated ref from the hook context or `workspace_status`. A generic stop preserves a previously reported success or failure. Keep all descriptions short and public. These hooks do not read transcripts or publish raw prompts.
+
 ## Optional Codex hooks
 
 For clients supporting the documented [Codex hook events](https://learn.chatgpt.com/docs/hooks), merge the following rules at **project scope**. Keep existing rules. Review and enable them in your client. Do not install these settings globally for unrelated folders.
@@ -105,6 +121,12 @@ For clients supporting the documented [Codex hook events](https://learn.chatgpt.
     ],
     "PreToolUse": [
       {"matcher": "^apply_patch$", "hooks": [{"type": "command", "command": "angysync hook codex"}]}
+    ],
+    "SubagentStart": [
+      {"hooks": [{"type": "command", "command": "angysync hook codex"}]}
+    ],
+    "SubagentStop": [
+      {"hooks": [{"type": "command", "command": "angysync hook codex"}]}
     ],
     "Stop": [
       {"hooks": [{"type": "command", "command": "angysync hook codex"}]}
@@ -149,6 +171,12 @@ Merge this project-level hook configuration where your Claude Code installation 
   "hooks": {
     "PreToolUse": [
       {"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "angysync hook claude"}]}
+    ],
+    "SubagentStart": [
+      {"hooks": [{"type": "command", "command": "angysync hook claude"}]}
+    ],
+    "SubagentStop": [
+      {"hooks": [{"type": "command", "command": "angysync hook claude"}]}
     ]
   }
 }

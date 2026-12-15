@@ -153,6 +153,21 @@ def parser() -> argparse.ArgumentParser:
     update.add_argument("--mode")
     update.add_argument("--model")
     for as_agent in (False, True):
+        detail = "Report a delegated task or update it by its public ref"
+        child = (
+            actions.add_parser("subagent", help=detail) if as_agent else command("subagent", detail)
+        )
+        if not as_agent:
+            child.add_argument("job")
+        child.add_argument("ref", help="Stable public label within the task, e.g. qa-1")
+        child.add_argument("--agent", help="Subagent name, required on the first report")
+        child.add_argument("--task", help="Short public assignment")
+        child.add_argument(
+            "--status",
+            default="running",
+            choices=("running", "waiting", "blocked", "completed", "failed", "stopped"),
+        )
+        child.add_argument("--progress", help="Latest public progress")
         for name, description in [
             ("activity", "Read published milestones, including finished tasks"),
             ("exchanges", "Search public questions and replies"),
@@ -311,6 +326,17 @@ def history(client: Client, action: str, args):
     return client.get("/" + action, **params)
 
 
+def report_subagent(client: Client, job: str, args):
+    return client.post(
+        f"/jobs/{safe_id(job)}/subagents",
+        ref=args.ref,
+        agent=args.agent,
+        task=args.task,
+        status=args.status,
+        progress=args.progress,
+    )
+
+
 def run(args, client: Client, root: Path):
     from .chat import chat, state_lines
 
@@ -395,6 +421,8 @@ def run(args, client: Client, root: Path):
                 model=args.model,
             )
         )
+    elif action == "subagent":
+        output(report_subagent(client, args.job, args))
     elif action == "continue":
         output(
             client.post(
@@ -471,7 +499,13 @@ def hook_command(args):
         with closing(Client(binding_for(args, root))) as client:
             result = handle(client, args.kind, event)
     except (KeyError, ValueError, Problem, OSError, TypeError, RuntimeError):
-        if isinstance(event, dict) and event.get("hook_event_name") == "PreToolUse":
+        hook = event.get("hook_event_name") if isinstance(event, dict) else None
+        if hook in ("SubagentStart", "SubagentStop"):
+            # Reporting is optional. A late stop after its parent closed must never
+            # block a child from exiting or cause the host to repeat the work.
+            print("AngySync could not update the subagent status.", file=sys.stderr)
+            result = {}
+        elif hook == "PreToolUse":
             result = decision(
                 "Unable to check this operation. Confirm folder binding and provider availability."
             )
