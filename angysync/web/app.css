@@ -506,8 +506,7 @@ header {
   font-size: 15px;
   user-select: all;
 }
-.command code::before,
-.guide-command::before {
+.command code::before {
   content: "$ ";
   color: var(--dim);
   user-select: none;
@@ -556,18 +555,6 @@ header {
 }
 .step + #otherMode {
   margin-left: 26px;
-}
-.guide-command {
-  display: block;
-  padding: 9px 12px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--ink);
-  user-select: all;
-}
-#fields .guide-command + p {
-  margin: 5px 0 16px;
 }
 
 /* Workspace shell */

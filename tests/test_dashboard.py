@@ -130,6 +130,15 @@ def test_terminal_entry_and_sidebar(live):  # noqa: F811
         page.locator("#copyCommand").click()
         assert page.evaluate("window.copiedCommand") == "angysync token"
         page.locator("#guide").click()
+        assert (
+            page.get_by_role("button", name="Run locally").get_attribute("aria-pressed") == "true"
+        )
+        assert "angysync --local open" in page.locator("#modal").inner_text()
+        assert page.locator("#modal").evaluate("el => el.scrollWidth <= el.clientWidth")
+        page.get_by_role("button", name="Use a service").click()
+        assert "Join your team" in page.locator("#modal").inner_text()
+        assert "angysync host" not in page.locator("#modal").inner_text()
+        page.get_by_text("Optional member CLI", exact=True).click()
         assert "angysync connect" in page.locator("#modal").inner_text()
         page.keyboard.press("Escape")
         page.locator("#otherMode").click()
@@ -206,6 +215,11 @@ def test_workspace_dashboard(live, tmp_path):  # noqa: F811
         a.get_by_text("Invite a teammate", exact=True).wait_for()
         invite = a.locator("#fields input").input_value()
         assert invite.startswith("join_")
+        assert a.locator("#fields input").get_attribute("type") == "password"
+        a.get_by_role("button", name="Show invite code").click()
+        assert a.locator("#fields input").get_attribute("type") == "text"
+        a.get_by_role("button", name="Hide invite code").click()
+        assert a.locator("#fields input").get_attribute("type") == "password"
         a.get_by_text("Copy invite link", exact=True).click()
         invite_url = a.evaluate("window.copiedLink")
         assert invite_url == url + "/#invite=" + invite

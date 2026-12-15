@@ -70,6 +70,81 @@
 .account-exit .mono {
   display: block;
 }
+#modal:has(.setup-choice) {
+  width: min(768px, 94%);
+}
+.setup-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+#fields .setup-choice button {
+  margin: 0;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+  font-size: 14px;
+  padding: 8px 4px;
+}
+#fields .setup-choice button[aria-pressed="true"] {
+  color: #f5f8ff;
+  border-color: #335896;
+  background: #131f38;
+}
+.setup-choice .icon {
+  width: 16px;
+  height: 16px;
+}
+#fields .setup-intro {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 15px 0 18px;
+}
+.setup-step {
+  margin: 18px 0;
+}
+.setup-step strong {
+  font-size: 15px;
+}
+.setup-step strong .mono {
+  color: #95b9ff;
+  margin-right: 10px;
+  font-size: 13px;
+}
+#fields .setup-step p {
+  margin: 5px 0 8px;
+}
+.setup-cli {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 14px;
+  font-size: 14px;
+}
+.setup-cli summary {
+  cursor: pointer;
+}
+.copy-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 11px;
+}
+#fields .copy-actions .secondary {
+  margin: 0;
+}
+.copy-actions .text {
+  color: #a9c4ff;
+}
+@media (max-width: 390px) {
+  .setup-choice .icon {
+    display: none;
+  }
+}
 @media (max-width: 490px) {
   .sign-in-box {
     padding: 16px;

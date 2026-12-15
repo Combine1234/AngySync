@@ -8,6 +8,7 @@ import {
   takeInvitation,
 } from "./api.js";
 import { account, signInForm } from "./accounts.js";
+import { setupGuide } from "./setup.js";
 import { projectMenu, joinProject, inviteCode } from "./projects.js";
 import { mergeDialog } from "./merge.js";
 import {
@@ -15,7 +16,6 @@ import {
   avatar,
   button,
   bytes,
-  connectCommand,
   copyField,
   el,
   empty,
@@ -83,25 +83,7 @@ const labels = {
 };
 $("host").textContent = location.host;
 const signIn = signInForm(enter);
-$("guide").onclick = () => {
-  const fields = modal("CLI guide", "", null);
-  for (const [command, description] of [
-    ["angysync token", "Find your private member token in a connected folder."],
-    [connectCommand, "Link this workspace to your project. Enter your own token when prompted."],
-    ["angysync mcp", "Use this as the stdio command for your coding agent."],
-    ["angysync map --watch", "Follow agent exchanges, tasks and file reservations."],
-    ["angysync demo --agents --port 8845", "Try two scripted agents on this computer."],
-  ]) {
-    fields.append(el("code", "guide-command", command), el("p", "small", description));
-  }
-  fields.append(
-    el(
-      "p",
-      "small",
-      "Hosting with angysync host on this computer? Use angysync --local open to sign in as the owner.",
-    ),
-  );
-};
+$("guide").onclick = setupGuide;
 $("copyCommand").onclick = async () => {
   try {
     await navigator.clipboard.writeText(document.querySelector("#commandStep code").textContent);
@@ -246,8 +228,8 @@ $("invite").onclick = async () => {
           "primary wide",
         ),
       );
-    else copyField("Invite link", origin + "/#invite=" + result.invite);
-    copyField("Invite code", result.invite);
+    else copyField("Invite link", origin + "/#invite=" + result.invite, { concealed: true });
+    copyField("Invite code", result.invite, { concealed: true });
   } catch (error) {
     toast(error.message);
   } finally {

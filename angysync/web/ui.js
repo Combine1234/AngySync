@@ -143,11 +143,16 @@ $("modal").addEventListener("close", () => {
     $("modalForm").onsubmit = null;
   }
 });
-export function copyField(label, value) {
-  const input = field(label, "text", { readOnly: true, value });
+export function copyField(label, value, { concealed = false } = {}) {
+  const input = field(label, concealed ? "password" : "text", {
+    readOnly: true,
+    value,
+    autocomplete: "off",
+  });
   input.onclick = () => input.select();
-  $("fields").append(
-    button("Copy", async () => {
+  const actions = el("div", "copy-actions");
+  actions.append(
+    button(concealed ? "Copy " + label.toLowerCase() : "Copy", async () => {
       input.select();
       if (navigator.clipboard) await navigator.clipboard.writeText(value);
       else if (!document.execCommand("copy"))
@@ -157,6 +162,21 @@ export function copyField(label, value) {
       toast("Copied to clipboard");
     }),
   );
+  if (concealed) {
+    const reveal = button(
+      "Show",
+      () => {
+        const hidden = input.type === "password";
+        input.type = hidden ? "text" : "password";
+        reveal.textContent = hidden ? "Hide" : "Show";
+        reveal.setAttribute("aria-label", reveal.textContent + " " + label.toLowerCase());
+      },
+      "text",
+    );
+    reveal.setAttribute("aria-label", "Show " + label.toLowerCase());
+    actions.append(reveal);
+  }
+  $("fields").append(actions);
 }
 
 // The command contains the server origin only. Tokens belong in the CLI's hidden prompt.
