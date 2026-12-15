@@ -12,6 +12,88 @@ export const messages = {
   "Workspace connection": ["连接工作区", "เชื่อมต่อพื้นที่ทำงาน", "ワークスペースへの接続"],
   "Connection method": ["连接方式", "วิธีเชื่อมต่อ", "接続方法"],
   "Sign in": ["登录", "เข้าสู่ระบบ", "ログイン"],
+  or: ["或", "หรือ", "または"],
+  Continue: ["继续", "ดำเนินการต่อ", "続ける"],
+  "Sign in with Google": ["使用 Google 登录", "เข้าสู่ระบบด้วย Google", "Google でログイン"],
+  "Link Google": ["关联 Google 账号", "เชื่อมบัญชี Google", "Google を連携"],
+  "Unlink Google": ["解除 Google 关联", "ยกเลิกการเชื่อม Google", "Google の連携を解除"],
+  "Loading Google…": ["正在加载 Google…", "กำลังโหลด Google…", "Google を読み込んでいます…"],
+  "Google linked · {email}": [
+    "已关联 Google · {email}",
+    "เชื่อม Google แล้ว · {email}",
+    "Google と連携しました · {email}",
+  ],
+  "The Google button could not load.": [
+    "无法加载 Google 登录按钮。",
+    "โหลดปุ่ม Google ไม่สำเร็จ",
+    "Google ボタンを読み込めませんでした。",
+  ],
+  "Google sign-in is temporarily unavailable. Try again later.": [
+    "Google 登录暂时不可用，请稍后重试。",
+    "เข้าสู่ระบบด้วย Google ไม่ได้ชั่วคราว โปรดลองอีกครั้งภายหลัง",
+    "現在 Google ログインは利用できません。しばらくしてから再試行してください。",
+  ],
+  "Google could not verify your sign-in. Please try again.": [
+    "无法验证 Google 登录，请重试。",
+    "ยืนยันการเข้าสู่ระบบด้วย Google ไม่สำเร็จ โปรดลองอีกครั้ง",
+    "Google ログインを確認できませんでした。もう一度お試しください。",
+  ],
+  "Google sign-in is not enabled at this address.": [
+    "此地址未启用 Google 登录。",
+    "ยังไม่ได้เปิดใช้การเข้าสู่ระบบด้วย Google สำหรับที่อยู่นี้",
+    "このアドレスでは Google ログインが有効になっていません。",
+  ],
+  "Your Google sign-in request expired. Please try again.": [
+    "Google 登录请求已过期，请重试。",
+    "คำขอเข้าสู่ระบบด้วย Google หมดอายุแล้ว โปรดลองอีกครั้ง",
+    "Google ログインの有効期限が切れました。もう一度お試しください。",
+  ],
+  "This membership or Google account is already linked.": [
+    "此成员身份或 Google 账号已关联。",
+    "สมาชิกหรือบัญชี Google นี้มีการเชื่อมบัญชีไว้แล้ว",
+    "このメンバーまたは Google アカウントはすでに連携されています。",
+  ],
+  "This Google account is not linked yet. Join with an invite or sign in first, then link Google in your profile.":
+    [
+      "此 Google 账号尚未关联。请先通过邀请加入或登录已有账号，然后在个人资料中关联 Google。",
+      "ยังไม่ได้เชื่อมบัญชี Google นี้ ให้เข้าผ่านคำเชิญหรือเข้าสู่ระบบด้วยบัญชีเดิมก่อน แล้วเชื่อม Google ในโปรไฟล์",
+      "この Google アカウントは未連携です。招待で参加するか既存の方法でログインし、プロフィールから Google を連携してください。",
+    ],
+  "Choose your own Google account. It will open this membership and all its projects.": [
+    "请选择你自己的 Google 账号。关联后可用它访问当前成员身份及其所有项目。",
+    "เลือกบัญชี Google ของคุณเอง บัญชีนี้จะใช้เข้าได้ทุกโปรเจกต์ที่สมาชิกคนนี้มีสิทธิ์",
+    "ご自身の Google アカウントを選択してください。このメンバーとすべての参加プロジェクトにアクセスできます。",
+  ],
+  "Link Google to return to your work on another device.": [
+    "关联 Google 后，可以在其他设备上继续工作。",
+    "เชื่อมบัญชี Google เพื่อเปิดงานเดิมจากอุปกรณ์อื่น",
+    "Google を連携すると、別の端末で作業を再開できます。",
+  ],
+  "Google unlinked. All browser sessions have ended.": [
+    "已解除 Google 关联并退出所有浏览器会话。",
+    "ยกเลิกการเชื่อม Google และออกจากระบบทุกเบราว์เซอร์แล้ว",
+    "Google の連携を解除し、すべてのブラウザーからログアウトしました。",
+  ],
+  "All browsers will sign out. Use your username and password to return.": [
+    "所有浏览器将退出登录。请使用用户名和密码重新登录。",
+    "ระบบจะออกจากทุกเบราว์เซอร์ ใช้ชื่อผู้ใช้และรหัสผ่านเพื่อกลับเข้าใช้งาน",
+    "すべてのブラウザーからログアウトします。ユーザー名とパスワードで再度ログインしてください。",
+  ],
+  "Set up a password before unlinking Google.": [
+    "解除 Google 关联前请先设置密码。",
+    "ตั้งรหัสผ่านก่อนยกเลิกการเชื่อม Google",
+    "Google の連携を解除する前にパスワードを設定してください。",
+  ],
+  "No Google account is linked.": [
+    "未关联 Google 账号。",
+    "ยังไม่ได้เชื่อมบัญชี Google",
+    "Google アカウントは連携されていません。",
+  ],
+  "Sign in and keep this invite": [
+    "登录并保留此邀请",
+    "เข้าสู่ระบบโดยเก็บคำเชิญนี้ไว้",
+    "招待を保持してログイン",
+  ],
   "Use invite": ["使用邀请", "ใช้คำเชิญ", "招待を使う"],
   Create: ["创建", "สร้าง", "作成"],
   "Workspace server": ["工作区服务器", "เซิร์ฟเวอร์ของพื้นที่ทำงาน", "ワークスペースサーバー"],
@@ -115,22 +197,21 @@ export const messages = {
     "ใช้รหัสผ่านอย่างน้อย 15 ตัวอักษร",
     "15 文字以上で入力してください。",
   ],
-  "Password changed. Other password sessions have ended.": [
-    "密码已更改。其他密码登录会话已结束。",
-    "เปลี่ยนรหัสผ่านแล้ว อุปกรณ์อื่นที่ใช้รหัสผ่านจะออกจากระบบ",
-    "パスワードを変更し、他のパスワードセッションを終了しました。",
+  "Password changed. Other browser sessions have ended.": [
+    "密码已更改。其他浏览器会话已结束。",
+    "เปลี่ยนรหัสผ่านและออกจากระบบในเบราว์เซอร์อื่นแล้ว",
+    "パスワードを変更し、他のブラウザーセッションを終了しました。",
   ],
   "Sign-in saved for {name}. You can now sign in on another device.": [
     "已保存 {name} 的登录信息。现在可以在其他设备上登录。",
     "บันทึกข้อมูลเข้าสู่ระบบของ {name} แล้ว ใช้เข้าสู่ระบบบนอุปกรณ์อื่นได้เลย",
     "{name} のログイン情報を保存しました。他の端末からもログインできます。",
   ],
-  "Changing your password signs you out of all password sessions. Your tasks and files stay here.":
-    [
-      "更改密码会退出所有密码登录会话。任务和文件会保留。",
-      "เปลี่ยนรหัสผ่านแล้วจะออกจากระบบทุกอุปกรณ์ที่ใช้รหัสผ่าน งานและไฟล์จะยังอยู่",
-      "パスワードを変更すると、すべてのパスワードセッションが終了します。タスクとファイルは残ります。",
-    ],
+  "Changing your password signs you out of all browser sessions. Your tasks and files stay here.": [
+    "更改密码会退出所有浏览器会话。任务和文件会保留。",
+    "เมื่อเปลี่ยนรหัสผ่าน ระบบจะออกจากทุกเบราว์เซอร์ งานและไฟล์จะยังอยู่",
+    "パスワードを変更すると、すべてのブラウザーセッションが終了します。タスクとファイルは残ります。",
+  ],
   "Keep your current membership, work log and files when you sign in on another device.": [
     "在其他设备上登录时，保留当前成员身份、工作日志和文件。",
     "ใช้อุปกรณ์อื่นได้โดยคงสถานะสมาชิก ประวัติงาน และไฟล์เดิม",
@@ -173,17 +254,16 @@ export const messages = {
     "ออกจากระบบทุกอุปกรณ์ไหม",
     "すべての端末からログアウトしますか？",
   ],
-  "All password sessions have ended.": [
-    "所有密码登录会话已结束。",
-    "ออกจากระบบทุกเซสชันที่ใช้รหัสผ่านแล้ว",
-    "すべてのパスワードセッションを終了しました。",
+  "All browser sessions have ended.": [
+    "所有浏览器会话已结束。",
+    "ออกจากระบบทุกเบราว์เซอร์แล้ว",
+    "すべてのブラウザーセッションを終了しました。",
   ],
-  "This ends your password sessions on every device. CLI access and linked agents stay connected.":
-    [
-      "这会在所有设备上退出密码登录。CLI 和已连接的智能体仍可访问。",
-      "การดำเนินการนี้จะออกจากระบบทุกอุปกรณ์ที่ใช้รหัสผ่าน ส่วน CLI และ AI ที่เชื่อมไว้ยังใช้ได้",
-      "全端末のパスワードセッションを終了します。CLI と接続済みエージェントは引き続き使えます。",
-    ],
+  "This ends your browser sessions on every device. CLI access and linked agents stay connected.": [
+    "这会在所有设备上退出浏览器登录。CLI 和已连接的智能体仍可访问。",
+    "ระบบจะออกจากทุกเบราว์เซอร์ในทุกอุปกรณ์ ส่วน CLI และ AI ที่เชื่อมไว้ยังใช้ได้",
+    "全端末のブラウザーセッションを終了します。CLI と接続済みエージェントは引き続き使えます。",
+  ],
   "Save a username and password to return on any device. Keep your membership and work history.": [
     "保存用户名和密码，随时在其他设备上登录，保留成员身份和工作记录。",
     "บันทึกชื่อผู้ใช้และรหัสผ่านเพื่อใช้กับอุปกรณ์อื่น โดยคงสถานะสมาชิกและประวัติงานเดิม",
@@ -937,11 +1017,11 @@ export const messages = {
       "所有者の招待リンクを開き、表示名を決めて「ワークスペースに参加」を選択します。メンバーは同じサーバーでログインしてください。",
     ],
   "Save your sign-in": ["保存登录信息", "บันทึกข้อมูลเข้าสู่ระบบ", "ログイン情報を保存"],
-  "Choose Set up sign-in in your profile. Use the same username and password on your next device.":
+  "In your profile, choose Link Google if available or Set up sign-in for a password. Use the same method on your next device.":
     [
-      "在个人资料中选择「设置登录方式」。在其他设备上使用相同的用户名和密码。",
-      "เลือกตั้งค่าการเข้าสู่ระบบในโปรไฟล์ แล้วใช้ชื่อผู้ใช้และรหัสผ่านเดิมบนอุปกรณ์อื่นได้",
-      "プロフィールの「ログイン設定」で登録したユーザー名とパスワードを別の端末でも使えます。",
+      "在个人资料中选择「关联 Google 账号」（如有）或选择「设置登录方式」创建密码。请在其他设备上使用同一方式。",
+      "ในโปรไฟล์ ให้เลือกเชื่อมบัญชี Google ถ้ามีปุ่มนี้ หรือตั้งค่าการเข้าสู่ระบบด้วยรหัสผ่าน จากนั้นใช้วิธีเดิมบนอุปกรณ์อื่น",
+      "プロフィールに「Google を連携」があれば選択するか、「ログイン設定」でパスワードを作成します。他の端末でも同じ方法を使用してください。",
     ],
   "Choose a project": ["选择项目", "เลือกโปรเจกต์", "プロジェクトを選択"],
   "Open Projects in the sidebar. Create your own project or join another one with an invitation.": [

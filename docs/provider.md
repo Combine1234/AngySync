@@ -76,7 +76,9 @@ Allow fixed-length requests up to 8 MiB and a sufficiently long upstream respons
 
 A Git remote never grants membership. The same relative path in different rooms does not collide. The same relative path in different branches in one room does. Create separate rooms for intentionally independent tracks.
 
-For password sign-in, preserve the public `Host`, `Origin`, `Cookie` and `Set-Cookie` headers. Forward the dashboard's `X-AngySync-Client`, `X-AngySync-Member` and `X-AngySync-Project` headers. Use a dedicated HTTPS origin. A temporary change of hostname requires a new browser sign-in. Accounts and work are stored by the provider.
+For browser sign-in, preserve the public `Host`, `Origin`, `Cookie` and `Set-Cookie` headers. Forward the dashboard's `X-AngySync-Client`, `X-AngySync-Member` and `X-AngySync-Project` headers. Use a dedicated HTTPS origin. A temporary change of hostname requires a new browser sign-in. Accounts and work are stored by the provider.
+
+To offer [Google sign-in](google.md#configure-your-own-host), register one web client for your origin and put `google.json` beside `workspace.sqlite`. It is optional. An unconfigured host loads no Google scripts. Enabling Google keeps the invitation requirement and existing storage limits.
 
 ## Storage policy
 

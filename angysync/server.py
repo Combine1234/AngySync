@@ -16,6 +16,7 @@ from . import (
     exchanges,
     files,
     flow,
+    google_auth,
     pairing,
     projects,
     repository,
@@ -23,6 +24,7 @@ from . import (
     studio,
     trash,
 )
+from .google_identity import GoogleKeys, configuration
 from .store import CHUNK_BYTES, DEFAULT_QUOTA, Store
 
 
@@ -35,6 +37,7 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
         description="Coordinate coding agents, exchange plans and share selected files.",
     )
     app.state.store = Store(data_dir, admin_key, quota)
+    app.state.google_keys = GoogleKeys()
 
     @app.middleware("http")
     async def boundaries(request: Request, call_next):
@@ -64,6 +67,21 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
         )
+        if request.url.path in ("/", "/index.html", "/google-button.html") and configuration(
+            request
+        ):
+            response.headers["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups"
+            if request.url.path == "/google-button.html":
+                # Keep Google's SDK and its popup permissions off the main workspace document.
+                response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+                response.headers["Content-Security-Policy"] = (
+                    "default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; "
+                    "script-src 'self' https://accounts.google.com/gsi/client; "
+                    # GIS generates sizing rules and style attributes inside this frame.
+                    "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; "
+                    "connect-src https://accounts.google.com/gsi/; "
+                    "frame-src https://accounts.google.com/gsi/; img-src 'self' data:"
+                )
         return response
 
     @app.exception_handler(RequestValidationError)
@@ -83,6 +101,7 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
     app.include_router(room.router)
     app.include_router(projects.router)
     app.include_router(accounts.router)
+    app.include_router(google_auth.router)
     app.include_router(coordination.router)
     app.include_router(exchanges.router)
     app.include_router(pairing.router)

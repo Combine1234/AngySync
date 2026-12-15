@@ -9,11 +9,12 @@ AngySync 0.1 is an invite-only preview for small, trusted teams. Each project ow
 | Project invitation | One use within one hour, digest stored on the host | Redeemed on joining or expires |
 | Member bearer | Persistent key for one membership and its linked projects. A CLI binding lives under `~/.angysync/bindings` or `ANGYSYNC_HOME`. Token-based tabs use session storage. | Revoke the membership. For a personal host's owner key, rotate locally. Leaving a folder or closing a tab does not revoke the key. |
 | Password sign-in | Salted Argon2id hashes. The browser receives an HttpOnly, SameSite=Strict cookie, marked Secure on the public HTTPS origin. The service stores a session digest. | Sign out, sign out all devices or change the password. Sessions also expire after seven days. |
+| Google sign-in | Optional. A one-use request expires in ten minutes. The provider stores a digest of Google's subject identifier and a masked email hint. Browser sessions follow the same seven-day policy. | Unlink using the existing password, sign out all browsers or revoke the membership. Removing the provider configuration stops new Google sign-ins. |
 | Agent pairing | One redemption within ten minutes, then a grant for one task for up to 24 hours. | Cancel an unused link, disconnect the agent, finish the task or revoke the member. |
 
-Accounts attach to existing memberships. The password flow does not return a reusable member token. Keep an independent private backup of your original credentials. There is no email password reset. A password change ends browser sessions and leaves independent CLI and agent credentials in place.
+Accounts attach to existing memberships. Browser sign-in never returns a reusable member token. Keep an independent private backup of your original credentials. There is no email password reset. A password change ends browser sessions and leaves independent CLI and agent credentials in place.
 
-On a personal host, `angysync host --rotate-owner` replaces the owner key and invalidates the old key, associated password sessions and previously derived project keys. The account, password, project memberships, jobs and uploaded files remain. Reopen with `angysync --local open`. Check active tasks and disconnect unfamiliar agents separately. See [host recovery](docs/provider.md#data-and-recovery).
+On a personal host, `angysync host --rotate-owner` replaces the owner key and invalidates the old key, associated browser sessions and previously derived project keys. The password, Google link, project memberships, jobs and uploaded files remain. Reopen with `angysync --local open`. Check active tasks and disconnect unfamiliar agents separately. See [host recovery](docs/provider.md#data-and-recovery).
 
 ## Sharing a host
 

@@ -24,6 +24,11 @@ DEFAULT_QUOTA = 20 * 1024**3
 HOSTED_BYTES = 2_000_000_000
 HOSTED_WORKSPACES = 3
 
+_SESSION_TABLE = """CREATE TABLE IF NOT EXISTS browser_sessions(
+ digest TEXT PRIMARY KEY, member TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+ member_digest TEXT NOT NULL, created REAL NOT NULL, expires REAL NOT NULL
+)"""
+
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS rooms(
  id TEXT PRIMARY KEY, name TEXT NOT NULL, seq INTEGER DEFAULT 0, created REAL NOT NULL
@@ -48,12 +53,14 @@ CREATE TABLE IF NOT EXISTS accounts(
  member TEXT PRIMARY KEY REFERENCES members ON DELETE CASCADE, username TEXT NOT NULL,
  username_key TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, changed REAL NOT NULL
 );
-CREATE TABLE IF NOT EXISTS browser_sessions(
- digest TEXT PRIMARY KEY, member TEXT NOT NULL REFERENCES accounts(member) ON DELETE CASCADE,
- member_digest TEXT NOT NULL, created REAL NOT NULL, expires REAL NOT NULL
+CREATE TABLE IF NOT EXISTS google_identities(
+ member TEXT PRIMARY KEY REFERENCES members ON DELETE CASCADE, subject TEXT NOT NULL UNIQUE,
+ email_hint TEXT NOT NULL, created REAL NOT NULL
 );
-CREATE INDEX IF NOT EXISTS sessions_by_member ON browser_sessions(member,created);
-CREATE INDEX IF NOT EXISTS sessions_expiry ON browser_sessions(expires);
+CREATE TABLE IF NOT EXISTS google_challenges(
+ digest TEXT PRIMARY KEY, expires REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS google_expiry ON google_challenges(expires);
 CREATE TABLE IF NOT EXISTS login_limits(
  bucket TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires REAL NOT NULL
 );
@@ -206,6 +213,25 @@ class Store:
         with self.db() as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(_SCHEMA)
+        # Older installations required a password row for every signed-in device.
+        # Rebuild only that foreign key, retaining live sessions and their expiry.
+        with self.db(write=True) as db:
+            legacy = any(
+                r["table"] == "accounts"
+                for r in db.execute("PRAGMA foreign_key_list(browser_sessions)")
+            )
+            if legacy:
+                db.execute("ALTER TABLE browser_sessions RENAME TO password_sessions")
+            db.execute(_SESSION_TABLE)
+            if legacy:
+                db.execute("""INSERT INTO browser_sessions(digest,member,member_digest,created,expires)
+                           SELECT digest,member,member_digest,created,expires FROM password_sessions
+                           ORDER BY rowid""")
+                db.execute("DROP TABLE password_sessions")
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS sessions_by_member ON browser_sessions(member,created)"
+            )
+            db.execute("CREATE INDEX IF NOT EXISTS sessions_expiry ON browser_sessions(expires)")
 
     @contextmanager
     def db(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:

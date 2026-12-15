@@ -2,6 +2,7 @@ import { t, quantity } from "./i18n.js";
 import { accountToken, api, post, memberToken, useBrowserSession, signOut } from "./api.js";
 import { $, button, copyField, el, field, icon, modal, toast } from "./ui.js";
 import { pairPanel } from "./pairing.js";
+import { googleAccount, googleLogin } from "./google.js";
 import { communityBar } from "./community.js";
 
 function readyForPassword() {
@@ -16,16 +17,26 @@ export function signInForm(enter) {
   const submit = $("passwordSubmit");
   const toggle = $("tokenMode");
   let version = 0;
+  let checked = false;
+  async function signedIn(member) {
+    ++version;
+    form.reset();
+    $("googleLogin").replaceChildren();
+    useBrowserSession(member);
+    await enter();
+  }
+  const google = googleLogin(signedIn);
   function choose(mode, token = false, preserve = false) {
     version++;
     const login = mode === "login";
     form.hidden = !login || token;
     toggle.hidden = !login;
-    toggle.textContent = token ? t("Use username and password") : t("Use a member token");
+    toggle.textContent = token ? t("Back to sign in") : t("Use a member token");
     $("commandStep").hidden = !login || !token;
     $("login").hidden = login && !token;
     error.textContent = "";
     if (!preserve) form.reset();
+    if (checked) google();
     if (login) {
       if (!preserve) $("login").elements.key.value = "";
       $("loginError").textContent = "";
@@ -56,9 +67,7 @@ export function signInForm(enter) {
         },
         "",
       );
-      form.reset();
-      useBrowserSession(result.member);
-      await enter();
+      await signedIn(result.member);
     } catch (e) {
       error.textContent = e.message;
       form.elements.password.value = "";
@@ -69,11 +78,13 @@ export function signInForm(enter) {
   };
   async function restore() {
     const attempt = version;
-    if (form.hidden || memberToken() || sessionStorage.getItem("angysync.signedOut")) return;
-    const session = await api("/auth/session", "GET", null, "").catch(() => null);
-    if (!session?.browser || attempt !== version || memberToken() || form.hidden) return;
-    useBrowserSession(session.member);
-    await enter();
+    const session = sessionStorage.getItem("angysync.signedOut")
+      ? null
+      : await api("/auth/session", "GET", null, "").catch(() => null);
+    checked = true;
+    if (session?.browser && attempt === version && !memberToken() && !form.hidden)
+      return signedIn(session.member);
+    google();
   }
   choose("login");
   return {
@@ -99,7 +110,7 @@ function accountForm(ctx, username) {
       if (changing) {
         await post("/auth/password", { current: current.value, password: password.value });
         if (!memberToken()) return signOut(false);
-        toast(t("Password changed. Other password sessions have ended."));
+        toast(t("Password changed. Other browser sessions have ended."));
       } else {
         const result = await post("/auth/account", {
           username: name.value.trim(),
@@ -119,7 +130,7 @@ function accountForm(ctx, username) {
       "",
       changing
         ? t(
-            "Changing your password signs you out of all password sessions. Your tasks and files stay here.",
+            "Changing your password signs you out of all browser sessions. Your tasks and files stay here.",
           )
         : t("Keep your current membership, work log and files when you sign in on another device."),
     ),
@@ -179,45 +190,17 @@ export function account(ctx, joined = false) {
     .then((data) => {
       if (!profile.isConnected) return;
       accountInfo.replaceChildren();
+      googleAccount(accountInfo, data, () => account(ctx, joined));
+      const sessions = quantity(
+        data.devices,
+        "{count} browser session",
+        "{count} browser sessions",
+      );
       if (data.username) {
         accountInfo.append(
-          el(
-            "p",
-            "small",
-            "@" +
-              data.username +
-              " · " +
-              quantity(data.devices, "{count} browser session", "{count} browser sessions"),
-          ),
+          el("p", "small", "@" + data.username + " · " + sessions),
           button(t("Change password"), () => accountForm(ctx, data.username)),
         );
-        if (data.devices)
-          accountInfo.append(
-            button(
-              t("Sign out all devices"),
-              () => {
-                const confirm = modal(
-                  t("Sign out all devices?"),
-                  t("Sign out all devices"),
-                  async () => {
-                    await post("/auth/logout-all");
-                    if (!token) return signOut(false);
-                    toast(t("All password sessions have ended."));
-                  },
-                );
-                confirm.append(
-                  el(
-                    "p",
-                    "",
-                    t(
-                      "This ends your password sessions on every device. CLI access and linked agents stay connected.",
-                    ),
-                  ),
-                );
-              },
-              "danger",
-            ),
-          );
       } else {
         accountInfo.append(
           el(
@@ -227,9 +210,41 @@ export function account(ctx, joined = false) {
               "Save a username and password to return on any device. Keep your membership and work history.",
             ),
           ),
-          button(t("Set up sign-in"), () => accountForm(ctx, null), "primary"),
+          button(
+            t("Set up sign-in"),
+            () => accountForm(ctx, null),
+            data.google?.enabled ? "secondary" : "primary",
+          ),
         );
+        if (data.devices) accountInfo.append(el("p", "small", sessions));
       }
+      if (data.devices)
+        accountInfo.append(
+          button(
+            t("Sign out all devices"),
+            () => {
+              const confirm = modal(
+                t("Sign out all devices?"),
+                t("Sign out all devices"),
+                async () => {
+                  await post("/auth/logout-all");
+                  if (!token) return signOut(false);
+                  toast(t("All browser sessions have ended."));
+                },
+              );
+              confirm.append(
+                el(
+                  "p",
+                  "",
+                  t(
+                    "This ends your browser sessions on every device. CLI access and linked agents stay connected.",
+                  ),
+                ),
+              );
+            },
+            "danger",
+          ),
+        );
     })
     .catch((e) => {
       if (profile.isConnected) accountInfo.replaceChildren(el("p", "error", e.message));

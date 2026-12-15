@@ -17,6 +17,8 @@ owner.pending
 tunnel.token
 cloudflare-tunnel.json
 community.json
+google.json
+client_secret*.json
 hosted.enabled
 dist/
 build/

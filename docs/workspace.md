@@ -7,14 +7,14 @@ Follow a small team through one change. Mai owns the upload API, Beam builds the
 ## First sign-in
 
 1. Open the invitation from the project owner. Check its hostname. Choose your display name and join.
-2. Open **Set up sign-in** in the welcome dialog or from your profile. Choose a username with 3–48 characters and a password with 15–256 characters. The account belongs to your existing membership.
+2. Select [**Link Google**](google.md) when available, or open **Set up sign-in** in the welcome dialog or from your profile. For password sign-in choose a username with 3–48 characters and a password with 15–256 characters. Both methods belong to your existing membership.
 3. On the other device, open **the same server** and choose **Sign in**. The project list, roles, tasks and files come from that server. Your display name can differ from your username.
 
 [![The hosted sign-in page with username and password fields and a separate invitation option](images/signin.png)](https://angysync.robotarn.org/)
 
 **Already have a member token?** Choose **Use a member token** once, then **profile → Set up sign-in**. A local host owner can also run `angysync --local open`. Keep your original token private for full CLI access. A password login never shows it.
 
-**Changing devices?** Each browser session lasts up to seven days. Up to twelve sessions can stay active per account. Profile → **Sign out of this device** ends the current one. **Change password** requires the current password and ends all password sessions. **Sign out all devices** also ends all password sessions. Existing CLI bindings and paired tasks have separate lifetimes. There is no email reset flow in this preview.
+**Changing devices?** Each browser session lasts up to seven days. Up to twelve sessions can stay active per account. Profile → **Sign out of this device** ends the current one. **Change password**, **Unlink Google** and **Sign out all devices** end all browser sessions. Existing CLI bindings and paired tasks have separate lifetimes. There is no email reset flow in this preview.
 
 ## Switch projects
 

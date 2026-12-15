@@ -1,4 +1,4 @@
-"""Invite-only password accounts attached to existing workspace memberships."""
+"""Invite-only password accounts and browser sessions shared by all sign-in methods."""
 
 import secrets
 import sqlite3
@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field, SecretStr, field_validator
 
+from .google_identity import configuration
 from .paths import public_text
 from .room import Body
 from .store import Auth, Store, check_browser, digest, issue, session_cookie
@@ -75,17 +76,20 @@ def _matches(value: SecretStr, encoded: str | None) -> bool:
     return True
 
 
-def _limit(store: Store, request: Request, username_key: str) -> tuple[str, str]:
+def _limit(store: Store, request: Request, username_key: str | None) -> tuple[str | None, str]:
     """Reserve attempts before hashing. Keep personal labels out of the limits table."""
     peer = request.client.host if request.client else "unknown"
     if store.public_url and peer in {"127.0.0.1", "::1"}:
         peer = request.headers.get("cf-connecting-ip", peer)
-    subject = digest("user/" + username_key)
-    network = digest("peer/" + peer)
+    subject = digest("user/" + username_key) if username_key else None
+    scope = "password" if subject else "google"
+    network = digest(f"{scope}/peer/" + peer)
     now = store.clock()
     with store.db(write=True) as db:
         db.execute("DELETE FROM login_limits WHERE expires<=?", (now,))
-        for bucket, limit in ((subject, 10), (network, 50), ("total", 250)):
+        for bucket, limit in ((subject, 10), (network, 50), (scope, 250)):
+            if bucket is None:
+                continue
             row = db.execute(
                 """INSERT INTO login_limits(bucket,attempts,expires) VALUES(?,1,?)
                    ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1
@@ -104,9 +108,24 @@ def _limit(store: Store, request: Request, username_key: str) -> tuple[str, str]
 def _clear_limit(db, buckets):
     db.execute("DELETE FROM login_limits WHERE bucket=?", (buckets[0],))
     db.execute(
-        "UPDATE login_limits SET attempts=max(0,attempts-1) WHERE bucket IN (?, 'total')",
-        (buckets[1],),
+        "UPDATE login_limits SET attempts=max(0,attempts-1) WHERE bucket IN (?, ?)",
+        (buckets[1], "password" if buckets[0] else "google"),
     )
+
+
+def confirm_password(access, request: Request, current: SecretStr | None) -> str | None:
+    """Reconfirm a configured password before changing an alternate sign-in method."""
+    with access.session() as s:
+        row = s.db.execute("SELECT * FROM accounts WHERE member=?", (s.member,)).fetchone()
+    if not row:
+        return None
+    with _slot():
+        buckets = _limit(access.store, request, row["username_key"])
+        if not current or not _matches(current, row["password_hash"]):
+            raise HTTPException(403, "Current password is incorrect")
+    with access.store.db(write=True) as db:
+        _clear_limit(db, buckets)
+    return row["password_hash"]
 
 
 @router.post("/account", status_code=201)
@@ -145,8 +164,6 @@ def login(body: Login, request: Request, response: Response):
             ).fetchone()
         if not _matches(body.password, row["password_hash"] if row else None):
             raise HTTPException(401, "Incorrect username or password")
-    token = issue("session")
-    cookie = session_cookie(request)
     with store.db(write=True) as db:
         now = store.clock()
         # A reset, revocation or owner rotation wins over an in-flight login.
@@ -157,20 +174,28 @@ def login(body: Login, request: Request, response: Response):
         ).fetchone():
             raise HTTPException(401, "Incorrect username or password")
         _clear_limit(db, buckets)
-        db.execute("DELETE FROM browser_sessions WHERE expires<=?", (now,))
-        if previous := request.cookies.get(cookie):
-            db.execute("DELETE FROM browser_sessions WHERE digest=?", (digest(previous),))
-        db.execute(
-            """DELETE FROM browser_sessions WHERE digest IN (
-               SELECT digest FROM browser_sessions WHERE member=?
-               ORDER BY created DESC,rowid DESC LIMIT -1 OFFSET ?)""",
-            (row["member"], MAX_SESSIONS - 1),
-        )
-        db.execute(
-            """INSERT INTO browser_sessions(digest,member,member_digest,created,expires)
-               VALUES(?,?,?,?,?)""",
-            (digest(token), row["member"], row["digest"], now, now + SESSION_SECONDS),
-        )
+        begin_session(db, request, response, row["member"], row["digest"], now)
+    return {"username": row["username"], "member": row["member"]}
+
+
+def begin_session(db, request, response, member, member_digest, now):
+    """Rotate the device cookie under the same transaction that checked membership."""
+    token = issue("session")
+    cookie = session_cookie(request)
+    db.execute("DELETE FROM browser_sessions WHERE expires<=?", (now,))
+    if previous := request.cookies.get(cookie):
+        db.execute("DELETE FROM browser_sessions WHERE digest=?", (digest(previous),))
+    db.execute(
+        """DELETE FROM browser_sessions WHERE digest IN (
+           SELECT digest FROM browser_sessions WHERE member=?
+           ORDER BY created DESC,rowid DESC LIMIT -1 OFFSET ?)""",
+        (member, MAX_SESSIONS - 1),
+    )
+    db.execute(
+        """INSERT INTO browser_sessions(digest,member,member_digest,created,expires)
+           VALUES(?,?,?,?,?)""",
+        (digest(token), member, member_digest, now, now + SESSION_SECONDS),
+    )
     response.set_cookie(
         cookie,
         token,
@@ -180,14 +205,16 @@ def login(body: Login, request: Request, response: Response):
         secure=cookie.startswith("__Host-"),
         path="/",
     )
-    return {"username": row["username"], "member": row["member"]}
 
 
 @router.get("/session")
-def session(access: Auth):
+def session(access: Auth, request: Request):
     """Describe this login without returning a reusable credential."""
     with access.session() as s:
         row = s.db.execute("SELECT username FROM accounts WHERE member=?", (s.member,)).fetchone()
+        linked = s.db.execute(
+            "SELECT email_hint FROM google_identities WHERE member=?", (s.member,)
+        ).fetchone()
         count = s.db.execute(
             """SELECT count(*) FROM browser_sessions b JOIN members m ON m.id=b.member
                WHERE b.member=? AND b.member_digest=m.digest AND b.expires>?""",
@@ -198,6 +225,10 @@ def session(access: Auth):
             "username": row["username"] if row else None,
             "browser": access.browser,
             "devices": count,
+            "google": {
+                "enabled": configuration(request) is not None,
+                "email_hint": linked["email_hint"] if linked else None,
+            },
         }
 
 

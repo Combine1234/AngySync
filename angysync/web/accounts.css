@@ -7,8 +7,67 @@
   background: #070708;
   padding: 20px 22px 22px;
 }
-.sign-in-box label:first-child {
+.sign-in-box label:first-of-type {
   margin-top: 0;
+}
+.google-button {
+  display: block;
+  border: 0;
+  border-radius: 5px;
+  width: 100%;
+  height: 44px;
+}
+.google-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 13px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.google-divider::before,
+.google-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--border);
+}
+.google-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  color: #c0decf;
+  font-size: 14px;
+}
+.google-status .icon {
+  color: #84e6bc;
+  flex: none;
+}
+.google-account {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+.google-account strong {
+  display: block;
+  font-size: 14px;
+}
+.google-connect {
+  margin-top: 20px;
+}
+.google-feedback {
+  font-size: 14px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.google-feedback .text {
+  margin-left: 8px;
+  color: #c7adff;
+}
+.google-feedback:empty {
+  display: none;
 }
 .sign-in-box input {
   background: #020203;
@@ -68,6 +127,11 @@
   margin-top: 18px;
   padding-top: 15px;
   border-top: 1px solid var(--line);
+}
+.sign-profile + .account-exit {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
 }
 .account-exit .mono {
   display: block;

@@ -30,7 +30,7 @@ function serviceSteps() {
       2,
       t("Save your sign-in"),
       t(
-        "Choose Set up sign-in in your profile. Use the same username and password on your next device.",
+        "In your profile, choose Link Google if available or Set up sign-in for a password. Use the same method on your next device.",
       ),
     ),
     step(

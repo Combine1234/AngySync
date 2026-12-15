@@ -57,7 +57,7 @@ AngySync/
 | Area | Entry points | Responsibility |
 | --- | --- | --- |
 | Host and service | [host.py](../angysync/host.py), [server.py](../angysync/server.py) | Persistent personal host, optional tunnel, application factory, HTTP boundaries and static assets |
-| Identity | [accounts.py](../angysync/accounts.py), [room.py](../angysync/room.py), [projects.py](../angysync/projects.py) | Browser sessions, invitations, membership, project links, roles and messages |
+| Identity | [accounts.py](../angysync/accounts.py), [google_auth.py](../angysync/google_auth.py), [google_identity.py](../angysync/google_identity.py), [room.py](../angysync/room.py), [projects.py](../angysync/projects.py) | Browser sessions, Google identity verification, invitations, memberships, project links, roles and messages |
 | Storage | [store.py](../angysync/store.py), [files.py](../angysync/files.py), [transfer.py](../angysync/transfer.py) | Transactions, access checks, budgets, file versions and resumable transfers |
 | Flow | [flow.py](../angysync/flow.py), [tracking.py](../angysync/tracking.py), [flow.js](../angysync/web/flow.js) | Publish task events, enforce member consent, filter the timeline and link to immutable versions |
 | Studio | [versions.py](../angysync/versions.py), [studio.py](../angysync/studio.py), [repository.py](../angysync/repository.py), [editor.js](../angysync/web/editor.js) | Check the expected version, import selected GitHub files, run bounded transformations and preserve unsaved drafts |
@@ -71,7 +71,7 @@ AngySync/
 
 An invitation creates a membership in a room. **Set up sign-in** attaches a username to that same membership. The directory links the original membership to other memberships on this server. A member can have different roles in different projects.
 
-- A password login uses an HttpOnly cookie. A tab identifies its original member and, when needed, a linked project membership. Each request rechecks that relationship and role. A second tab can view another project without switching the first.
+- Password and Google sign-in share an HttpOnly cookie. Browser sessions reference an existing membership directly. A tab identifies its original member and, when needed, a linked project membership. Each request rechecks that relationship and role. A second tab can view another project without switching the first.
 - A member bearer identifies one membership. A parent key can open its linked projects. A browser session never replaces a project's CLI key. Only the owner of a project can invite or revoke members in that project.
 - A paired agent can coordinate its own task and read public project status and history. It may publish events, a permitted prompt and checked images for its own job. It cannot download stored files, change prompt preferences, read private messages or open the project directory.
 

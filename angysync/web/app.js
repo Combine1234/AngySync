@@ -43,6 +43,7 @@ let state,
   direct = null,
   cursor = 0;
 let mode = "login",
+  pendingInvitation = "",
   messages = [],
   syncing = null,
   fingerprint = "";
@@ -122,12 +123,18 @@ function showEntry(btn, preserve = false) {
   $("entryInfo").textContent = description;
   $("commandStep").hidden = mode !== "login";
   $("login").classList.toggle("step", mode === "login");
-  $("otherMode").textContent = mode === "login" ? t("Join with an invite") : t("Back to sign in");
+  if (mode === "create") pendingInvitation = "";
+  $("otherMode").textContent =
+    mode === "login"
+      ? t("Join with an invite")
+      : pendingInvitation
+        ? t("Sign in and keep this invite")
+        : t("Back to sign in");
   $("workspaceField").hidden = mode !== "create";
   $("displayField").hidden = mode === "login";
   $("login").elements.room.required = mode === "create";
   $("login").elements.display.required = mode !== "login";
-  if (!preserve) $("login").elements.key.value = "";
+  if (!preserve) $("login").elements.key.value = mode === "join" ? pendingInvitation : "";
   $("keyLabel").textContent = label;
   $("login").elements.key.placeholder = placeholder;
   $("keyHelp").textContent = help;
@@ -138,6 +145,12 @@ function showEntry(btn, preserve = false) {
 }
 document.querySelectorAll("[data-mode]").forEach((btn) => {
   btn.onclick = () => showEntry(btn);
+});
+$("login").elements.key.addEventListener("input", () => {
+  if (mode === "join" && pendingInvitation) {
+    pendingInvitation = "";
+    $("otherMode").textContent = t("Back to sign in");
+  }
 });
 $("login").onsubmit = async (event) => {
   event.preventDefault();
@@ -154,6 +167,7 @@ $("login").onsubmit = async (event) => {
       token = (await api("/join", "POST", { invite: inviteCode(key), display }, "")).token;
     else await api("/state", "GET", null, key);
     saveToken(token);
+    if (mode !== "login") pendingInvitation = "";
     $("login").reset();
     await enter();
     if (mode !== "login") account(context, true);
@@ -705,6 +719,12 @@ async function enter() {
   await refresh();
   $("gate").hidden = true;
   $("app").hidden = false;
+  if (pendingInvitation) {
+    // A returning user can attach an invitation to their existing account.
+    // Keep the one-use code in this tab only, and confirm before redeeming it.
+    joinProject(pendingInvitation, member(state.me).display);
+    pendingInvitation = "";
+  }
   if (view === "room") renderMessages(true);
   setInterval(() => {
     if (!syncing) refresh().catch(() => {});
@@ -718,8 +738,8 @@ function openInvitation() {
   const invitation = takeInvitation();
   if (!invitation) return;
   if (memberToken() || state) return joinProject(invitation, state ? member(state.me).display : "");
+  pendingInvitation = invitation;
   document.querySelector('[data-mode="join"]').click();
-  $("login").elements.key.value = invitation;
   $("login").elements.display.focus();
 }
 window.addEventListener("hashchange", openInvitation);

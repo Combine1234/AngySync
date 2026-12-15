@@ -119,6 +119,8 @@ def join(body: Join, request: Request):
 
 def end_membership(s: Session, member_id: str):
     s.db.execute("UPDATE members SET revoked=? WHERE id=?", (s.now, member_id))
+    s.db.execute("DELETE FROM google_identities WHERE member=?", (member_id,))
+    s.db.execute("DELETE FROM browser_sessions WHERE member=?", (member_id,))
     s.db.execute("UPDATE jobs SET ended=? WHERE member=? AND ended IS NULL", (s.now, member_id))
     s.db.execute(
         "DELETE FROM leases WHERE job IN (SELECT id FROM jobs WHERE member=?)", (member_id,)

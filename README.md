@@ -50,7 +50,7 @@ The hosted preview includes **3 workspaces per account** (home, created and join
 
 ### Use the service
 
-Open your private invite, enter a display name and choose **Join workspace → Set up sign-in**. Returning members can [sign in](https://angysync.robotarn.org/) and select **Projects** to create or join a project. The web dashboard needs no installation. The hosted preview is invite-only and available while its host is online.
+Open your private invite, enter a display name and choose **Join workspace**. From your profile, choose [**Link Google**](docs/google.md) when available or **Set up sign-in** for a password. Returning members can [sign in](https://angysync.robotarn.org/) and select **Projects** to create or join a project. The hosted preview is invite-only. All you need is a browser.
 
 ### Run locally
 

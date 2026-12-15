@@ -42,8 +42,8 @@ These endpoints support the [dashboard sign-in flow](workspace.md#first-sign-in)
 | --- | --- |
 | `POST /auth/account` | With the original membership, send `username` and `password` once. Returns 201 with `member` and `username`. A duplicate account or username returns 409. |
 | `POST /auth/login` | Send `username` and `password` as JSON. Sets an HttpOnly cookie and returns the membership ID and username. Incorrect credentials return 401. Observe `Retry-After` on 429. |
-| `GET /auth/session` | Returns `member`, `username` (nullable), `browser` and `devices`, the count of unexpired browser sessions. |
-| `POST /auth/password` | Send `current` and `password`. A successful change ends all password sessions. |
+| `GET /auth/session` | Returns `member`, `username` (nullable), `browser`, `devices` and `google` with `enabled` and a nullable `email_hint`. |
+| `POST /auth/password` | Send `current` and `password`. A successful change ends all browser sessions. |
 | `POST /auth/logout` | Ends the current browser session and clears its cookie. |
 | `POST /auth/logout-all` | Ends the original membership's browser sessions on all devices. |
 
@@ -52,6 +52,19 @@ Username matching uses Unicode normalization and case folding. Use 3–48 letter
 For login, logout and requests authenticated with a cookie, send `X-AngySync-Client: web` from the same origin. Serve remote sites over HTTPS and preserve the public host header at the proxy. The dashboard sends `X-AngySync-Member` with the original membership ID so a tab opened under another identity must sign in again.
 
 Browser clients use the original session for `/auth/*` and `/projects` routes. Creating, joining or opening a project in this mode returns membership metadata without a token. For project data operations, set `X-AngySync-Project` to the linked **membership ID** (`id`), or omit it for the home project. The server checks the active link every time. An ended link returns 403 and `X-AngySync-Project-Ended: 1`. A bearer client uses a project token instead. Do not mix these modes.
+
+### Optional Google sign-in
+
+Use the [configured dashboard](google.md) on the registered origin. Send `X-AngySync-Client: web`, the original browser cookies and the browser's matching `Origin` on POST. A challenge lasts ten minutes and authorizes one attempt. Never include a credential in a URL, CLI argument, log or AI prompt.
+
+| Endpoint | Request and response |
+| --- | --- |
+| `GET /auth/google` | Returns `enabled` for this origin and `invite_only: true`. |
+| `POST /auth/google/start` | Sets a temporary HttpOnly cookie and returns `client_id` and `nonce` for the Google button. |
+| `POST /auth/google/login` | Send `nonce` and Google's signed `credential`. A linked active member receives a browser cookie and `member`. Unlinked accounts receive 403. |
+| `POST /auth/google/link/start` | Authenticate as the original member. Send `current` with the existing password or `{}` if there is no password. Returns a challenge bound to that sign-in. |
+| `POST /auth/google/link` | With the same membership and browser, send `nonce` and `credential`. Returns `linked` and `email_hint`. Duplicate links return 409. |
+| `POST /auth/google/unlink` | Confirm `current` with the existing password. This removes the link and ends every browser session. It also works when the provider has been disabled. |
 
 ## Community
 

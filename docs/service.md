@@ -12,11 +12,21 @@ The preview is invite-only and available while the host is online. If you have n
 
 **First visit** · Open the private invitation from your teammate. Check that it points to [our service](https://angysync.robotarn.org/). The link fills in the invite for you. Type the name your team should see, such as **Beam**, and select **Join workspace**. If you only received a code, open the site, select **Use invite** and paste the code into **Single-use invite**.
 
-**Already have an account here?** [Sign in first](https://angysync.robotarn.org/), then select the project name and choose **Join**. Paste the invitation there to keep the new project in your existing account.
+**Already have an account here?** Open the invitation, select **Sign in and keep this invite**, then confirm **Join project** after signing in. You can also [sign in first](https://angysync.robotarn.org/), select the project name and choose **Join**. This keeps the new project in your existing account.
 
 [![Use invite selected on the hosted site. Beam has entered a display name. A private invitation belongs in the second field.](images/service-join.png)](images/service-join.png)
 
 ## Save your sign-in
+
+### Google
+
+Open your profile or the welcome dialog and select **Link Google**. If you have an AngySync password, confirm it first. Select your own Google account. Once a masked address appears in the profile, open [the same site](https://angysync.robotarn.org/) on another device and choose **Sign in with Google**. Your projects, roles and work history stay together. The first invitation is still required.
+
+[![Google sign-in above the existing password form](images/google-sign-in.png)](google.md)
+
+See [linking, switching and unlinking Google](google.md) if a button is missing or you have several Google accounts.
+
+### Username and password
 
 1. In the welcome window, select **Set up sign-in**. If you closed it, select your profile at the bottom of the sidebar.
 2. Choose a username of 3–48 characters. Enter the same password twice, using 15–256 characters, and select **Save sign-in**. Save the password privately. This preview has no email reset.
