@@ -109,10 +109,14 @@ def test_flow_permissions_studio_import_and_shared_history(managed):
         click("Read repository")
         el(".studio-entry").filter(has_text="readme.md").click()
         click("Import file")
+        # The editor can render under the modal while the workspace list refreshes.
+        # Chromium ignores input there until the dialog has actually closed.
+        pw.expect(el("#modal")).not_to_be_visible()
         pw.expect(el(".editor-text")).to_have_value(DATA.decode())
         pw.expect(el(".editor-meta a")).to_contain_text(REPO)
         el(".studio-job").select_option(job)
         el(".editor-text").fill("First edit on the host")
+        pw.expect(el(".editor-text")).to_have_value("First edit on the host")
         click("Save version")
         pw.expect(el(".editor-name span")).to_have_text("v2")
         target = next(f for f in get(api, friend, "/files")["files"] if f["path"] == "readme.md")
