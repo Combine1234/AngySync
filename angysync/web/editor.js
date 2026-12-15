@@ -162,12 +162,15 @@ export function createEditor(root, hooks) {
     };
     const footer = el("div", "editor-controls");
     stats = el("span", "editor-stats");
-    submit = action(
-      "check",
-      file ? t("Save version", "บันทึกเวอร์ชัน") : t("Create file", "สร้างไฟล์"),
-      save,
+    // The editor owns the disabled state for both clicks and the save shortcut.
+    submit = el(
+      "button",
       "primary",
+      file ? t("Save version", "บันทึกเวอร์ชัน") : t("Create file", "สร้างไฟล์"),
     );
+    submit.type = "button";
+    submit.prepend(icon("check"));
+    submit.onclick = save;
     footer.append(stats, submit);
     root.append(text, footer);
     if (path) path.oninput = changed;

@@ -29,6 +29,8 @@ import {
 import { download, history, uploadDialog } from "./transfers.js";
 import { heartbeat, workDialogs } from "./work.js";
 import { agentMap } from "./agent-map.js";
+import { createFlow } from "./flow.js";
+import { createStudio } from "./studio.js";
 
 let state,
   inbox,
@@ -48,6 +50,7 @@ const unread = new Map();
 const member = (id) =>
   state.members.find((m) => m.id === id) || { id, display: t("Former member"), color: 0 };
 const context = {
+  openFlow: (job) => flow.focus(job),
   getState: () => state,
   member,
   refresh,
@@ -58,6 +61,8 @@ const context = {
 };
 const work = workDialogs(context);
 const map = agentMap(context, work);
+const studio = createStudio(context);
+const flow = createFlow(context, studio.openFile);
 const browse = () => navigate("files");
 const upload = () => uploadDialog(browse, refresh);
 const labels = {
@@ -443,10 +448,15 @@ function render() {
   const isRoom = view === "room";
   $("conversation").hidden = !isRoom;
   $("agentMap").hidden = view !== "map";
-  $("detail").hidden = isRoom || view === "map";
+  const isTool = view === "flow" || view === "studio";
+  flow.show(view === "flow");
+  studio.show(view === "studio");
+  $("detail").hidden = isRoom || view === "map" || isTool;
   $("rail").hidden = !isRoom;
   const title = {
     map: t("Agent map"),
+    flow: t("Flow"),
+    studio: t("Studio"),
     room: direct ? member(direct).display : t("Team chat"),
     work: t("Active work"),
     files: t("Shared files"),
@@ -457,6 +467,7 @@ function render() {
   $("subtitle").textContent = direct
     ? t("Private conversation")
     : state.room.name + "  ·  " + $("teamSize").textContent;
+  if (isTool) return;
   if (view === "map") {
     map.render();
     return;
@@ -640,6 +651,8 @@ async function sync() {
     render();
     fingerprint = sig;
   } else if (cursor !== before && view === "room") renderMessages();
+  if (view === "flow") void flow.refresh();
+  if (view === "studio") void studio.refresh();
   $("live").textContent = t("Live");
   $("live").classList.remove("off");
 }

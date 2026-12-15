@@ -316,6 +316,10 @@ export function agentMap(ctx, work) {
     for (const path of reserved) fields.append(el("code", "map-file", path));
     fields.append(
       button(t("Work log"), () => history(job)),
+      button(t("View Flow"), () => {
+        $("modal").close();
+        ctx.openFlow(job);
+      }),
       button(t("Exchanges"), () => log.history(job.id, job.seq)),
       button(t("Active work"), () => {
         $("modal").close();

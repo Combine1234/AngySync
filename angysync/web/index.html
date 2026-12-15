@@ -16,6 +16,8 @@
     />
     <link rel="stylesheet" href="/app.css" />
     <link rel="stylesheet" href="/agent-map.css" />
+    <link rel="stylesheet" href="/flow.css" />
+    <link rel="stylesheet" href="/studio.css" />
     <link rel="stylesheet" href="/projects.css" />
     <link rel="stylesheet" href="/accounts.css" />
     <script type="module" src="/app.js"></script>
@@ -195,9 +197,11 @@
           <button data-view="map">
             <i data-icon="network"></i>Agent map<span id="questionCount"></span>
           </button>
+          <button data-view="flow"><i data-icon="exchange"></i>Flow</button>
           <button data-view="work">
             <i data-icon="layers"></i>Active work<span id="jobCount"></span>
           </button>
+          <button data-view="studio"><i data-icon="code"></i>Studio</button>
           <button data-view="files"><i data-icon="folder"></i>Shared files</button>
           <button data-view="inbox">
             <i data-icon="bell"></i>Inbox<span id="inboxCount"></span>
@@ -245,6 +249,8 @@
         </header>
         <button id="warning" hidden></button>
         <div class="body">
+          <section id="flowView" aria-label="Activity flow" hidden></section>
+          <section id="studioView" aria-label="Workspace studio" hidden></section>
           <section id="agentMap" aria-label="Agent map">
             <div class="map-content">
               <p class="demo-label" id="demoLabel" hidden>
