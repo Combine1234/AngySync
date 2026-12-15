@@ -1,6 +1,6 @@
 # Contributing to AngySync
 
-Start with [the local demo](docs/quickstart.md), [source tree](docs/architecture.md) and [API contract](docs/api.md). The original Thai [design draft](docs/superpowers/specs/2026-12-15-angysync-coordination-design.md) records earlier design decisions.
+Start with [the local demo](docs/quickstart.md#run-a-local-demo), [source tree](docs/architecture.md) and [API contract](docs/api.md). The original Thai [design draft](docs/superpowers/specs/2026-12-15-angysync-coordination-design.md) records earlier design decisions.
 
 ## Local development
 
@@ -28,7 +28,11 @@ For an installed Chrome channel set `ANGYSYNC_BROWSER=chrome` in your environmen
 
 ## Documentation and screenshots
 
-Keep the [English entry point](README.md), [Thai guide](docs/README.th.md) and [documentation index](docs/README.md) consistent. Use relative links for repository files. Run `uv run --locked pytest tests/test_docs.py -q` to check local links, image headers and CLI examples. Capture real screens with fabricated identities and task data. Show the exact step described in the guide. Do not include invitation fragments, pairing links, tokens or a private member's activity.
+Keep the [English entry point](README.md), [Thai guide](docs/README.th.md) and [documentation index](docs/README.md) consistent. Use relative links for repository files. Run `uv run --locked pytest tests/test_docs.py -q` to check local links, image headers and CLI examples.
+
+- Update the service walkthrough in [English](docs/service.md) and [Thai](docs/service.th.md) when the invitation, account or project flow changes.
+- Update the local walkthrough in [English](docs/quickstart.md) and [Thai](docs/local.th.md) when installation, host or owner commands change. Keep public deployment steps in the [operator guide](docs/provider.md).
+- Capture each step in the real interface with disposable identities and task data. Leave codes concealed. Exclude invitation fragments, pairing links, tokens and private member activity.
 
 ## Where to make a change
 

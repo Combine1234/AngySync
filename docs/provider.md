@@ -1,6 +1,8 @@
 # Operating an AngySync provider
 
-[Quick start](../README.md) · [API](api.md) · [Security](../SECURITY.md)
+[Use the service](service.md) · [Run locally](quickstart.md) · [API](api.md) · [Security](../SECURITY.md)
+
+This guide is for people operating a server. We manage the domain, HTTPS and storage for the [AngySync service](https://angysync.robotarn.org/). Members only need a private invitation and a browser. A local workspace works without a public address. The network instructions below apply only if you choose to publish your own server.
 
 ## What runs today
 

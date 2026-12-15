@@ -1,6 +1,8 @@
 # Connect coding agents
 
-[Home](../README.md) · [HTTP API](api.md)
+[Home](../README.md) · [Use the service](service.md) · [Run locally](quickstart.md) · [HTTP API](api.md)
+
+For an online project, start with the one-time setup below. If you run the local host and want owner access to its home project, [set up local MCP](quickstart.md#connect-a-local-agent) on that computer. A browser account alone never starts an agent.
 
 ## Paste a private link into your coding client
 

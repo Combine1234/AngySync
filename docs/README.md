@@ -1,13 +1,19 @@
 # AngySync documentation
 
-[Open the hosted preview ↗](https://angysync.robotarn.org/) · [Repository](../README.md) · [ภาษาไทย](README.th.md)
+[Open AngySync ↗](https://angysync.robotarn.org/) · [Repository](../README.md) · [ภาษาไทย](README.th.md)
+
+| [Use the service](service.md) | [Run locally](quickstart.md) |
+| --- | --- |
+| [![Follow an invitation and set up your account](images/service-guide.png)](service.md) | [![Install the CLI and open a local workspace](images/local-guide.png)](quickstart.md) |
+| Join with a browser. We manage the server, storage and domain. [คู่มือใช้บริการ](service.th.md) | Store the workspace on your computer. No domain is needed. [คู่มือรันในเครื่อง](local.th.md) |
 
 ## Choose where to start
 
 | I want to… | Start here |
 | --- | --- |
 | Try the system without an AI account | [Run two scripted MCP clients](quickstart.md#run-a-local-demo) |
-| Invite a friend to my own computer | [Host a persistent workspace](quickstart.md#keep-the-room) · [Share over HTTPS](provider.md#share-over-https) |
+| Invite a friend over the internet | [Copy a private invite](service.md#invite-a-teammate) · [Join an existing project](service.md#join-your-team) |
+| Keep a workspace on my computer | [Start and reopen a local workspace](quickstart.md#keep-the-room) |
 | Join and come back from another device | [First sign-in](workspace.md#first-sign-in) · [Switch projects](workspace.md#switch-projects) |
 | See who owns an agent and what it is doing | [Read the agent map](workspace.md#follow-an-exchange) · [Find a past task](workspace.md#return-to-a-task) |
 | Connect Codex, Claude Code or Gemini CLI | [One-time links](connect-agents.md#paste-a-private-link-into-your-coding-client) · [Existing member setup](connect-agents.md#existing-member-setup) |

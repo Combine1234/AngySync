@@ -2,6 +2,7 @@
 
 import re
 import shlex
+import tomllib
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -42,9 +43,29 @@ def test_local_links_and_gallery():
 def test_quickstart_commands_match_cli():
     """Parse examples without executing commands or contacting a workspace."""
     cli = parser()
-    for name in ("README.md", "docs/README.th.md", "docs/quickstart.md", "docs/connect-agents.md"):
-        source = (ROOT / name).read_text(encoding="utf-8")
+    for page in PAGES:
+        source = page.read_text(encoding="utf-8")
         for block in re.findall(r"```sh\n(.*?)\n```", source, re.DOTALL):
             for line in block.splitlines():
-                if line.startswith("angysync "):
-                    cli.parse_args(shlex.split(line)[1:])
+                if line.startswith(("angysync ", "uvx --from ", "uv run --locked angysync ")):
+                    args = shlex.split(line)
+                    if "angysync" in args:
+                        cli.parse_args(args[args.index("angysync") + 1 :])
+
+
+def test_service_and_local_walkthroughs():
+    """Both languages should take a new reader to the right setup path."""
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    for entry, hosted, local in (
+        ("README.md", "service.md", "quickstart.md"),
+        ("docs/README.th.md", "service.th.md", "local.th.md"),
+    ):
+        start = (ROOT / entry).read_text(encoding="utf-8")
+        assert hosted in start and local in start
+        service = (ROOT / "docs" / hosted).read_text(encoding="utf-8")
+        assert project["urls"]["Homepage"] in service
+        assert "images/service-join.png" in service and "images/invite.png" in service
+        assert "angysync host" not in service
+        personal = (ROOT / "docs" / local).read_text(encoding="utf-8")
+        assert "angysync --local open" in personal and "images/local-dashboard.png" in personal
+        assert "angysync host --tunnel" not in personal and "angysync host --share" not in personal

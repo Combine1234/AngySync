@@ -20,7 +20,8 @@
 - Task-to-task questions, receipts, replies and history share one HTTP API across the dashboard, terminal and MCP. Active bridges exchange published plans automatically. Try `demo --agents` locally.
 - Added a Linux user service installer and an end-to-end test for host restarts, guest permissions and retained work.
 - Dark dashboard with a collapsible sidebar, compact terminal windows and locally bundled display type.
-- Sign-in now includes a CLI guide and a button to copy the command for retrieving a member token.
+- **Setup guide** opens on **Use a service** for remote sites and **Run locally** on loopback. Follow the [service walkthrough](docs/service.md) or [local walkthrough](docs/quickstart.md) with screenshots in English and Thai.
+- Invite links and codes are concealed by default. Owners can copy them without displaying them, or select **Show** to check a code.
 
 ## 0.1.0a1 · first workspace preview
 

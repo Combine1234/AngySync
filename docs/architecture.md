@@ -31,6 +31,7 @@ flowchart LR
 AngySync/
 ├── angysync/              Python package and command entry point
 │   ├── web/               Dashboard served by the same process
+│   │   ├── setup.js       Service and local setup instructions
 │   │   ├── pairing.js     Agent-specific setup instructions
 │   │   └── vendor/        Local font, hashing library and notices
 │   ├── server.py          HTTP entry point
@@ -38,7 +39,11 @@ AngySync/
 │   ├── bridge.py          MCP tools
 │   └── cli.py             Command-line interface
 ├── deploy/                Linux user service and installer
-├── docs/                  Guides, API contract and product screenshots
+├── docs/                  Guides and API contract
+│   ├── service.md         Invite and sign-in flow (Thai in service.th.md)
+│   ├── quickstart.md      Local setup and demo (Thai in local.th.md)
+│   ├── provider.md        Deployment and operations for server owners
+│   └── images/            Product screenshots and repository artwork
 ├── scripts/               Transfer verification and maintenance tools
 │   └── web/               Reproducible build for vendored JavaScript
 ├── tests/                 API, CLI, MCP, host and browser exercises

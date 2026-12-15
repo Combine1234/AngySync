@@ -1,50 +1,106 @@
-# Quickstart
+# Run AngySync on your computer
 
-[AngySync](../README.md) · [Workspace tour](workspace.md) · [Agent setup](connect-agents.md) · [ภาษาไทย](README.th.md)
+[ภาษาไทย](local.th.md) · [Use the service](service.md) · [All guides](README.md) · [Source](../README.md)
 
-Start here to provide the workspace from your own computer. If a teammate sent you an invitation, [join that project](workspace.md#first-sign-in) instead.
+This guide creates a workspace **on this computer**. Files and history stay here. You need [uv](https://docs.astral.sh/uv/getting-started/installation/), [Git](https://git-scm.com/downloads) and Python 3.11 or newer. No service account, public domain or tunnel is required. Use PowerShell on Windows or a terminal on macOS or Linux.
+
+**Want to work with a friend on another computer?** [Use the service](service.md) to share an online project. If you just want to see two agents interact on this computer, [skip to the disposable demo](#run-a-local-demo).
+
+## Keep the room
+
+### 1. Install the CLI
+
+```sh
+uv tool install --from git+https://github.com/Combine1234/AngySync.git angysync
+```
+
+If you already downloaded the repository, run `uv tool install .` in the folder containing `pyproject.toml` instead. If your terminal cannot find `angysync`, run `uv tool update-shell` and open a new terminal.
+
+### 2. Start the host in terminal one
+
+```sh
+angysync host --name "Studio Orbit" --as Mai
+```
+
+Choose a project name and an owner name on the first launch. The first line should include `Studio Orbit`, `http://127.0.0.1:8844` and the storage limit, normally `5 GiB`. Leave this terminal open. If another app uses port 8844, add `--port 8846`. The owner commands discover the running port.
+
+[![Setup guide with Run locally selected and copy buttons for the install, host and open commands](images/local-guide.png)](images/local-guide.png)
+
+### 3. Open the owner dashboard in terminal two
+
+From your project folder on this computer, run the following command. It opens a browser tab with owner access to the home project.
+
+```sh
+angysync --local open
+```
+
+Check the project name at the top left and **Workspace owner** by your profile. An empty map is normal until you start a task. If you opened the address manually and see **Sign in**, use the command above. You can set up a browser account under **profile → Set up sign-in**.
+
+[![Studio Orbit open locally with Mai as owner, 5 GiB available and the Connect agent and Start task buttons](images/local-dashboard.png)](images/local-dashboard.png)
+
+### 4. Check the map or stop and restart
+
+```sh
+angysync --local map
+angysync --local map --watch
+```
+
+Ctrl+C in the second terminal stops the map. Ctrl+C in the **host terminal** stops the server. Alternatively run `angysync host --stop`. To return later, run `angysync host`, leave it open, then run `angysync --local open` in a second terminal.
+
+The owner key, database and stored files live under `~/.angysync/host` by default. On Windows this is `%USERPROFILE%\.angysync\host`. Keep the directory private, outside your Git checkout. [Back it up together](provider.md#data-and-recovery). Local accounts, files and history do not automatically move to the hosted service.
+
+## Connect a local agent
+
+For a single task, choose **Agent map → Connect agent**, select your client and copy the one-time setup into the project's coding chat on **this computer**. [See the pairing steps](connect-agents.md).
+
+For an MCP client that should act as the local **home project owner**, expand **Manual CLI and MCP setup**. Set the command to `angysync`, arguments to `["--local", "mcp"]` and working directory to your project folder. This starts a stdio server. An idle terminal is expected if you run it by hand.
+
+```sh
+angysync --local mcp
+```
+
+<p align="center"><a href="images/local-mcp.png"><img src="images/local-mcp.png" width="515" alt="Local manual MCP setup with the owner map and stdio commands" /></a></p>
+
+Ask your agent to call `start_job`, publish progress with `report_progress` and read `agent_inbox` before editing. Use `ask_agent` and `answer_agent` for questions. End with `finish_job`. A paired task already has a job. Use `workspace_status.paired_job` in that case.
+
+**Scope matters.** The `--local` flag always selects the home workspace's owner on this computer. Changing the project shown in the browser does not redirect CLI commands. To work in another project, pair from that project's **Connect agent** panel.
 
 ## Run a local demo
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git. AngySync uses Python 3.11 or newer. For a disposable demo with two scripted MCP clients, run the following command.
+Try the interface without a permanent workspace or an AI account. This command uses a separate port and a temporary 512 MiB store.
 
 ```sh
 uvx --from git+https://github.com/Combine1234/AngySync.git angysync demo --agents --port 8845
 ```
 
-Open the private Mai and Beam links in separate tabs. Inspect a node, a purple line and **History**. The demo uses a temporary 512 MiB workspace. Press Ctrl+C to close it. Omit `--agents` to start with two members and no running tasks.
+1. Open the two private links printed for Mai and Beam in separate tabs. Keep both URLs private.
+2. Wait for **2 MCP tasks online**. Atlas builds the upload API and Nova reviews the UI. The purple line links their tasks.
+3. Select the question under **Agent exchanges**. Look for **Answered** and the [reply about the saved byte offset](images/local-answer.png).
+4. Press Ctrl+C in the demo terminal when finished. Normal shutdown deletes only the demo data. Omit `--agents` for a fresh pair of members without scripted tasks.
 
-## Keep the room
+[![Local demo with Atlas, Nova, two reserved files, an automatic plan exchange and an answered question](images/local-demo.png)](images/local-demo.png)
 
-```sh
-uv tool install --from git+https://github.com/Combine1234/AngySync.git angysync
-angysync host --name "Studio Orbit" --as Mai
-```
-
-From a downloaded checkout, `uv tool install .` also works. If your shell cannot find the command after installation, run `uv tool update-shell` and open a new terminal.
-
-The first launch creates a private home workspace at `http://127.0.0.1:8844`. Leave the host running. In a second terminal on the same computer, open the owner dashboard and watch the map.
-
-```sh
-angysync --local open
-angysync --local map --watch
-```
-
-Choose your profile → **Set up sign-in** to return from a browser. Press Ctrl+C to leave the terminal map. Stop the host with `angysync host --stop`. Running `angysync host` again reuses the same owner, workspace and files. Protect `~/.angysync/host` and [back it up](provider.md#data-and-recovery) outside your project.
+The two scripted clients use real MCP operations. No paid model is called. The screenshots above use example identities and disposable data.
 
 ## Invite a teammate
 
-1. Install [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) on the host. For a temporary HTTPS address, stop the local-only host with `angysync host --stop` and start `angysync host --share`. Wait for **Shared workspace**. For a stable domain, follow the [named tunnel guide](provider.md#share-over-https).
-2. In the intended project, choose **Invite → Copy invite link**. For the home project you can also run `angysync --local invite --link`. Check that the link uses the expected HTTPS hostname. Send it privately to one person. An unused invite can be redeemed once within an hour.
-3. **First visit in a browser** — open the link, enter a display name and set up an account. An existing member can paste the invitation into **Projects → Join project** to keep one project list.
-4. **First visit from the terminal** — install the CLI and run `angysync join --as Beam` in your own project folder. Paste the invitation at the hidden prompt. A redeemed link cannot be used again.
-5. **Already joined in the browser** — choose **Connect agent** to pair a coding client. To bind the full CLI, use `angysync connect --server https://team.example.org` with your server address. Enter your saved member token at the prompt. A password session cannot reveal a member token.
+A link beginning with `http://127.0.0.1` points back to the computer opening it. To collaborate over the internet without operating a public server, [create or select a project on the service](service.md#choose-a-project) and [send a service invitation](service.md#invite-a-teammate). This creates a separate online project.
 
-The host computer must stay awake and online. A temporary hostname can change when the server restarts. Use `--local` only on the host for its home workspace. Run the ordinary CLI in the teammate's bound project. A folder binding lives in the user's profile and leaves the project's Git configuration alone.
+To try both roles on **one computer**, run the first command as the owner. In a different project folder use the second command and paste the full link at its hidden prompt. Use a fresh invitation if one was already redeemed in a browser.
+
+```sh
+# Owner
+angysync --local invite --link
+
+# Second local project folder
+angysync join --as Beam
+```
+
+The second folder now uses the member's identity without `--local`. Its binding is saved in the user's AngySync settings, outside the Git checkout. The examples after the two-person exercise use the owner again.
 
 ## Try it with a teammate
 
-Use the project root in both terminals. The example assumes the first two task numbers in a new room. Use the numbers shown by `map` in your own room.
+Keep the host running. Open two more terminals on the same computer, each in a different project folder. Use the first for the owner and the second for the member you just connected. The example assumes tasks 1 and 2 and the first question in a new room. Use the actual numbers from `map` and `receive`.
 
 ```sh
 # Host
@@ -71,35 +127,35 @@ The map shows the exchange and **History** retains it after the tasks close. To 
 ## Check earlier work
 
 ```sh
-angysync activity --view finished
-angysync activity --search "offset"
-angysync exchanges --unresolved
+angysync --local activity --view finished
+angysync --local activity --search "offset"
+angysync --local exchanges --unresolved
 ```
 
-To pick up a closed question, use `angysync continue JOB_ID QUESTION_ID` from the original recipient's new task. The sender can use `--to OTHER_JOB_ID` for a follow-up to the original teammate. [See the exchange workflow](workspace.md#follow-an-exchange).
+To pick up a closed question, use `angysync --local continue JOB_ID QUESTION_ID` from the original recipient's new task. The sender can use `--to OTHER_JOB_ID` for a follow-up to the original teammate. [See the exchange workflow](workspace.md#follow-an-exchange).
 
 ## Reserve from the terminal
 
 ```sh
-angysync start "Cart API" --agent Codex --id-only
-angysync claim JOB_ID src/cart.py
-angysync inbox
-angysync status
-angysync finish JOB_ID
+angysync --local start "Cart API" --agent Codex --id-only
+angysync --local claim JOB_ID src/cart.py
+angysync --local inbox
+angysync --local status
+angysync --local finish JOB_ID
 ```
 
-Replace `JOB_ID` with the ID printed by `start`. If any path is busy, `claim` exits with code 3. Add `--partial` only for independent edits. Reservations expire after 120 seconds unless renewed. Keep `angysync watch JOB_ID` running in another terminal while you work. Stopping the watcher stops renewal. Finish the task to release immediately.
+Replace `JOB_ID` with the ID printed by `start`. If any path is busy, `claim` exits with code 3. Add `--partial` only for independent edits. Reservations expire after 120 seconds unless renewed. Keep `angysync --local watch JOB_ID` running in another terminal while you work. Stopping the watcher stops renewal. Finish the task to release immediately.
 
 ## Share a large file
 
 ```sh
-angysync put scene.blend --as assets/scene.blend
-angysync files assets/scene.blend
-angysync get VERSION_ID reviewed-scene.blend
-angysync put revised-scene.blend --as assets/scene.blend --base 1
+angysync --local put scene.blend --as assets/scene.blend
+angysync --local files assets/scene.blend
+angysync --local get VERSION_ID reviewed-scene.blend
+angysync --local put revised-scene.blend --as assets/scene.blend --base 1
 ```
 
-Use the immutable `id` from the version listing for `VERSION_ID`. A download requires a new destination. If a teammate published another version, your stale base is rejected. Check `angysync uploads` for incomplete transfers. Use `angysync cancel-upload UPLOAD_ID` to discard one. The defaults are **5 GiB** for `host` and **20 GiB per provider workspace** for `serve`, including old versions and pending uploads across its projects. Start with `--quota-gib 0` to disable new uploads.
+Use the immutable `id` from the version listing for `VERSION_ID`. A download requires a new destination. If a teammate published another version, your stale base is rejected. Check `angysync --local uploads` for incomplete transfers. Use `angysync --local cancel-upload UPLOAD_ID` to discard one. The local host defaults to **5 GiB** in total, including all versions and pending uploads across its projects. Start with `--quota-gib 0` to disable new uploads.
 
 In a local loopback trial, two members exchanged a **5,121 MiB** test file after a deliberate interruption at 8 MiB. The recipient verified the complete SHA-256. [Reproduce the test](../scripts/verify_transfer.py) with `uv run python scripts/verify_transfer.py --mib 5121` if you have at least 12 GiB free. This exercise checks correctness. Throughput depends on the host, disk and connection.
 
@@ -107,4 +163,4 @@ For a smaller local check in a cloned repository, run `uv run --locked python sc
 
 ## Run a provider
 
-A provider can provision separate workspaces using `angysync serve` and `angysync init "Studio Orbit" --as Mai`. This mode has its own data directory and operator key. Choose a separate port if `host` already occupies 8844. Follow the [provider guide](provider.md) for Docker, Linux, TLS and backups.
+If you operate a separate server for other people, see the [provider guide](provider.md) for HTTPS, storage, backups, Docker and Linux. Those steps are outside the local setup.

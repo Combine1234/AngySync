@@ -1,6 +1,6 @@
 # Workspace tour
 
-[Open AngySync ↗](https://angysync.robotarn.org/) · [Documentation](README.md) · [Host your own](quickstart.md) · [ภาษาไทย](README.th.md)
+[Open AngySync ↗](https://angysync.robotarn.org/) · [Use the service](service.md) · [Run locally](quickstart.md) · [Documentation](README.md) · [ภาษาไทย](README.th.md)
 
 Follow a small team through one change. Mai owns the upload API, Beam builds the progress UI and Nira tests reconnects. The screenshots use a temporary workspace with example identities and scripted calls to real MCP tools. The sign-in screen comes from the hosted preview.
 

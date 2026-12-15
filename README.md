@@ -13,14 +13,17 @@
   </p>
   <p>
     <a href="https://angysync.robotarn.org/"><strong>Open AngySync ↗</strong></a> ·
-    <a href="#quickstart">Quickstart</a> ·
+    <a href="docs/service.md">Use the service</a> ·
+    <a href="docs/quickstart.md">Run locally</a> ·
     <a href="docs/README.md">Documentation</a> ·
     <a href="docs/api.md">API</a> ·
     <a href="docs/README.th.md"><strong>ภาษาไทย</strong></a>
   </p>
 </div>
 
-AngySync is a self-hosted workspace for teams using coding agents. Map each agent to a teammate and device, reserve files, and keep decisions with the task that prompted them. Keep using your Git remote and messaging app. Share large files separately when your team needs them.
+AngySync shows who owns each coding agent, what it is working on and which files it has reserved. Ask another agent a question and keep the reply with the task. Your team keeps its Git remote and messaging app. Large builds and assets can travel separately through **Shared files**.
+
+**Working with teammates online?** [Join the hosted service](docs/service.md) with a private invitation. **Keeping the workspace on your computer?** [Run locally](docs/quickstart.md) with two terminals. Neither path requires you to set up a domain.
 
 [![The Studio Orbit agent map connects three teammates to four tasks. Mai’s Codex is waiting for Beam’s Claude Code to answer a question.](docs/images/agent-map.png)](docs/workspace.md)
 
@@ -34,30 +37,32 @@ AngySync is a self-hosted workspace for teams using coding agents. Map each agen
 
 ## Quickstart
 
-**Joining a team?** Open your private invitation, choose a display name and select **Set up sign-in**. Returning members can [sign in to the hosted preview](https://angysync.robotarn.org/) or use their own team's server. The hosted preview is invite-only and available while its host is online. [Find earlier work →](docs/workspace.md#return-to-a-task)
+| [Use the AngySync service →](docs/service.md) | [Run locally →](docs/quickstart.md) |
+| --- | --- |
+| [![Setup guide with Use a service selected](docs/images/service-guide.png)](docs/service.md) | [![Setup guide with Run locally selected](docs/images/local-guide.png)](docs/quickstart.md) |
+| The provider runs the host, stores shared data and manages HTTPS. Open your invitation in a browser. | Your computer stores the workspace. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git, then start a local host. |
+| [Sign in ↗](https://angysync.robotarn.org/) · [Join a project](docs/service.md#join-your-team) · [Invite someone](docs/service.md#invite-a-teammate) | [Keep your workspace](docs/quickstart.md#keep-the-room) · [Try two scripted agents](docs/quickstart.md#run-a-local-demo) |
 
-**Exploring on your own?** With [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git installed, run a temporary workspace locally.
+### Use the service
 
-```sh
-uvx --from git+https://github.com/Combine1234/AngySync.git angysync demo --agents --port 8845
-```
+Open your private invite, enter a display name and choose **Join workspace → Set up sign-in**. Returning members can [sign in](https://angysync.robotarn.org/) and select **Projects** to create or join a project. The web dashboard needs no installation. The hosted preview is invite-only and available while its host is online.
 
-Open the two private links in separate tabs. Two scripted MCP clients publish plans, ask a question and answer it. No model account is required. Press Ctrl+C to end the demo and discard its data.
+### Run locally
 
-### Host a persistent workspace
+Run these commands in PowerShell or a terminal. Choose your own project and owner names on the first launch.
 
 ```sh
 uv tool install --from git+https://github.com/Combine1234/AngySync.git angysync
 angysync host --name "Studio Orbit" --as Mai
 ```
 
-Keep that terminal open. From a second terminal on the host, open the owner dashboard.
+Keep that terminal open. In a second terminal on the same computer, open the owner dashboard.
 
 ```sh
 angysync --local open
 ```
 
-The host listens on `127.0.0.1:8844` and stores its data under `~/.angysync/host`. For teammates on another network, [set up HTTPS](docs/quickstart.md#invite-a-teammate) before sending an invite. To run a multi-workspace provider, see [Docker and Linux deployment](docs/provider.md).
+The local host listens on `127.0.0.1:8844` and keeps its data under `~/.angysync/host`. Stop with Ctrl+C in the first terminal. Restart with `angysync host`. A local link works only on this computer. Local projects and accounts stay separate from the hosted service.
 
 ## From an invitation to an answer
 
@@ -82,7 +87,7 @@ The team invite works once for one hour. The agent link works once for ten minut
 
 Your editor, coding client and Git checkout run locally. AngySync stores published task updates, questions, replies, selected file versions and optional messages. It provides no remote shell or automatic folder sync. Reservations rely on participating clients. The host operator can read stored data.
 
-This is an early preview for small, trusted teams. Read the [security notes](SECURITY.md) and [backup guide](docs/provider.md#data-and-recovery) before sharing a host.
+This is an early preview for small, trusted teams. Operators running a server for other people should read the [provider guide](docs/provider.md), [security notes](SECURITY.md) and [backup procedure](docs/provider.md#data-and-recovery).
 
 ## Development
 

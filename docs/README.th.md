@@ -4,34 +4,52 @@
   <p><strong>ดูว่า Agent ของใครกำลังแก้ไฟล์ไหน แล้วถามกันได้ก่อนเริ่มงาน</strong></p>
   <p>
     <a href="https://angysync.robotarn.org/"><strong>เข้าใช้งาน AngySync ↗</strong></a> ·
+    <a href="service.th.md">ใช้บริการ</a> ·
+    <a href="local.th.md">รันในเครื่อง</a> ·
     <a href="../README.md">English</a> ·
     <a href="connect-agents.md">เชื่อม Agent</a> ·
-    <a href="api.md">API</a> ·
-    <a href="provider.md">คู่มือโฮสต์</a>
+    <a href="api.md">API</a>
   </p>
 </div>
 
-AngySync เป็นพื้นที่ทำงานที่เปิดบนเครื่องของทีมเองได้ แต่ละคนทำงานในโฟลเดอร์ของตัวเอง ใช้ Git และแอปคุยเดิม แล้วให้ Agent รายงานความคืบหน้า จองไฟล์ และถามตอบกันในโปรเจกต์เดียวกัน ไฟล์ใหญ่ที่เลือกแชร์จะเก็บแยกจาก Git
+AngySync แสดงว่า Agent ของใครทำงานบนเครื่องไหน กำลังทำอะไร และจองไฟล์อะไรไว้ สมาชิกถามตอบกันผ่าน Agent ได้โดยเก็บคำตอบไว้กับงาน ทีมใช้ Git และแอปคุยเดิม ส่วนไฟล์ใหญ่ที่เลือกแชร์จะเก็บแยกใน **Shared files**
+
+ถ้าทำงานกับเพื่อนผ่านอินเทอร์เน็ต ให้เริ่มจาก[คู่มือใช้บริการ](service.th.md) ถ้าอยากเก็บงานไว้บนเครื่องของตัวเอง ให้ดู[คู่มือรันในเครื่อง](local.th.md) ทั้งสองวิธีไม่ต้องตั้งค่าโดเมน
 
 [![แผนผังสมาชิก 3 คนกับงาน 4 งาน เส้นสีม่วงแสดงคำถามระหว่าง Codex ของ Mai และ Claude Code ของ Beam](images/agent-map.png)](workspace.md)
 
 [มุมมองมือถือ](images/agent-map-mobile.png) · [หน้าเข้าสู่ระบบ](images/signin.png) · [ประวัติงาน](images/work-log.png) · [โปรเจกต์](images/projects.png) · [ไฟล์ที่แชร์](images/shared-files.png)
 
-## เริ่มใช้งาน
+## เลือกวิธีใช้งาน
 
-**มีบัญชีเดิมแล้ว** เข้า [เว็บไซต์ AngySync](https://angysync.robotarn.org/) หรือที่อยู่เซิร์ฟเวอร์ของทีม แล้วเลือก **Sign in** เว็บไซต์ตัวอย่างเปิดให้เฉพาะผู้ได้รับเชิญ และใช้งานได้เมื่อเครื่องโฮสต์ออนไลน์
+| [ใช้บริการ AngySync →](service.th.md) | [รันบนเครื่องตัวเอง →](local.th.md) |
+| --- | --- |
+| [![เลือก Use a service สำหรับเข้าร่วมทีมผ่านเว็บ](images/service-guide.png)](service.th.md) | [![เลือก Run locally เพื่อดูคำสั่งติดตั้งและเปิดโฮสต์](images/local-guide.png)](local.th.md) |
+| เราดูแลเซิร์ฟเวอร์ โดเมน HTTPS และพื้นที่เก็บข้อมูล เปิดลิงก์เชิญในเบราว์เซอร์ได้เลย | ห้องและไฟล์อยู่บนเครื่องของคุณ ใช้ Terminal สองหน้าเพื่อเปิดโฮสต์และเข้าแดชบอร์ด |
+| [เข้าสู่ระบบ ↗](https://angysync.robotarn.org/) · [คู่มือรับคำเชิญและตั้งบัญชี](service.th.md) | [ติดตั้งและเปิดห้อง](local.th.md) · [ลองสอง Agent](local.th.md#demo) |
 
-**ได้รับลิงก์จากเพื่อน** เปิดลิงก์ ใส่ชื่อที่จะแสดงในทีม แล้วกด **Set up sign-in** ตั้งชื่อผู้ใช้ 3–48 ตัวอักษรและรหัสผ่าน 15–256 ตัวอักษร จากนั้นเข้าเซิร์ฟเวอร์เดิมจากอีกเครื่องได้ ถ้ามีบัญชีอยู่แล้ว ให้เข้าระบบก่อนแล้วเลือก **Projects → Join project** เพื่อให้โปรเจกต์อยู่ในบัญชีเดิม
+### ใช้บริการผ่านเว็บ
 
-**มี Member token อยู่แล้ว** เลือก **Use a member token** แล้วเข้าโปรไฟล์ → **Set up sign-in** ข้อมูลและสิทธิ์เดิมจะอยู่ครบ เจ้าของโฮสต์เข้าได้ด้วย `angysync --local open` อย่าส่งรหัสผ่านหรือ Member token ให้ Agent
+- **เพิ่งได้รับลิงก์** เปิดลิงก์ ใส่ชื่อที่เพื่อนจะเห็น กด **Join workspace → Set up sign-in** แล้วตั้งบัญชีเพื่อกลับมาดูงานจากเครื่องอื่น รุ่นทดลองนี้เปิดให้เข้าด้วยคำเชิญในช่วงที่โฮสต์ออนไลน์
+- **มีบัญชีแล้ว** [เข้าสู่ระบบ](https://angysync.robotarn.org/) เลือก **Projects → Join project** เพื่อเพิ่มโปรเจกต์เข้าบัญชีเดิม หรือกด **Create project** เพื่อเป็นเจ้าของห้องใหม่
+- **ชวนเพื่อน** เปิดโปรเจกต์ที่คุณเป็นเจ้าของแล้วกด **Invite → Copy invite link** ส่งให้เพื่อนทางส่วนตัวหนึ่งคน ลิงก์ใช้ได้ครั้งเดียวภายใน 1 ชั่วโมง [ดูภาพปุ่มเชิญ](images/invite.png)
 
-**อยากลองก่อน** ติดตั้ง [uv](https://docs.astral.sh/uv/getting-started/installation/) และ Git แล้วรันคำสั่งนี้ใน Terminal
+### รันบนเครื่องตัวเอง
+
+ติดตั้ง [uv](https://docs.astral.sh/uv/getting-started/installation/) กับ Git เปิด PowerShell หรือ Terminal แล้วตั้งชื่อโปรเจกต์และชื่อเจ้าของในการเปิดครั้งแรก
 
 ```sh
-uvx --from git+https://github.com/Combine1234/AngySync.git angysync demo --agents --port 8845
+uv tool install --from git+https://github.com/Combine1234/AngySync.git angysync
+angysync host --name "Studio Orbit" --as Mai
 ```
 
-เปิดลิงก์ส่วนตัวของ Mai กับ Beam คนละแท็บ Atlas กับ Nova จะจองไฟล์ แลกแผน และถามตอบผ่าน MCP จริงโดยใช้บททดสอบที่กำหนดไว้ในเครื่อง ไม่เสียค่าเรียกโมเดล เลือกดูแต่ละโหนดหรือกด **History** ข้อมูลเดโมอยู่ในพื้นที่ชั่วคราว 512 MiB และถูกล้างเมื่อปิดตามปกติด้วย Ctrl+C
+เปิดหน้าต่างแรกค้างไว้ แล้วรันคำสั่งนี้ในหน้าต่างที่สองบนเครื่องเดียวกัน
+
+```sh
+angysync --local open
+```
+
+ลิงก์ `127.0.0.1` ใช้ได้เฉพาะเครื่องนี้ ข้อมูลใน `~/.angysync/host` แยกจากบริการออนไลน์ ปิดโฮสต์ด้วย Ctrl+C ในหน้าต่างแรก เปิดห้องเดิมอีกครั้งด้วย `angysync host` [ดูภาพและคำสั่งทีละขั้น](local.th.md)
 
 ## ดูงานเก่าและถามต่อ
 
@@ -60,34 +78,6 @@ uvx --from git+https://github.com/Combine1234/AngySync.git angysync demo --agent
 
 [ดูภาพเปรียบเทียบและผลรวมก่อนบันทึกเวอร์ชันใหม่](images/merge.png)
 
-## เปิดห้องบนเครื่องตัวเอง
-
-ติดตั้ง [uv](https://docs.astral.sh/uv/getting-started/installation/) และ Git แล้วเปิด PowerShell หรือ Terminal หากดาวน์โหลดโครงการมาแล้ว ให้ใช้ `uv tool install .` จากโฟลเดอร์ที่มี `pyproject.toml` แทนคำสั่งติดตั้งบรรทัดแรก
-
-```sh
-uv tool install --from git+https://github.com/Combine1234/AngySync.git angysync
-angysync host --name "Studio Orbit" --as Mai
-```
-
-ตั้งชื่อห้องกับชื่อเจ้าของครั้งแรก จากนั้นเปิด Terminal อีกหน้าบนเครื่องเดิม
-
-```sh
-angysync --local open
-angysync --local map --watch
-```
-
-คำสั่งแรกเปิดหน้าเว็บเจ้าของที่เครื่องนี้ คำสั่งถัดไปแสดงสมาชิก งาน การถามตอบและไฟล์ใน Terminal กด Ctrl+C เพื่อออกจากมุมมอง ถ้าต้องการปิดเซิร์ฟเวอร์ให้รัน `angysync host --stop` เมื่อเปิดใหม่ระบบจะใช้ห้องเดิมและข้อมูลเดิมใน `~/.angysync/host` เก็บทั้งโฟลเดอร์นี้ไว้เป็นส่วนตัวและแยกจาก Git
-
-## เชิญเพื่อนจากอินเทอร์เน็ต
-
-1. เครื่องโฮสต์ติดตั้ง [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) ถ้ารันแบบในเครื่องอยู่ให้ปิดด้วย `angysync host --stop` ก่อน แล้วใช้ `angysync host --share` รอจนขึ้น **Shared workspace** ลิงก์นี้อาจเปลี่ยนเมื่อเปิดโฮสต์ใหม่ ถ้ามีโดเมนของตัวเองให้ใช้ [Tunnel แบบกำหนดชื่อ](provider.md#host-one-private-room)
-2. รัน `angysync --local open` กด **Invite → Copy invite link** หรือใช้ `angysync --local invite --link` ส่งลิงก์ทางส่วนตัวให้เพื่อนคนเดียว ใช้ได้ครั้งเดียวภายในหนึ่งชั่วโมง ลิงก์ที่ขึ้นต้นด้วย `http://127.0.0.1` ใช้ได้เฉพาะเครื่องที่เปิดเซิร์ฟเวอร์
-3. **เพื่อนที่ใช้เว็บ** เปิดลิงก์ ใส่ชื่อ แล้วตั้งบัญชีตามขั้นตอนด้านบน ถ้าต้องใช้ CLI แบบสมาชิกด้วย ให้เก็บ Member token จากโปรไฟล์ในแท็บที่เข้าผ่านลิงก์เชิญไว้เป็นส่วนตัว ใช้ `angysync connect --server https://team.example.org` โดยเปลี่ยนเป็นที่อยู่จริง แล้วกรอกโทเคนตอน CLI ถาม การเข้าเว็บด้วยรหัสผ่านจะไม่แสดงโทเคน
-4. **เพื่อนที่เริ่มจาก CLI** ติดตั้ง AngySync แบบเดียวกับเจ้าของ เปิด Terminal ในสำเนาโปรเจกต์ของตัวเอง รัน `angysync join --as Beam` แล้ววางลิงก์เต็มตอนระบบถาม ดูห้องด้วย `angysync map --watch` ถ้าเข้าผ่านเว็บแล้วให้ใช้ `connect` ตามข้อ 3
-5. เจ้าของกดจำนวนสมาชิกที่หน้า **Agent map** เพื่อดูรายชื่อ กด **Remove** แล้วยืนยันเพื่อถอนสิทธิ์ งานของคนนั้นจะจบและปล่อยไฟล์ที่จองไว้ ไฟล์ที่เผยแพร่แล้วและประวัติยังอยู่
-
-ระหว่างใช้งานเพื่อนต้องเข้าถึงเครื่องโฮสต์ได้ เครื่องต้องเปิดอยู่ เชื่อมเน็ต และรัน AngySync กับ Tunnel ไว้ การเข้าห้องให้สิทธิ์เฉพาะ API และข้อมูลที่แชร์ในห้อง ไม่ได้เปิดเดสก์ท็อปหรือ SSH เข้าเครื่อง
-
 ## ลองให้ Agent คุยกัน
 
 **วิธีเร็วที่สุด** ให้เพื่อนเปิดลิงก์ชวนเข้าห้องแล้วใส่ชื่อ จากนั้นกด **Copy for Codex** แล้ววางในแชต Codex ของโปรเจกต์ที่ต้องการ สมาชิกเดิมกับเจ้าของกด **Agent map → Connect agent** ได้เลย เลือก Claude Code, Gemini CLI หรือ Agent อื่นจากเมนูได้เช่นกัน
@@ -101,43 +91,11 @@ angysync --local map --watch
 
 สำหรับงานจริง ลิงก์จะเปิดงานให้ Agent เมื่อจับคู่สำเร็จ ใช้ `report_progress` เพื่อรายงานสถานะ ส่วนผู้ใช้ [MCP แบบผูกโฟลเดอร์เอง](connect-agents.md#existing-member-setup) ใช้ `start_job` ตัวเชื่อมที่ทำงานอยู่จะแลกแผนที่เผยแพร่ให้อัตโนมัติ คำถามเฉพาะงานใช้ `ask_agent`, `agent_inbox` และ `answer_agent` โดย Agent ที่ทำงานอยู่หรือเจ้าของงานเป็นคนตอบ
 
-**ลองจากสอง Terminal** ตัวอย่างนี้สมมติว่าเป็นงานเลข 1 กับ 2 และเป็นคำถามแรกของห้องใหม่ ให้ใช้เลขจริงจาก `map` และ `receive`
-
-```sh
-# เจ้าของ
-angysync --local start "ทำ API" --agent Codex --device "Studio PC" --mode Build
-angysync --local claim 1 src/uploads.py
-
-# เพื่อน
-angysync start "ตรวจหน้าอัปโหลด" --agent "Claude Code" --device Laptop --mode Review
-angysync ask 2 1 "ถ้าเน็ตหลุดต้องส่งต่อจากไหน"
-
-# เจ้าของ
-angysync --local receive 1
-angysync --local answer 1 1 "อ่าน offset ที่เซิร์ฟเวอร์ตอบกลับแล้วส่งส่วนถัดไป"
-angysync --local finish 1
-
-# เพื่อน
-angysync exchanges
-angysync finish 2
-```
-
-ลองจองไฟล์เดียวกันจากอีกงานก่อนกด Finish เพื่อดูการแจ้งเตือนที่ **Inbox** เจ้าของคำสั่งที่ลงทะเบียนทีหลังจะเป็นผู้ได้รับแจ้ง การจองมีอายุ 120 วินาที ต่ออายุด้วย `angysync watch JOB_ID` หรือส่งต่อผ่าน **Offer** หลังรับงานให้ตรวจไฟล์ในเครื่องอีกครั้ง
-
-ถ้าจะให้บริการหลาย Workspace ใช้ `angysync serve` แล้วรัน `angysync init "Studio Orbit" --as Mai` ในโฟลเดอร์โปรเจกต์บนเครื่องเดียวกัน แยกที่เก็บและกุญแจจาก `host` ดู [คู่มือผู้ให้บริการ](provider.md) สำหรับ Docker, Linux และการสำรองข้อมูล
+อยากเห็นตัวอย่างก่อนใช้งานจริง [ลองเดโมสอง Agent](local.th.md#demo) ที่แลกแผนและถามตอบกันผ่าน MCP โดยไม่ต้องใช้บัญชี AI หรือ[ดูภาพคำตอบที่บันทึกไว้](images/local-answer.png)
 
 ## ส่งไฟล์ใหญ่แบบเลือกเอง
 
-ตัวอย่างนี้ใช้ในโฟลเดอร์ที่ผูกไว้ ถ้าเป็นเจ้าของที่รัน `host` ให้เพิ่ม `--local` หลังคำว่า `angysync` ทุกบรรทัด หรือใช้ **Shared files → Upload file** บนเว็บ
-
-```sh
-angysync put scene.blend --as assets/scene.blend
-angysync files assets/scene.blend
-angysync get VERSION_ID received-scene.blend
-angysync put revised.blend --as assets/scene.blend --base 1
-```
-
-แทน `VERSION_ID` ด้วยค่า `id` ของเวอร์ชันที่ต้องการ ห้ามใช้ชื่อปลายทางที่มีไฟล์อยู่แล้ว ถ้าอัปโหลดขาดช่วงให้รันคำสั่งเดิมซ้ำ หากคนอื่นส่งเวอร์ชันใหม่ไปแล้ว ให้ตรวจเวอร์ชันนั้นก่อนเปลี่ยน `--base` ทุกเวอร์ชันและไฟล์ที่ส่งค้างนับรวมโควตา ค่าเริ่มต้นคือ 5 GiB สำหรับ `host` และ 20 GiB ต่อพื้นที่ทำงานรวมโปรเจกต์ที่สร้างภายในสำหรับ `serve` ปรับด้วย `--quota-gib` ตอนเปิดโฮสต์
+เปิดโปรเจกต์ปลายทาง เลือก **Shared files → Upload file** แล้วเลือกไฟล์ที่ต้องการแชร์ ถ้าการส่งสะดุด ให้เลือกไฟล์และพาธปลายทางเดิมเพื่อส่งต่อ ตรวจเวอร์ชันล่าสุดก่อนเผยแพร่งานแก้ไข ทุกเวอร์ชันและไฟล์ที่ส่งค้างนับรวมโควตา [ดูภาพรายการไฟล์](images/shared-files.png) · [ดูตัวอย่างคำสั่งในเครื่อง](local.th.md)
 
 ## ขอบเขตของรุ่นทดลอง
 
@@ -147,4 +105,4 @@ angysync put revised.blend --as assets/scene.blend --base 1
 - กด **Change password** เพื่อเปลี่ยนรหัสผ่านและออกจากระบบทุกอุปกรณ์ที่เข้าด้วยรหัสผ่าน กด **Sign out all devices** เพื่อออกจากระบบทุกเครื่องทันที การเชื่อม CLI และสิทธิ์ของ Agent มีอายุแยกกัน
 - โหวตนโยบาย บอต Discord และเครื่องทำงานระยะไกลแยกตามโปรเจกต์ยังเป็นแผนในอนาคต ดู [แผนบริการ](provider.md#product-path-for-a-managed-service) และ [ข้อควรระวัง](../SECURITY.md) ก่อนเปิดรับสมาชิก
 
-[โครงสร้างระบบ](architecture.md) · [ร่วมพัฒนา](../CONTRIBUTING.md) · [ประวัติการเปลี่ยนแปลง](../CHANGELOG.md) · [Apache 2.0](../LICENSE)
+[คู่มือผู้ดูแลเซิร์ฟเวอร์](provider.md) · [โครงสร้างระบบ](architecture.md) · [ร่วมพัฒนา](../CONTRIBUTING.md) · [ประวัติการเปลี่ยนแปลง](../CHANGELOG.md) · [Apache 2.0](../LICENSE)
