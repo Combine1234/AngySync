@@ -37,7 +37,7 @@ def parser() -> argparse.ArgumentParser:
     def command(name, help_text):
         return cmds.add_parser(name, help=help_text, description=help_text)
 
-    demo = command("demo", "Start a temporary local room with two browser logins")
+    demo = command("demo", "Start a temporary local room with two test members")
     demo.add_argument("--port", type=int, default=8844)
     demo.add_argument("--agents", action="store_true", help="Run two scripted local MCP clients")
     host = command("host", "Run a persistent private workspace on this computer")
@@ -62,7 +62,23 @@ def parser() -> argparse.ArgumentParser:
     control.add_argument(
         "--stop", action="store_true", help="Stop this user's local host and temporary link"
     )
-    command("open", "Open the local owner dashboard in your browser")
+    command("open", "Open the local owner view in the terminal or installed dashboard")
+    rooms = command("workspace", "List and manage the workspaces of this account")
+    operations = rooms.add_subparsers(dest="operation", required=True)
+    operations.add_parser("list", help="Show active workspaces and recoverable deletions")
+    operations.add_parser("create", help="Create a workspace").add_argument("name")
+    for verb in ("rename", "delete", "restore", "bind"):
+        operation = operations.add_parser(verb)
+        operation.add_argument("room", help="Workspace ID from workspace list")
+        if verb == "rename":
+            operation.add_argument("name")
+        if verb == "restore":
+            operation.add_argument("--name", help="Choose a different name when restoring")
+        if verb == "bind":
+            operation.add_argument("directory", type=Path, help="Existing unbound folder")
+    command("agent-link", "Create a private one-use MCP pairing link").add_argument(
+        "client", choices=("codex", "claude", "gemini", "agent")
+    )
     pair = command("pair", "Use a one-time agent link in this project folder")
     pair.add_argument("link", nargs="?", help="Link from Connect agent (hidden prompt if omitted)")
     pair.add_argument(
@@ -125,7 +141,7 @@ def parser() -> argparse.ArgumentParser:
             )
     for name, desc in [
         ("status", "Show room members, active jobs and reservations"),
-        ("token", "Print your private member token for the dashboard"),
+        ("token", "Print your private member token"),
         ("leave", "Forget the local binding only. This does not revoke the token."),
         ("chat", "Open the live room in this terminal"),
         ("inbox", "Read your private conflicts and handoff offers"),
@@ -289,11 +305,16 @@ def bind(args, root: Path):
         elif args.action == "join":
             result = client.post("/join", invite=code, display=args.display)
         else:
-            state = client.get("/state")
-            result = {"name": state["room"]["name"], "token": secret}
+            directory = client.get("/projects")
+            account = directory.get("account") or directory["projects"][0]
+            name = next(
+                (p["name"] for p in directory["projects"] if p["id"] == account["id"]),
+                account["display"],
+            )
+            result = {"name": name, "token": secret}
     save_binding(Binding(root, server, result["token"]))
     print(f"Connected to {result['name']} at {server}")
-    print("Use angysync token to open the agent map in your browser.")
+    print("Use angysync map to see the team and active agents.")
     print("Task labels, summaries, messages and paths are shared. File transfer requires 'put'.")
 
 
@@ -349,6 +370,16 @@ def run(args, client: Client, root: Path):
     from .chat import chat, state_lines
 
     action = args.action
+    if action == "workspace":
+        from .workspace_cli import manage
+
+        return output(manage(args, client))
+    if action == "agent-link":
+        origin = client.get("/state").get("public_url") or client.binding.server
+        url = server_url(origin) + "/connect/" + args.client
+        print("Private one-use pairing link. Share only with your agent.", file=sys.stderr)
+        print(url + "#" + client.post("/agent-links")["code"])
+        return
     if action in ("activity", "exchanges"):
         return output(history(client, action, args))
     if getattr(args, "job", None):
@@ -359,7 +390,13 @@ def run(args, client: Client, root: Path):
         return show_map(client, args.watch)
     if action == "open":
         if not args.local:
-            raise Problem("Use angysync --local open for the owner dashboard.")
+            raise Problem("Use angysync --local open for the owner view.")
+        from .server import WEB_ROOT
+
+        if not (WEB_ROOT / "index.html").is_file():
+            from .board import show_map
+
+            return show_map(client)
         import webbrowser
 
         if not webbrowser.open(client.binding.server + "/#token=" + client.binding.token):

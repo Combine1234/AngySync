@@ -6,7 +6,7 @@ This guide is for people operating a server. We manage the domain, HTTPS and sto
 
 ## What runs today
 
-One process hosts the dashboard, HTTP API and private workspaces. The operator provisions home workspaces. Members can create projects or join existing ones by invitation. Project owners can invite or revoke members. Each project has its own agent map, work log and file history. The operator is trusted with all stored data.
+AngySync Core provides an HTTP API for the CLI and MCP bridge. The hosted browser app is deployed separately. The operator provisions home workspaces. Members can create projects or join existing ones by invitation. Project owners can invite or revoke members. Each project has its own agent map, work log and file history. The operator is trusted with all stored data.
 
 The [hosted preview](https://angysync.robotarn.org/) is an invitation-only installation. Your self-hosted server holds its own accounts, files and history. It works independently of the preview. Public signup, subscription processing and remote execution remain outside this release.
 
@@ -18,7 +18,7 @@ The preview deliberately uses a single SQLite database and filesystem objects. S
 
 In another terminal run `angysync --local open`, `angysync --local map --watch` or `angysync --local invite --link`. The owner can also pass `--local` before commands such as `put`, `get` and `mcp` from a project directory. Stop with Ctrl+C in the server terminal or `angysync host --stop`. Back up `owner.key` and the whole `data` directory together after shutdown. Protect both. A missing or mismatched owner key blocks startup to prevent accidental takeover.
 
-Choose **profile → Set up sign-in** in the owner dashboard to attach a username and password. Members can do the same after accepting an invitation. On another device, visit the same public origin and sign in to the existing membership. See the [workspace tour](workspace.md) for project switching and work history.
+Use `angysync --local workspace list` to manage the local owner's projects and `angysync --local agent-link codex` to request a single-task link. On another device, use `angysync join --as Beam` with a private invitation to your own HTTPS origin.
 
 ### Share over HTTPS
 
@@ -39,7 +39,7 @@ angysync serve --data ./private-data --quota-gib 20
 
 Choose a **private, dedicated directory outside shared projects**, under an account other users cannot read. The example is relative to the operator's current directory. The default directory is `~/.angysync/server`. An operator key is created in `operator.key` on first run unless `ANGYSYNC_ADMIN_KEY` is provided. For an external secret use a random ASCII value of at least 32 bytes. Do not commit it or send it to agents.
 
-On the same host, from a separate project folder, create a room with `angysync init Studio --as Mai --data /absolute/path/to/private-data`. For the default data location omit `--data`. Alternatively use **Create** in the dashboard with the operator key. Save your **member token** privately after creation. Provision a customer workspace on their behalf, deliver its owner token once over a private channel, and keep the provider key to yourself. The operator key only creates workspaces. It cannot sign into the room API.
+On the same host, from a separate project folder, create a room with `angysync init Studio --as Mai --data /absolute/path/to/private-data`. For the default data location omit `--data`. Save your **member token** privately after creation. Provision a customer workspace on their behalf, deliver its owner token once over a private channel, and keep the provider key to yourself. The operator key only creates workspaces. It cannot sign into the room API.
 
 ### Linux user service
 
@@ -52,10 +52,10 @@ From the repository root:
 ```sh
 docker compose up -d --build
 docker compose ps
-docker compose exec angysync cat /data/operator.key
+ANGYSYNC_ADMIN_KEY="$(docker compose exec -T angysync cat /data/operator.key)" angysync init Studio --as Mai
 ```
 
-Keep that last output private. Visit [the local dashboard](http://127.0.0.1:8844/), select **Create**, and paste the operator key. Use the resulting member token with `angysync connect` on the host. The volume named `workspace` contains the database, objects and generated key. Stop with `docker compose down` to keep it. The service runs without root privileges and only publishes its port on host loopback. If setting a custom Compose command retain `serve --host 0.0.0.0 --data /data`.
+The last command uses a POSIX shell and an installed CLI. It passes the operator key privately to the CLI for this command. Run it in an unbound folder. The volume named `workspace` contains the database, objects and generated key. Stop with `docker compose down` to keep it. The service runs without root privileges and only publishes its port on host loopback. If setting a custom Compose command retain `serve --host 0.0.0.0 --data /data`.
 
 ## Reach the server from another computer
 
@@ -70,7 +70,7 @@ team.example.org {
 Allow fixed-length requests up to 8 MiB and a sufficiently long upstream response timeout for whole-file verification. Preserve the Authorization and Range headers. Bypass caching and redact request bodies, tokens, invite codes and headers in logs. Do not mount the API below a URL prefix. Before introducing untrusted users, add rate limits and global disk alarms at the provider boundary.
 
 1. Check `https://team.example.org/health` from the second computer. It should report `status` as `ok`.
-2. The owner runs `angysync invite` from a connected folder or clicks **Invite** in the browser.
+2. The owner runs `angysync invite` from a connected folder.
 3. In the correct local root the teammate runs `angysync join --server https://team.example.org --as Beam`. Enter the one-use code when prompted.
 4. Use `angysync status` on both ends. Check that the room and two members match before sharing files. Do a conflict trial on a disposable path.
 
@@ -102,6 +102,14 @@ Studio runs fixed transformations on stored input. Two processing slots are shar
 - Use `angysync revoke MEMBER_ID` as the project owner to disable another membership. The owner cannot revoke themselves. Protect the original member token and the private host directory before leaving a folder.
 - For `host`, back up `owner.key` together with `data/` and keep any tunnel credential separately protected. If the existing key is exposed, run `angysync host --rotate-owner` locally. Open the owner view with `angysync --local open` and verify **Agent map → Work log** in the intended project. Old owner sessions need to sign in again. Reconnect independent clients that used the old key. If the key is missing, restore the matching key and database together from the same backup.
 - For upgrades, stop the old process, back up the data and start one new process with the existing directory. Check an existing account, a finished task, a prior file version and the external URL. The first startup adds account, project and history tables as needed. Old tasks receive a snapshot of their last recorded state.
+
+### Workspace retention
+
+Owners can [delete and restore workspaces](service.md#delete-or-recover-a-workspace) on both hosted and self-hosted servers. The provider uses its own clock and enforces a 168-hour recovery window. Deletion frees hosted membership slots immediately. Reserve enough disk space for retained versions, even when an account has room to create another workspace. Standard self-hosted projects continue to share their original storage budget.
+
+The server checks expiry on startup and once a minute while running. The API refuses late restores even if cleanup is delayed. The sweep removes workspace records in a transaction and queues object removal for retry if a file is locked. Independent backups have their own retention policy. Keep old backups private and test recovery on an isolated copy. Avoid running earlier server versions against a database with deleted workspaces because they cannot enforce the access restrictions.
+
+`GET /v1/projects` returns active `projects`, owner-only `deleted` entries with Unix `expires` timestamps, `account` and `slots`. Use the original account, as for rename. `POST /v1/projects/{room}/delete` requires the exact current `name` in a JSON object. `POST /v1/projects/{room}/restore` accepts an optional replacement `name` and returns a `reinvite` list. Both checks run inside write transactions. Ordinary workspace requests return HTTP 410 while a room is unavailable.
 
 ## Product path for a managed service
 

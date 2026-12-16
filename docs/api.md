@@ -74,7 +74,7 @@ Use the [configured dashboard](google.md) on the registered origin. Send `X-Angy
 | `POST /community/survey` | Counts fixed choices on an enabled host. A repeated receipt within 24 hours returns the same success without adding votes. | Same-origin form with `X-AngySync-Client: web`, no credentials needed |
 | `GET /community/results` | Returns `total` and `counts` grouped by question and choice. Missing choices have zero votes. | Designated owner in the configured project |
 
-The [survey guide](community.md) covers opt-in configuration, rate limits and privacy. The [question labels](../angysync/web/survey/questions.js) and [request schema](../angysync/community.py) use the same choice codes.
+The [survey guide](community.md) covers opt-in configuration, rate limits and privacy. The [request schema](../angysync/community.py) defines the accepted choice codes.
 
 ## Partnership inquiries
 
@@ -95,9 +95,12 @@ Inquiries and survey data are separate. The service stores inquiries for manual 
 | `POST /workspaces` | Operator bearer key. JSON `{"name":"Studio","display":"Mai"}`. Returns the owner's `id`, `token`, `room`, `role`, `display` and workspace `name` once. |
 | `POST /invites` | Owner bearer. Returns `invite` and `expires`. The invite expires in an hour or when used. |
 | `POST /join` | No bearer. JSON `{"invite":"…","display":"Beam"}`. Returns a new member token once. |
-| `GET /projects` | Returns home and linked memberships without tokens. On managed installations `slots` describes `used`, `max`, `bytes` and `primary`. A standard self-host returns `slots: null`. |
+| `GET /projects` | Returns active `projects`, the original `account` and owner-only `deleted` entries with `expires` timestamps, without tokens. On managed installations `slots` describes `used`, `max`, `bytes` and `primary`. A standard self-host returns `slots: null`. |
 | `POST /projects` | Member bearer. JSON `{"name":"Orbit"}`. Creates a project with the caller as owner and returns the membership and token. Hosted accounts create and join from their primary membership, up to three active memberships including home. [Storage policy](provider.md#storage-policy) |
 | `POST /projects/join` | Member bearer. JSON `{"invite":"join_…","display":"Beam"}`. Links a project using the same one-use invitation as `/join`. Duplicate membership or display name rolls back redemption. |
+| `POST /projects/{room}/rename` | Owner only. Send `name` and optionally `previous` to reject a stale edit. |
+| `POST /projects/{room}/delete` | Owner only. Send the exact current `name` to confirm. Releases the slot and revokes room access, invitations and agents immediately. Returns `room`, `deleted` and `expires`. |
+| `POST /projects/{room}/restore` | Owner only, strictly before `expires`. Optionally send `name` to resolve a collision. Returns `room`, `name` and the display names to `reinvite`. A hosted owner at capacity gets 409. |
 | `POST /projects/{room}/open` | Original member bearer. Returns the linked membership and its token. Returns 404 for an inaccessible room. Use the returned bearer for that project's files, jobs, agent pairing and messages. |
 | `DELETE /members/{member_id}` | Owner only. Revoke the member and invalidate active reservations. Already downloaded data cannot be recalled. |
 | `GET /state` | Caller identity, members, room, active jobs, live leases, server time, storage, `hosted`, the calling membership's `share_prompts` preference, pending question count, `demo_agents` and the optional tunnel `public_url`. Jobs include optional source/device/model/mode labels and a `bridge` flag for a check-in within 20 seconds. |
@@ -107,6 +110,8 @@ Inquiries and survey data are separate. The service stores inquiries for manual 
 For CLI and API clients, use `Authorization: Bearer MEMBER_TOKEN` for member operations. The server derives the workspace from the authorized membership. Names are unique among active members of one workspace. Direct messages are visible through the API only to sender and recipient. The operator can read stored data.
 
 Keep your original token private. It can reopen every project you linked through it. A linked project token cannot open its parent or siblings. Membership and revocation are per room. Use a scoped agent link for a single task. A merge reads an immutable source file using its own bearer and uses the upload protocol with the reviewed destination version and destination bearer.
+
+A deleted home membership can still authenticate and use the project directory. Room requests return HTTP 410 and `X-AngySync-Workspace-Removed: 1` while access is unavailable. Use the [retention guide](provider.md#workspace-retention) for the seven-day cutoff.
 
 ## Jobs, conflicts and handoffs
 

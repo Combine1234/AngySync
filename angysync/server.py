@@ -23,13 +23,17 @@ from . import (
     room,
     studio,
     trash,
+    workspace_trash,
 )
 from .google_identity import GoogleKeys, configuration
 from .store import CHUNK_BYTES, DEFAULT_QUOTA, Store
 
+WEB_ROOT = Path(__file__).with_name("web")
+
 
 def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> FastAPI:
     app = FastAPI(
+        lifespan=workspace_trash.lifespan,
         title="AngySync",
         version=__version__,
         docs_url=None,
@@ -38,6 +42,7 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
     )
     app.state.store = Store(data_dir, admin_key, quota)
     app.state.google_keys = GoogleKeys()
+    app.state.dashboard = (WEB_ROOT / "index.html").is_file()
 
     @app.middleware("http")
     async def boundaries(request: Request, call_next):
@@ -67,8 +72,10 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
         )
-        if request.url.path in ("/", "/index.html", "/google-button.html") and configuration(
-            request
+        if (
+            app.state.dashboard
+            and request.url.path in ("/", "/index.html", "/google-button.html")
+            and configuration(request)
         ):
             response.headers["Cross-Origin-Opener-Policy"] = "same-origin-allow-popups"
             if request.url.path == "/google-button.html":
@@ -111,7 +118,17 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
     repository.install(app)
     community.install(app)
     app.include_router(trash.router)
-    app.mount(
-        "/", StaticFiles(directory=Path(__file__).parent / "web", html=True), name="dashboard"
-    )
+    if app.state.dashboard:
+        app.mount("/", StaticFiles(directory=WEB_ROOT, html=True), name="dashboard")
+    else:
+
+        @app.get("/", include_in_schema=False)
+        def service_info():
+            return {
+                "service": "AngySync",
+                "mode": "core",
+                "health": "/health",
+                "api": "/openapi.json",
+            }
+
     return app

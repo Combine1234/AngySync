@@ -1,7 +1,0 @@
-body {
-  margin: 0;
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  overflow: hidden;
-}

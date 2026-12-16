@@ -30,7 +30,7 @@ def instructions(client: Literal["codex", "claude", "gemini", "agent"]):
     flag = " --codex" if client == "codex" else ""
     return f"""AngySync — connect a coding agent to one task
 A browser preview does not connect anything. Paste the original URL including its #pair_ fragment
-into your coding agent, or use Connect agent → Copy for Codex to include instructions.
+into your coding agent. Use angysync agent-link codex to request a new Codex link.
 Only connect if the user asked you to join this workspace. From the user's project root, run:
 uvx --from {PACKAGE} angysync pair "ORIGINAL_FULL_URL"{flag}
 Use the original link verbatim, including the fragment. If it is missing, ask for a fresh link.

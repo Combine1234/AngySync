@@ -33,7 +33,6 @@ def contacts(tmp_path):
 def test_opt_in_only(api):
     assert not api.get(CONTACT).json()["open"]
     assert api.post(CONTACT, json=FORM, headers=WEB).status_code == 404
-    assert api.get("/sponsor/").status_code == 200
 
 
 def test_public_submit_private_contact_management(contacts, tmp_path):

@@ -61,10 +61,14 @@ def run_server(args):
                 for name, role in (("Mai", "owner"), ("Beam", "member")):
                     user = add_member(db, room, name, role)
                     users.append(user)
-                    print(
-                        f"Open a separate tab for {name}: http://127.0.0.1:{args.port}/#token={user['token']}",
-                        flush=True,
-                    )
+                    if app.state.dashboard:
+                        print(
+                            f"Open a separate tab for {name}: http://127.0.0.1:{args.port}/#token={user['token']}",
+                            flush=True,
+                        )
+                    else:
+                        print(f"{name} · angysync connect --server http://127.0.0.1:{args.port}")
+                        print("Private demo token:", user["token"], flush=True)
             server = uvicorn.Server(
                 uvicorn.Config(
                     app, host="127.0.0.1", port=args.port, access_log=False, proxy_headers=False

@@ -42,6 +42,19 @@ CREATE TABLE IF NOT EXISTS project_links(
  account TEXT NOT NULL REFERENCES members, member TEXT PRIMARY KEY REFERENCES members
 );
 CREATE INDEX IF NOT EXISTS by_account ON project_links(account);
+CREATE TABLE IF NOT EXISTS workspace_trash(
+ room TEXT PRIMARY KEY REFERENCES rooms, deleted_by TEXT NOT NULL REFERENCES members,
+ deleted REAL NOT NULL, expires REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS workspace_expiry ON workspace_trash(expires);
+CREATE TABLE IF NOT EXISTS account_spaces(
+ room TEXT PRIMARY KEY REFERENCES rooms
+);
+CREATE VIEW IF NOT EXISTS active_memberships AS
+ SELECT rowid AS joined,* FROM members WHERE revoked IS NULL
+ AND room NOT IN (SELECT room FROM workspace_trash)
+ AND room NOT IN (SELECT room FROM account_spaces);
+CREATE TABLE IF NOT EXISTS discarded_objects(id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS prompt_settings(
  member TEXT PRIMARY KEY REFERENCES members, enabled INTEGER NOT NULL, updated REAL NOT NULL
 );
@@ -413,6 +426,21 @@ class Access:
                 ).fetchone()
                 if not row:
                     raise HTTPException(401, "Sign in with a valid workspace token")
+            # Login and the project picker belong to the account. A removed home
+            # workspace must not lock its owner out of recovery or other rooms.
+            if (
+                not self.route.startswith(
+                    ("/v1/projects", "/v1/auth/", "/v1/contact/inbox", "/v1/community/results")
+                )
+                and not db.execute(
+                    "SELECT 1 FROM active_memberships WHERE id=?", (row["id"],)
+                ).fetchone()
+            ):
+                raise HTTPException(
+                    410,
+                    "This workspace is no longer available.",
+                    headers={"X-AngySync-Workspace-Removed": "1"},
+                )
             if write:
                 db.execute("DELETE FROM leases WHERE room=? AND expires<=?", (row["room"], now))
             yield Session(

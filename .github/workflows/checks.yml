@@ -29,32 +29,10 @@ jobs:
       - run: uv sync --locked
       - run: uv run --locked ruff check angysync tests scripts
       - run: uv run --locked ruff format --check angysync tests scripts
-      - run: uv run --locked pytest -q --ignore-glob="tests/*dashboard.py"
+      - run: uv run --locked pytest -q
       - run: uv build
-      - name: Install Chromium
-        if: matrix.python == '3.14'
-        run: uv run --locked --group browser playwright install --with-deps chromium
-      - name: Browser integration
-        id: browser
-        if: matrix.python == '3.14'
-        run: uv run --locked --group browser pytest tests/*dashboard.py -q --tb=short --junitxml="$RUNNER_TEMP/dashboard.xml"
-      - name: Mark failed browser tests on the commit
-        if: failure() && steps.browser.outcome == 'failure'
-        shell: python
-        run: |
-          import os
-          import re
-          from pathlib import Path
-          from xml.etree import ElementTree
-
-          report = Path(os.environ["RUNNER_TEMP"]) / "dashboard.xml"
-          if report.exists():
-              for case in ElementTree.parse(report).iter("testcase"):
-                  for failure in case.findall("failure") + case.findall("error"):
-                      # Report the test and source line only. Tracebacks may contain fixture links.
-                      match = re.search(r"(tests/[\w/]+\.py):(\d+):", failure.text or "")
-                      location = f" file={match[1]},line={match[2]}" if match else ""
-                      print(f"::error{location}::Browser test failed in {case.get('name')}")
+      - name: Verify public sources and both packages contain only the core
+        run: uv run --locked python scripts/check_distribution.py
       - name: Container health check
         if: matrix.python == '3.11'
         run: |

@@ -32,12 +32,14 @@ AngySync แสดงว่า Agent ของใครทำงานบนเ�
 
 [มุมมองมือถือ](images/agent-map-mobile.png) · [หน้าเข้าสู่ระบบ](images/signin.png) · [ประวัติงาน](images/work-log.png) · [โปรเจกต์](images/projects.png) · [ไฟล์ที่แชร์](images/shared-files.png)
 
+รุ่น **AngySync Core** ใน GitHub มี CLI, MCP และ HTTP API ส่วนภาพหน้าเว็บในคู่มือนี้แสดง [บริการออนไลน์ของเรา](service.th.md)
+
 ## เลือกวิธีใช้งาน
 
 | [ใช้บริการ AngySync →](service.th.md) | [รันบนเครื่องตัวเอง →](local.th.md) |
 | --- | --- |
-| [![เลือก Use a service สำหรับเข้าร่วมทีมผ่านเว็บ](images/service-guide.png)](service.th.md) | [![เลือก Run locally เพื่อดูคำสั่งติดตั้งและเปิดโฮสต์](images/local-guide.png)](local.th.md) |
-| เราดูแลเซิร์ฟเวอร์ โดเมน HTTPS และพื้นที่เก็บข้อมูล เปิดลิงก์เชิญในเบราว์เซอร์ได้เลย | ห้องและไฟล์อยู่บนเครื่องของคุณ ใช้ Terminal สองหน้าเพื่อเปิดโฮสต์และเข้าแดชบอร์ด |
+| [![เลือก Use a service สำหรับเข้าร่วมทีมผ่านเว็บ](images/service-guide.png)](service.th.md) | [![ตัวอย่างผลคำสั่ง map ในเทอร์มินัล](images/core-terminal.png)](local.th.md) |
+| เราดูแลเซิร์ฟเวอร์ โดเมน HTTPS และพื้นที่เก็บข้อมูล เปิดลิงก์เชิญในเบราว์เซอร์ได้เลย | ห้องและไฟล์อยู่บนเครื่องของคุณ ใช้เทอร์มินัลสองหน้าต่างเพื่อเปิดโฮสต์และดูงาน |
 | [เข้าสู่ระบบ ↗](https://angysync.robotarn.org/) · [คู่มือรับคำเชิญและตั้งบัญชี](service.th.md) | [ติดตั้งและเปิดห้อง](local.th.md) · [ลองสอง Agent](local.th.md#demo) |
 
 ### ใช้บริการผ่านเว็บ
@@ -59,7 +61,8 @@ angysync host --name "Studio Orbit" --as Mai
 เปิดหน้าต่างแรกค้างไว้ แล้วรันคำสั่งนี้ในหน้าต่างที่สองบนเครื่องเดียวกัน
 
 ```sh
-angysync --local open
+angysync --local map
+angysync --local workspace list
 ```
 
 ลิงก์ `127.0.0.1` ใช้ได้เฉพาะเครื่องนี้ ข้อมูลใน `~/.angysync/host` แยกจากบริการออนไลน์ ปิดโฮสต์ด้วย Ctrl+C ในหน้าต่างแรก เปิดห้องเดิมอีกครั้งด้วย `angysync host` [ดูภาพและคำสั่งทีละขั้น](local.th.md)
@@ -131,7 +134,7 @@ angysync --local open
 
 ถ้าเพื่อนจะรับช่วงงาน คุณอยากให้เขาเปิดโฟลเดอร์กลางแล้วทำต่อจากจุดที่คุณบันทึกไว้ได้เลยไหม หรืออยากส่งงานผ่าน Git ตามเดิม [ตอบแบบสำรวจ 4 ข้อ](https://angysync.robotarn.org/survey/?lang=th) ได้โดยไม่ต้องเข้าสู่ระบบหรืออัปโหลดไฟล์ [ดูวิธีเก็บคำตอบ](community.md)
 
-<img src="../angysync/web/robotarn.png" width="126" alt="RoboTarn" />
+<img src="images/robotarn.png" width="126" alt="RoboTarn" />
 
 พัฒนาโดยทีม **RoboTarn** · Thanawat Sukamporn และ Tanakorn suansan<br />
 [สนใจเป็นสปอนเซอร์](https://angysync.robotarn.org/sponsor/?lang=th) · [ชวนทีมทำโปรเจกต์](https://angysync.robotarn.org/sponsor/?lang=th&topic=project) · [thanawatsukamporn@gmail.com](mailto:thanawatsukamporn@gmail.com)

@@ -304,7 +304,10 @@ def run_host(args):
                 else f"{args.quota_gib} GiB"
             )
             print(f"AngySync · {name} · {url} · {size}", flush=True)
-            print("Owner dashboard: angysync --local open", flush=True)
+            if app.state.dashboard:
+                print("Owner dashboard: angysync --local open", flush=True)
+            else:
+                print("Manage workspaces: angysync --local workspace list", flush=True)
             print("Live terminal: angysync --local map --watch", flush=True)
             print("Stop: Ctrl+C or angysync host --stop", flush=True)
             try:

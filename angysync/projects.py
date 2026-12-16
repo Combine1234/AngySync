@@ -5,9 +5,11 @@ import hmac
 import unicodedata
 
 from fastapi import APIRouter, HTTPException
+from pydantic import Field
 
 from .room import Body, Join, Name, add_member, end_membership, redeem
 from .store import HOSTED_WORKSPACES, Auth, Session, digest, new_id
+from .workspace_trash import deleted_workspaces, detach_guest, move_to_trash
 
 router = APIRouter(prefix="/v1/projects", tags=["Projects"])
 
@@ -18,6 +20,14 @@ class Project(Body):
 
 class Rename(Project):
     previous: Name | None = None
+
+
+class ConfirmDeletion(Body):
+    name: str = Field(min_length=1, max_length=64)
+
+
+class Restore(Body):
+    name: Name | None = None
 
 
 def check_name(entries, name: str, *, exclude: str | None = None):
@@ -33,27 +43,31 @@ def directory(s: Session):
     return s.db.execute(
         """SELECT m.id,m.room,m.display,m.role,r.name,
                   (SELECT count(*) FROM members WHERE room=m.room AND revoked IS NULL) AS members
-           FROM members m JOIN rooms r ON r.id=m.room
-           WHERE m.revoked IS NULL AND (m.id=? OR m.id IN
+           FROM active_memberships m JOIN rooms r ON r.id=m.room
+           WHERE (m.id=? OR m.id IN
              (SELECT member FROM project_links WHERE account=?))
-           ORDER BY m.id<>?,m.rowid""",
+           ORDER BY m.id<>?,m.joined""",
         (s.member, s.member, s.member),
     ).fetchall()
+
+
+def used_slots(s: Session, member: str):
+    # Follow existing links both ways, including legacy nested project credentials.
+    # Do not disclose sibling project identities to holders of a child token.
+    return s.db.execute(
+        """WITH RECURSIVE family(id) AS (
+              SELECT ?
+              UNION SELECT p.member FROM project_links p JOIN family f ON p.account=f.id
+              UNION SELECT p.account FROM project_links p JOIN family f ON p.member=f.id
+           ) SELECT count(*) FROM family f JOIN active_memberships m ON m.id=f.id""",
+        (member,),
+    ).fetchone()[0]
 
 
 def slots(s: Session):
     if not s.store.hosted:
         return None
-    # Follow existing links both ways, including legacy nested project credentials.
-    # Do not disclose sibling project identities to holders of a child token.
-    used = s.db.execute(
-        """WITH RECURSIVE family(id) AS (
-              SELECT ?
-              UNION SELECT p.member FROM project_links p JOIN family f ON p.account=f.id
-              UNION SELECT p.account FROM project_links p JOIN family f ON p.member=f.id
-           ) SELECT count(*) FROM family f JOIN members m ON m.id=f.id WHERE m.revoked IS NULL""",
-        (s.member,),
-    ).fetchone()[0]
+    used = used_slots(s, s.member)
     is_root = not s.db.execute("SELECT 1 FROM project_links WHERE member=?", (s.member,)).fetchone()
     return {"used": used, "max": HOSTED_WORKSPACES, "bytes": s.store.quota, "primary": is_root}
 
@@ -92,7 +106,16 @@ def link(s: Session, token: str | None, room: str, display: str, role: str):
 @router.get("")
 def list_projects(access: Auth):
     with access.session() as s:
-        return {"projects": list(map(dict, directory(s))), "slots": slots(s)}
+        return {
+            "projects": list(map(dict, directory(s))),
+            "slots": slots(s),
+            "deleted": list(map(dict, deleted_workspaces(s))),
+            "account": {"id": s.member, "display": account_display(s)},
+        }
+
+
+def account_display(s: Session):
+    return s.db.execute("SELECT display FROM members WHERE id=?", (s.member,)).fetchone()[0]
 
 
 @router.post("", status_code=201)
@@ -108,9 +131,7 @@ def create_project(body: Project, access: Auth):
                 "INSERT INTO project_roots(room,root) VALUES(?,?)",
                 (room, s.store.storage_root(s.db, s.room)),
             )
-        return link(
-            s, None if access.browser else access.token, room, entries[0]["display"], "owner"
-        )
+        return link(s, None if access.browser else access.token, room, account_display(s), "owner")
 
 
 @router.post("/join", status_code=201)
@@ -139,6 +160,47 @@ def rename_project(room: str, body: Rename, access: Auth):
             check_name(entries, body.name, exclude=room)
             s.db.execute("UPDATE rooms SET name=? WHERE id=?", (body.name, room))
         return {"room": room, "name": body.name}
+
+
+@router.post("/{room}/delete")
+def delete_project(room: str, body: ConfirmDeletion, access: Auth):
+    """Move a workspace to the owner's trash after explicit name confirmation."""
+    with access.session(write=True) as s:
+        entry = next((p for p in directory(s) if p["room"] == room), None)
+        if not entry:
+            raise HTTPException(404, "Project not found")
+        if entry["role"] != "owner":
+            raise HTTPException(403, "Only the workspace owner can do that")
+        if entry["name"] != body.name:
+            raise HTTPException(409, "Workspace name does not match. Reopen the delete dialog.")
+        return move_to_trash(s, entry)
+
+
+@router.post("/{room}/restore")
+def restore_project(room: str, access: Auth, body: Restore | None = None):
+    """Restore only within the retention window, accounting for new memberships."""
+    with access.session(write=True) as s:
+        entry = next((p for p in deleted_workspaces(s) if p["room"] == room), None)
+        if not entry:
+            raise HTTPException(404, "Workspace not found or recovery period expired.")
+        if s.store.hosted and used_slots(s, entry["id"]) >= HOSTED_WORKSPACES:
+            raise HTTPException(409, "Free a workspace slot before restoring.")
+        name = body.name if body and body.name else entry["name"]
+        check_name(directory(s), name)
+        skipped = []
+        if s.store.hosted:
+            guests = s.db.execute(
+                """SELECT id,display FROM members WHERE room=? AND role='member'
+                   AND revoked IS NULL ORDER BY rowid""",
+                (room,),
+            ).fetchall()
+            for guest in guests:
+                if used_slots(s, guest["id"]) >= HOSTED_WORKSPACES:
+                    detach_guest(s, guest["id"])
+                    skipped.append(guest["display"])
+        s.db.execute("UPDATE rooms SET name=? WHERE id=?", (name, room))
+        s.db.execute("DELETE FROM workspace_trash WHERE room=?", (room,))
+        return {"room": room, "name": name, "reinvite": skipped}
 
 
 @router.post("/{room}/leave")

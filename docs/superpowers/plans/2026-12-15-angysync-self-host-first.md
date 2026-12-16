@@ -8,7 +8,7 @@
 
 **Tech Stack** — Python 3.11+, SQLite 3.35+, FastAPI, httpx, MCP stdio, JavaScript แบบ ES modules, pytest, Playwright, uv และ Docker Compose ที่มีอยู่
 
-**Spec** — [เส้นทางผู้ใช้ สถาปัตยกรรม และขอบเขต](../specs/2026-12-15-angysync-self-host-first.md) · [ต้นแบบหน้าห้อง](../../prototypes/angysync-room.html) · ฐาน `ed4c4a2`
+**Spec** — [เส้นทางผู้ใช้ สถาปัตยกรรม และขอบเขต](../specs/2026-12-15-angysync-self-host-first.md) · ฐาน `ed4c4a2`
 
 ## Global Constraints
 

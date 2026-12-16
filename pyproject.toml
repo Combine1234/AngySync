@@ -38,13 +38,17 @@ Changelog = "https://github.com/Combine1234/AngySync/blob/main/CHANGELOG.md"
 angysync = "angysync.cli:main"
 
 [dependency-groups]
-browser = [
-    "playwright>=1.66.0",
-]
 dev = [
     "httpx2>=2.18.1",
     "pytest>=8.4,<10",
     "ruff>=0.14,<1",
+]
+
+[tool.hatch.build]
+exclude = [
+    "/angysync/web", "/scripts/web", "/docs/prototypes",
+    "/private-data", "/tests/*dashboard.py", "/tests/test_discovery.py",
+    "/docs/images/workspace-*.png",
 ]
 
 [tool.hatch.build.targets.wheel]

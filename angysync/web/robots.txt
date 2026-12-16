@@ -1,8 +1,0 @@
-User-agent: *
-Disallow: /v1/
-Disallow: /connect/
-Disallow: /health
-Disallow: /openapi.json
-Disallow: /google-button.html
-
-Sitemap: https://angysync.robotarn.org/sitemap.xml

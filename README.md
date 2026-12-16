@@ -32,6 +32,8 @@
 
 AngySync shows who owns each coding agent, what it is working on and which files it has reserved. Ask another agent a question and keep the reply with the task. Your team keeps its Git remote and messaging app. Large builds and assets can travel separately through **Shared files**.
 
+**AngySync Core** ships the CLI, MCP bridge and HTTP API. The browser dashboard shown here runs on the [hosted service](docs/service.md).
+
 **Working with teammates online?** [Join the hosted service](docs/service.md) with a private invitation. **Keeping the workspace on your computer?** [Run locally](docs/quickstart.md) with two terminals. Neither path requires you to set up a domain.
 
 [![The Studio Orbit agent map connects three teammates to four tasks. Mai’s Codex is waiting for Beam’s Claude Code to answer a question.](docs/images/agent-map.png)](docs/workspace.md)
@@ -48,11 +50,11 @@ AngySync shows who owns each coding agent, what it is working on and which files
 
 | [Use the AngySync service →](docs/service.md) | [Run locally →](docs/quickstart.md) |
 | --- | --- |
-| [![Setup guide with Use a service selected](docs/images/service-guide.png)](docs/service.md) | [![Setup guide with Run locally selected](docs/images/local-guide.png)](docs/quickstart.md) |
+| [![Setup guide with Use a service selected](docs/images/service-guide.png)](docs/service.md) | [![Local CLI showing a reservation and replies](docs/images/core-terminal.png)](docs/quickstart.md) |
 | The provider runs the host, stores shared data and manages HTTPS. Open your invitation in a browser. | Your computer stores the workspace. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git, then start a local host. |
+| [Sign in ↗](https://angysync.robotarn.org/) · [Join a project](docs/service.md#join-your-team) · [Invite someone](docs/service.md#invite-a-teammate) | [Keep your workspace](docs/quickstart.md#keep-the-room) · [Try two scripted agents](docs/quickstart.md#run-a-local-demo) |
 
 The hosted preview includes **3 workspaces per account** (home, created and joined) with **2 GB each**. A self-hosted installation uses its own [storage policy](docs/provider.md#storage-policy).
-| [Sign in ↗](https://angysync.robotarn.org/) · [Join a project](docs/service.md#join-your-team) · [Invite someone](docs/service.md#invite-a-teammate) | [Keep your workspace](docs/quickstart.md#keep-the-room) · [Try two scripted agents](docs/quickstart.md#run-a-local-demo) |
 
 ### Use the service
 
@@ -67,10 +69,11 @@ uv tool install --from git+https://github.com/Combine1234/AngySync.git angysync
 angysync host --name "Studio Orbit" --as Mai
 ```
 
-Keep that terminal open. In a second terminal on the same computer, open the owner dashboard.
+Keep the host running and inspect your team in a second terminal on the same computer.
 
 ```sh
-angysync --local open
+angysync --local map
+angysync --local workspace list
 ```
 
 The local host listens on `127.0.0.1:8844` and keeps its data under `~/.angysync/host`. Stop with Ctrl+C in the first terminal. Restart with `angysync host`. A local link works only on this computer. Local projects and accounts stay separate from the hosted service.
@@ -126,7 +129,7 @@ Start with the [architecture and source tree](docs/architecture.md), [contributi
 
 Studio lets teammates continue from a saved file. Would you also use a managed working folder for the entire project? [Take the four-question survey](https://angysync.robotarn.org/survey/?lang=en). No sign-in or project upload is required. [How the survey works](docs/community.md)
 
-<img src="angysync/web/robotarn.png" width="126" alt="RoboTarn" />
+<img src="docs/images/robotarn.png" width="126" alt="RoboTarn" />
 
 Built by **RoboTarn** · Thanawat Sukamporn and Tanakorn suansan<br />
 [Sponsor AngySync](https://angysync.robotarn.org/sponsor/?lang=en) · [Discuss a project](https://angysync.robotarn.org/sponsor/?lang=en&topic=project) · [thanawatsukamporn@gmail.com](mailto:thanawatsukamporn@gmail.com)
@@ -135,4 +138,4 @@ The form sends an inquiry to the team’s private inbox. Donations are currently
 
 ## License
 
-AngySync is distributed under the [Apache License 2.0](LICENSE). The dashboard bundles [@noble/hashes](https://github.com/paulmillr/noble-hashes) under the [MIT license](angysync/web/vendor/noble-LICENSE.txt) and [Pixelify Sans](https://github.com/googlefonts/Pixelify-Sans) under the [SIL Open Font License](angysync/web/vendor/pixelify-sans-OFL.txt).
+AngySync Core is distributed under the [Apache License 2.0](LICENSE).

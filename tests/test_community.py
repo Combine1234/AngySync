@@ -42,14 +42,11 @@ def survey(tmp_path):
         yield api, *identities
 
 
-def test_community_defaults_and_logo(api):
+def test_community_defaults(api):
     settings = api.get("/v1/community").json()
     assert settings == {"survey": False, "donation_url": None}
     assert api.post(ENDPOINT, headers=WEB, json=ANSWERS).status_code == 404
     assert api.get("/community.json").status_code == 404
-    assert api.get("/robotarn.png").content.startswith(b"\x89PNG\r\n\x1a\n")
-    assert "surveyForm" in api.get("/survey/").text
-    assert api.get("/survey/questions.js").status_code == 200
     with api.app.state.store.db() as db:
         assert not db.execute(
             "SELECT name FROM sqlite_master WHERE name LIKE 'survey_%'"

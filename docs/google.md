@@ -40,7 +40,7 @@ If **My workspace** is empty, check that you chose the Google account you linked
 
 ## Configure your own host
 
-Only the server operator does this. People using a managed service skip this section.
+This section is for an operator integrating a separate browser client with the [authentication API](api.md#optional-google-sign-in). The public Core package provides the API. The AngySync website is deployed separately. People using the managed service can skip this section.
 
 1. Choose a stable HTTPS origin. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), select your project, complete **Branding** and **Audience**, and add the team's test users if you use a testing audience.
 2. Create an OAuth client of type **Web application**. In **Authorized JavaScript origins**, enter the exact origin, such as `https://team.example.org`. Include a non-default port where applicable. Omit any path, query and trailing slash. The popup sends its result to a JavaScript callback. No redirect URL or client secret is needed. See [Google's web client setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).

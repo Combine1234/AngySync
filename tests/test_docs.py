@@ -67,5 +67,6 @@ def test_service_and_local_walkthroughs():
         assert "images/service-join.png" in service and "images/invite.png" in service
         assert "angysync host" not in service
         personal = (ROOT / "docs" / local).read_text(encoding="utf-8")
-        assert "angysync --local open" in personal and "images/local-dashboard.png" in personal
+        assert "angysync --local map" in personal and "images/core-terminal.png" in personal
+        assert "workspace restore ROOM_ID" in personal and "agent-link codex" in personal
         assert "angysync host --tunnel" not in personal and "angysync host --share" not in personal

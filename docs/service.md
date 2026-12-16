@@ -97,6 +97,20 @@ In **Shared files**, the trash icon moves every version of a file to **Trash**. 
 
 In **Agent map**, open the subagent list under a parent AI to see each reported assignment, status and progress. [Connect an agent to report delegated work](connect-agents.md#show-delegated-work-under-its-parent).
 
+## Delete or recover a workspace
+
+Only the owner can move a workspace to trash. Download any files you need first. Open the current workspace name in the sidebar, select **Delete workspace**, enter the exact name shown in the dialog and choose **Move to trash**. Cancel or press Escape to keep the workspace.
+
+Access ends immediately and everyone gets their slot back. Existing invitations and agent links expire, running agent sessions disconnect and unfinished uploads are discarded. Your account, other projects and local Git files stay in place.
+
+**Restore within 7 days.** Open **Projects → Deleted workspaces**. If you removed your first workspace, signing in takes you to **Your workspaces** with the recovery list below your active projects. Choose **Restore** before the displayed deadline. Pick another name if the original is taken.
+
+You need one free slot. Members with room in their quota regain access to the shared files and history. The confirmation lists anyone who needs a new invitation after freeing a slot. Reconnect agents with fresh links. After seven days, the service permanently removes the workspace. The [file trash](workspace.md#recover-or-remove-a-shared-file) is separate.
+
+## Membership plans
+
+[Preview monthly prices](https://angysync.robotarn.org/pricing/) from the sign-in page or the sidebar. The preliminary rates are Free ฿0, Pro ฿149, Team ฿499 and Business ฿1,990. The **Coming soon** payment control is disabled. Selecting a plan changes neither your account nor its limits. [Self-hosting](quickstart.md) remains free.
+
 ---
 
 The sign-in, invitation form and setup guide were captured on the hosted site. Signed-in views use disposable projects in the same app with example identities. Select a screenshot to zoom in.

@@ -11,6 +11,16 @@ __pycache__/
 .angysync/
 angysync-data/
 private-data/
+# The hosted site, its source assets and browser tests are maintained privately.
+/angysync/web/
+/scripts/web/
+/docs/prototypes/
+/tests/*dashboard.py
+/tests/test_discovery.py
+/docs/images/workspace-menu-*.png
+/docs/images/workspace-delete-dialog-*.png
+/docs/images/workspace-restore-panel-*.png
+/docs/images/workspace-pricing-*.png
 operator.key
 owner.key
 owner.pending

@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [HTTP API](api.md) · [Deployment](provider.md) · [Contributing](../CONTRIBUTING.md)
 
-AngySync connects independent project checkouts through one HTTP service. The browser, CLI and local MCP process use the same project state. Git continues to carry code between developers. Shared file versions travel separately through the AngySync API.
+AngySync connects independent project checkouts through one HTTP service. The CLI, local MCP process and separately deployed hosted dashboard use the same HTTP API. Git continues to carry code between developers. Shared file versions travel separately through the AngySync API.
 
 ```mermaid
 flowchart LR
@@ -30,10 +30,6 @@ flowchart LR
 ```text
 AngySync/
 ├── angysync/              Python package and command entry point
-│   ├── web/               Dashboard served by the same process
-│   │   ├── setup.js       Service and local setup instructions
-│   │   ├── pairing.js     Agent-specific setup instructions
-│   │   └── vendor/        Local font, hashing library and notices
 │   ├── server.py          HTTP entry point
 │   ├── store.py           Schema and authorization
 │   ├── bridge.py          MCP tools
@@ -45,8 +41,8 @@ AngySync/
 │   ├── provider.md        Deployment and operations for server owners
 │   └── images/            Product screenshots and repository artwork
 ├── scripts/               Transfer verification and maintenance tools
-│   └── web/               Reproducible build for vendored JavaScript
-├── tests/                 API, CLI, MCP, host and browser exercises
+│   └── check_distribution.py    Check the public Git tree and archives
+├── tests/                 API, CLI, MCP, host and distribution tests
 ├── .github/               CI, issue forms and pull request checklist
 ├── compose.yaml           Persistent container deployment
 ├── Dockerfile             Non-root service image
@@ -59,13 +55,13 @@ AngySync/
 | Host and service | [host.py](../angysync/host.py), [server.py](../angysync/server.py) | Persistent personal host, optional tunnel, application factory, HTTP boundaries and static assets |
 | Identity | [accounts.py](../angysync/accounts.py), [google_auth.py](../angysync/google_auth.py), [google_identity.py](../angysync/google_identity.py), [room.py](../angysync/room.py), [projects.py](../angysync/projects.py) | Browser sessions, Google identity verification, invitations, memberships, project links, roles and messages |
 | Storage | [store.py](../angysync/store.py), [files.py](../angysync/files.py), [transfer.py](../angysync/transfer.py) | Transactions, access checks, budgets, file versions and resumable transfers |
-| Flow | [flow.py](../angysync/flow.py), [tracking.py](../angysync/tracking.py), [flow.js](../angysync/web/flow.js) | Publish task events, enforce member consent, filter the timeline and link to immutable versions |
-| Studio | [versions.py](../angysync/versions.py), [studio.py](../angysync/studio.py), [repository.py](../angysync/repository.py), [editor.js](../angysync/web/editor.js) | Check the expected version, import selected GitHub files, run bounded transformations and preserve unsaved drafts |
+| Flow | [flow.py](../angysync/flow.py), [tracking.py](../angysync/tracking.py) | Publish task events, enforce member consent, filter the timeline and link to immutable versions |
+| Studio | [versions.py](../angysync/versions.py), [studio.py](../angysync/studio.py), [repository.py](../angysync/repository.py) | Check the expected version, import selected GitHub files, run bounded transformations and preserve unsaved drafts |
 | Community | [contact.py](../angysync/contact.py), [community.py](../angysync/community.py) | Separate private inquiries and aggregate survey results, each with a designated owner |
 | Coordination | [coordination.py](../angysync/coordination.py), [exchanges.py](../angysync/exchanges.py), [paths.py](../angysync/paths.py) | Plans, work log, questions, path comparison, reservations and handoffs |
 | Coding clients | [bridge.py](../angysync/bridge.py), [pairing.py](../angysync/pairing.py), [paired.py](../angysync/paired.py), [hooks.py](../angysync/hooks.py) | MCP tools and keep-alive, one-time grants, local pairing and opt-in edit guards |
 | Terminal | [cli.py](../angysync/cli.py), [client.py](../angysync/client.py), [board.py](../angysync/board.py) | Commands, private folder bindings, HTTP client and terminal map |
-| Browser | [app.js](../angysync/web/app.js), [api.js](../angysync/web/api.js), [agent-map.js](../angysync/web/agent-map.js), [activity.js](../angysync/web/activity.js), [merge.js](../angysync/web/merge.js) | Navigation, project selection, graph, history and review before publication |
+| Workspace lifecycle | [projects.py](../angysync/projects.py), [workspace_trash.py](../angysync/workspace_trash.py), [workspace_cli.py](../angysync/workspace_cli.py) | Verify ownership, stop agents, restore active memberships and purge expired data |
 
 ## Account and project boundaries
 
