@@ -306,6 +306,8 @@ export function createEditor(root, hooks) {
     );
     if (file.size <= (imagePath(file.path) ? 8 * 1024 ** 2 : limit)) {
       processButton = action("chip", t("Process"), processFile);
+      // The toolbar renders before the saved text reloads and changed() runs.
+      processButton.disabled = saving;
       actions.append(processButton);
     }
     top.append(name, actions);

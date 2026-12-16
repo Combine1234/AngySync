@@ -154,9 +154,20 @@ def test_flow_permissions_studio_import_and_shared_history(managed):
             pw.expect(el(".studio-title h2")).to_have_text(title)
             pw.expect(el(".editor-path")).to_have_value("launch.json")
             pw.expect(el(".editor-text")).to_have_value('{"release":true}')
+        # Sample the real button before the saved text can finish loading.
+        process = page.get_by_role("button", name="Process", exact=True)
+        disabled_on_reload = []
+
+        def observe_reload(route):
+            disabled_on_reload.append(process.is_disabled())
+            route.continue_()
+
+        page.route("**/v1/studio/text/*", observe_reload, times=1)
         el(".editor-text").press("Control+s")
         pw.expect(el(".editor-name h3")).to_have_text("launch.json")
-        click("Process")
+        pw.expect(el(".editor-text")).to_have_value('{"release":true}')
+        assert disabled_on_reload == [True]
+        process.click()
         click("Run and save")
         pw.expect(el(".editor-name h3")).to_have_text("launch.formatted.json")
         pw.expect(el(".editor-text")).to_have_value('{\n  "release": true\n}\n')
