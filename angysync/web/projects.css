@@ -167,6 +167,9 @@
   gap: 6px;
   border-radius: 6px;
 }
+#projectRename {
+  grid-column: 1 / -1;
+}
 #projectActions .icon {
   width: 16px;
 }

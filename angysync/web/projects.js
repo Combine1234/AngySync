@@ -1,6 +1,6 @@
 import { t, quantity } from "./i18n.js";
 import { accountToken, api, projectAccess, switchProject } from "./api.js";
-import { $, button, bytes, el, field, icon, modal } from "./ui.js";
+import { $, button, bytes, el, field, icon, modal, toast } from "./ui.js";
 
 export const projectList = async () =>
   (await api("/projects", "GET", null, accountToken())).projects;
@@ -84,7 +84,34 @@ export function joinProject(invitation = "", display = "") {
   (invitation ? name : code).focus();
 }
 
-export function projectAccordion({ getState }) {
+function renameWorkspace(room, refresh) {
+  const fields = modal(t("Rename workspace"), t("Save name"), async () => {
+    const value = name.value.trim();
+    if (!value) {
+      name.focus();
+      throw Error(t("Enter a workspace name."));
+    }
+    if (value === room.name) return;
+    await api(
+      "/projects/" + room.id + "/rename",
+      "POST",
+      { name: value, previous: room.name },
+      accountToken(),
+    );
+    toast(t("Workspace renamed."));
+    await refresh().catch(() => {}); // The next poll retries if the connection drops after saving.
+  });
+  fields.append(el("p", "", t("Everyone in this workspace will see the new name.")));
+  const name = field(t("Workspace name"), "text", {
+    value: room.name,
+    maxLength: 64,
+    required: true,
+    autocomplete: "off",
+  });
+  name.select();
+}
+
+export function projectAccordion({ getState, refresh }) {
   const trigger = $("projects");
   const panel = $("projectPanel");
   const list = $("projectList");
@@ -94,6 +121,7 @@ export function projectAccordion({ getState }) {
   const retry = $("retryProjects");
   const limits = el("section", "workspace-limits");
   const create = $("projectCreate");
+  const rename = $("projectRename");
   const join = $("projectJoin");
   panel.append(limits);
   let generation = 0;
@@ -222,6 +250,8 @@ export function projectAccordion({ getState }) {
       list.scrollTop = 0;
       search.hidden = entries.length <= 5;
       status.textContent = others.length ? "" : t("No other projects yet.");
+      rename.hidden = state.role !== "owner";
+      rename.onclick = () => renameWorkspace(getState().room, refresh);
       create.onclick = () => {
         if (!panel.hasAttribute("aria-busy")) createProject(entries[0].display);
       };

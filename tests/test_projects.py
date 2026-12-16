@@ -47,6 +47,49 @@ def test_projects_are_private_and_persistent(api, team):
         assert project["token"] not in "".join(db.iterdump())
 
 
+def test_rename_preserves_home_members_invites_files_and_work(api, team):
+    owner, guest, _ = team
+    room = owner["room"]
+    url = f"/v1/projects/{room}/rename"
+    code = invite(api, owner)
+    job = start(api, guest, "Review")
+    publish(api, owner, b"keep this version")
+    headers = auth(owner["token"])
+    files = api.get("/v1/files", headers=headers).json()["files"]
+    assert api.post(url, json={"name": "Other"}).status_code == 401
+    assert api.post(url, json={"name": "Other"}, headers=auth(guest["token"])).status_code == 403
+    for invalid in ("   ", "a\nb", "x" * 65, "pair_" + "x" * 43):
+        assert api.post(url, json={"name": invalid}, headers=headers).status_code == 422
+    before = projects(api, owner)[0]["name"]
+    result = api.post(url, json={"name": "  ห้องทดลอง  ", "previous": before}, headers=headers)
+    assert result.json() == {"room": room, "name": "ห้องทดลอง"}
+    stale = api.post(url, json={"name": "Outdated", "previous": before}, headers=headers)
+    assert stale.status_code == 409
+    assert api.get("/v1/files", headers=headers).json()["files"] == files
+    assert join(api, code, "New teammate")["room"] == room
+    with TestClient(create_app(api.app.state.store.root, "test")) as restarted:
+        state = restarted.get("/v1/state", headers=auth(guest["token"])).json()
+        assert state["room"] == {"id": room, "name": "ห้องทดลอง"}
+        assert state["jobs"][0]["id"] == job
+        assert projects(restarted, owner)[0]["name"] == "ห้องทดลอง"
+
+
+def test_rename_uses_target_role_and_account_directory(api, team):
+    owner, guest, _ = team
+    project = create(api, guest, "Build")
+    url = f"/v1/projects/{project['room']}/rename"
+    assert api.post(url, headers=auth(owner["token"]), json={"name": "Other"}).status_code == 404
+    headers = auth(guest["token"])
+    create(api, guest, "Lab")
+    fullwidth = "\uff2c\uff21\uff22"
+    assert api.post(url, headers=headers, json={"name": fullwidth}).status_code == 409
+    for name in ("BUILD", "BUILD", "Release"):
+        assert api.post(url, headers=headers, json={"name": name}).json()["name"] == name
+    assert projects(api, project)[0]["name"] == "Release"
+    assert projects(api, guest)[0]["name"] == projects(api, owner)[0]["name"]
+    assert len(projects(api, guest)) == 3
+
+
 def test_project_join_revoke_and_rejoin(api, team):
     owner, guest, other = team
     project = create(api, owner, "New")

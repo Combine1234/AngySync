@@ -16,6 +16,19 @@ class Project(Body):
     name: Name
 
 
+class Rename(Project):
+    previous: Name | None = None
+
+
+def check_name(entries, name: str, *, exclude: str | None = None):
+    key = unicodedata.normalize("NFKC", name).casefold()
+    if any(
+        p["room"] != exclude and unicodedata.normalize("NFKC", p["name"]).casefold() == key
+        for p in entries
+    ):
+        raise HTTPException(409, "You already have a project with this name.")
+
+
 def directory(s: Session):
     return s.db.execute(
         """SELECT m.id,m.room,m.display,m.role,r.name,
@@ -87,9 +100,7 @@ def create_project(body: Project, access: Auth):
     with access.session(write=True) as s:
         require_slot(s)
         entries = directory(s)
-        name = unicodedata.normalize("NFKC", body.name).casefold()
-        if any(unicodedata.normalize("NFKC", p["name"]).casefold() == name for p in entries):
-            raise HTTPException(409, "You already have a project with this name.")
+        check_name(entries, body.name)
         room = new_id()
         s.db.execute("INSERT INTO rooms(id,name,created) VALUES(?,?,?)", (room, body.name, s.now))
         if not s.store.hosted:
@@ -110,6 +121,24 @@ def join_project(body: Join, access: Auth):
         if any(p["room"] == room for p in directory(s)):
             raise HTTPException(409, "You already belong to this project.")
         return link(s, None if access.browser else access.token, room, body.display, "member")
+
+
+@router.post("/{room}/rename")
+def rename_project(room: str, body: Rename, access: Auth):
+    """Change only the shared label, keeping the workspace ID and all links intact."""
+    with access.session(write=True) as s:
+        entries = directory(s)
+        entry = next((p for p in entries if p["room"] == room), None)
+        if not entry:
+            raise HTTPException(404, "Project not found")
+        if entry["role"] != "owner":
+            raise HTTPException(403, "Only the workspace owner can do that")
+        if entry["name"] != body.name:
+            if body.previous is not None and body.previous != entry["name"]:
+                raise HTTPException(409, "The workspace name changed. Reopen the rename dialog.")
+            check_name(entries, body.name, exclude=room)
+            s.db.execute("UPDATE rooms SET name=? WHERE id=?", (body.name, room))
+        return {"room": room, "name": body.name}
 
 
 @router.post("/{room}/leave")

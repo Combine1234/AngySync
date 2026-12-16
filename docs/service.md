@@ -46,7 +46,9 @@ Select the project name at the top of the sidebar. The list opens directly below
 
 Choose **English**, **简体中文**, **ไทย** or **日本語** on the sign-in page or at the bottom of the sidebar. The dashboard starts with your browser language when supported and remembers your selection on this device. Team messages, file names and project names stay as written.
 
-<p align="center"><a href="images/project-list.png"><img src="images/project-list.png" width="264" alt="Orbit Assets stays at the top. Studio Orbit appears directly below it." /></a></p>
+**Rename a workspace** by opening it, selecting its name at the top of the sidebar, then choosing **Rename workspace**. Enter the new name and select **Save name**. On mobile, open the menu first. Only the owner can rename it. Everyone sees the new name, and invitations, files, agents and work history stay connected.
+
+<p align="center"><a href="images/project-list.png"><img src="images/project-list.png" width="213" alt="Rename workspace in the project list" /></a> <a href="images/rename-workspace.png"><img src="images/rename-workspace.png" width="452" alt="Enter a new workspace name and select Save name" /></a></p>
 
 | Start an empty project | Add an existing project |
 | --- | --- |

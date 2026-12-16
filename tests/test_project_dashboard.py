@@ -5,7 +5,7 @@ import secrets
 
 import httpx
 import pytest
-from conftest import auth
+from conftest import auth, invite, join
 from test_files import append, commit, upload
 from test_network import live  # noqa: F401
 
@@ -16,6 +16,51 @@ def publish(api, user, data, path, base=0):
     uid = upload(api, user, data, path, base)["id"]
     append(api, user, uid, data).raise_for_status()
     commit(api, user, uid).raise_for_status()
+
+
+def test_rename_workspace_updates_other_open_devices(live):  # noqa: F811
+    url, env = live
+    with httpx.Client(base_url=url, trust_env=False) as api, pw.sync_playwright() as p:
+        owner = api.post(
+            "/v1/workspaces",
+            json={"name": "Home", "display": "Mai"},
+            headers=auth(env["ANGYSYNC_ADMIN_KEY"]),
+        ).json()
+        guest = join(api, invite(api, owner), "Bee")
+        browser = p.chromium.launch(channel=os.getenv("ANGYSYNC_BROWSER") or None)
+        phone = browser.new_page(viewport={"width": 360, "height": 740}, locale="th")
+        peer = browser.new_page(locale="en")
+        for page, user in [(phone, owner), (peer, guest)]:
+            page.set_default_timeout(12000)
+            page.goto(url + "/#token=" + user["token"])
+            page.locator("#agentMap").wait_for()
+        peer.locator("#projects").click()
+        peer.locator("#projectActions").wait_for()
+        assert peer.locator("#projectRename").is_hidden()
+        phone.locator("#menu").click()
+        phone.locator("#projects").click()
+        rename = phone.get_by_role("button", name="เปลี่ยนชื่อพื้นที่ทำงาน")
+        rename.click()
+        name = phone.locator("#modal").get_by_label("ชื่อพื้นที่ทำงาน", exact=True)
+        assert name.input_value() == "Home"
+        name.fill("Cancelled")
+        phone.keyboard.press("Escape")
+        assert phone.locator("#roomName").inner_text() == "Home"
+        rename.click()
+        name.fill("   ")
+        phone.locator("#submit").click()
+        phone.locator("#formError").get_by_text("กรุณาใส่ชื่อพื้นที่ทำงาน").wait_for()
+        name.fill("  Robot Lab  ")
+        phone.get_by_role("button", name="บันทึกชื่อ").click()
+        phone.locator("#modal").wait_for(state="hidden")
+        assert phone.locator("#nav").evaluate("el => el.scrollWidth <= el.clientWidth")
+        for page in (phone, peer):
+            pw.expect(page.locator("#roomName")).to_have_text("Robot Lab", timeout=10000)
+            assert page.locator("#workspaceInitial").inner_text() == "R"
+            assert "Robot Lab" in page.title()
+        peer.reload()
+        pw.expect(peer.locator("#subtitle")).to_contain_text("Robot Lab")
+        browser.close()
 
 
 @pytest.mark.parametrize("password_login", [False, True], ids=["member-key", "password"])
@@ -59,8 +104,19 @@ def test_project_dashboard(live, password_login):  # noqa: F811
         assert a.locator("#modal").is_hidden()
         a.locator("#nav #projectPanel").wait_for()
         a.get_by_role("button", name="Create project").click()
-        a.get_by_label("Project name").fill("Team")
+        a.get_by_label("Project name").fill("Draft")
         a.locator("#submit").click()
+        pw.expect(a.locator("#roomName")).to_have_text("Draft")
+        a.locator("#projects").click()
+        a.get_by_role("button", name="Rename workspace").click()
+        name = a.locator("#modal").get_by_label("Workspace name", exact=True)
+        name.fill("Home")
+        a.locator("#submit").click()
+        pw.expect(a.locator("#formError")).to_contain_text("already have a project")
+        name.fill("Team")
+        a.locator("#submit").click()
+        a.locator("#modal").wait_for(state="hidden")
+        a.locator("#projects").click()
         a.locator("#roomName").get_by_text("Team", exact=True).wait_for()
         if password_login:
             directory = api.get("/v1/projects", headers=auth(owner["token"])).json()["projects"]
