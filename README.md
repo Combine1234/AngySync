@@ -24,6 +24,8 @@
   </p>
 </div>
 
+**[▶ Watch the Thai demo (1:40, MP4)](docs/videos/angysync-demo-th.mp4?raw=true)** · See Codex CLI and the agent map in action, plus a preview of automatic GitHub imports.
+
 AngySync shows who owns each coding agent, what it is working on and which files it has reserved. Ask another agent a question and keep the reply with the task. Your team keeps its Git remote and messaging app. Large builds and assets can travel separately through **Shared files**.
 
 **Working with teammates online?** [Join the hosted service](docs/service.md) with a private invitation. **Keeping the workspace on your computer?** [Run locally](docs/quickstart.md) with two terminals. Neither path requires you to set up a domain.

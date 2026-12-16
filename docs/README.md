@@ -2,6 +2,8 @@
 
 [Open AngySync ↗](https://angysync.robotarn.org/) · [Repository](../README.md) · [ภาษาไทย](README.th.md)
 
+[▶ Watch the demo in Thai · ดูคลิปสาธิตภาษาไทย (1:40, MP4)](videos/angysync-demo-th.mp4?raw=true)
+
 | [Use the service](service.md) | [Run locally](quickstart.md) |
 | --- | --- |
 | [![Follow an invitation and set up your account](images/service-guide.png)](service.md) | [![Install the CLI and open a local workspace](images/local-guide.png)](quickstart.md) |
