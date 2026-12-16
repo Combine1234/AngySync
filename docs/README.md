@@ -2,7 +2,7 @@
 
 [Open AngySync ↗](https://angysync.robotarn.org/) · [Repository](../README.md) · [ภาษาไทย](README.th.md)
 
-[▶ Watch the demo in Thai · ดูคลิปสาธิตภาษาไทย (1:40, MP4)](videos/angysync-demo-th.mp4?raw=true)
+[▶ Watch the full demo in Thai · ดูคลิปเต็มพร้อมเสียง (1:40)](https://cdn.jsdelivr.net/gh/Combine1234/AngySync@570b72e8085588055c9e960f8a1004d917318596/docs/videos/angysync-demo-th.mp4)
 
 | [Use the service](service.md) | [Run locally](quickstart.md) |
 | --- | --- |

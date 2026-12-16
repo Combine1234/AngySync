@@ -1,6 +1,9 @@
 <div align="center">
-  <a href="https://angysync.robotarn.org/">
-    <img src="docs/images/angysync.png" width="100%" alt="AngySync — open the team workspace" />
+  <a href="https://cdn.jsdelivr.net/gh/Combine1234/AngySync@570b72e8085588055c9e960f8a1004d917318596/docs/videos/angysync-demo-th.mp4">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/angysync.png" />
+      <img src="docs/videos/angysync-preview.webp" width="100%" alt="Play the AngySync demo in Thai (1:40)" />
+    </picture>
   </a>
 
   <h1>AngySync</h1>
@@ -24,7 +27,7 @@
   </p>
 </div>
 
-**[▶ Watch the Thai demo (1:40, MP4)](docs/videos/angysync-demo-th.mp4?raw=true)** · See Codex CLI and the agent map in action, plus a preview of automatic GitHub imports.
+**[▶ Watch the full demo in Thai (1:40)](https://cdn.jsdelivr.net/gh/Combine1234/AngySync@570b72e8085588055c9e960f8a1004d917318596/docs/videos/angysync-demo-th.mp4)** · See Codex CLI and the agent map in action, plus a preview of automatic GitHub imports.
 
 AngySync shows who owns each coding agent, what it is working on and which files it has reserved. Ask another agent a question and keep the reply with the task. Your team keeps its Git remote and messaging app. Large builds and assets can travel separately through **Shared files**.
 

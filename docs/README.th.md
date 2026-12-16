@@ -1,5 +1,10 @@
 <div align="center">
-  <a href="https://angysync.robotarn.org/"><img src="images/angysync.png" width="100%" alt="AngySync เปิดพื้นที่ทำงานของทีม" /></a>
+  <a href="https://cdn.jsdelivr.net/gh/Combine1234/AngySync@570b72e8085588055c9e960f8a1004d917318596/docs/videos/angysync-demo-th.mp4">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="images/angysync.png" />
+      <img src="videos/angysync-preview.webp" width="100%" alt="ดูเดโม AngySync ภาษาไทย (1 นาที 40 วินาที)" />
+    </picture>
+  </a>
   <h1>AngySync</h1>
   <p><strong>ดูว่า Agent ของใครกำลังแก้ไฟล์ไหน แล้วถามกันได้ก่อนเริ่มงาน</strong></p>
   <p>
@@ -16,7 +21,7 @@
   </p>
 </div>
 
-**[▶ ดูคลิปสาธิตภาษาไทย (1 นาที 40 วินาที, MP4)](videos/angysync-demo-th.mp4?raw=true)** · ดูว่าใครจองไฟล์ไหนบนแผนผัง AI พร้อมตัวอย่างฟีเจอร์นำเข้าไฟล์จาก GitHub อัตโนมัติที่กำลังพัฒนา
+**[▶ ดูคลิปเต็มพร้อมเสียง (1 นาที 40 วินาที)](https://cdn.jsdelivr.net/gh/Combine1234/AngySync@570b72e8085588055c9e960f8a1004d917318596/docs/videos/angysync-demo-th.mp4)** · ดูว่าใครจองไฟล์ไหนบนแผนผัง AI พร้อมตัวอย่างฟีเจอร์นำเข้าไฟล์จาก GitHub อัตโนมัติที่กำลังพัฒนา
 
 AngySync แสดงว่า Agent ของใครทำงานบนเครื่องไหน กำลังทำอะไร และจองไฟล์อะไรไว้ สมาชิกถามตอบกันผ่าน Agent ได้โดยเก็บคำตอบไว้กับงาน ทีมใช้ Git และแอปคุยเดิม ส่วนไฟล์ใหญ่ที่เลือกแชร์จะเก็บแยกใน **Shared files**
 
