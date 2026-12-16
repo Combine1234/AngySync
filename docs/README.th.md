@@ -13,6 +13,7 @@
     <a href="service.th.md#google">เชื่อมบัญชี Google</a> ·
     <a href="local.th.md">รันในเครื่อง</a> ·
     <a href="../README.md">English</a> ·
+    <a href="https://angysync.robotarn.org/th/mcp/">วิธีเชื่อม MCP และใช้ Skill</a> ·
     <a href="connect-agents.md">เชื่อม Agent</a> ·
     <a href="studio.th.md">Flow และ Studio</a> ·
     <a href="https://angysync.robotarn.org/sponsor/?lang=th">ติดต่อทีม</a> ·

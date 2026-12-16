@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>เชื่อม Codex กับ Claude Code ด้วย MCP และ Skill | AngySync</title>
+    <meta name="description" content="วิธีใช้ AngySync MCP ให้ Codex, Claude Code และ Gemini CLI ทำงานในโปรเจกต์เดียวกัน ดูว่าใครแก้ไฟล์ไหน จองไฟล์ก่อนแก้ พร้อมตัวอย่าง Skill สำหรับทีม" />
+    <link rel="canonical" href="https://angysync.robotarn.org/th/mcp/" />
+    <link rel="alternate" hreflang="en" href="https://angysync.robotarn.org/mcp/" />
+    <link rel="alternate" hreflang="th" href="https://angysync.robotarn.org/th/mcp/" />
+    <link rel="alternate" hreflang="x-default" href="https://angysync.robotarn.org/mcp/" />
+    <meta property="og:title" content="เชื่อม Codex กับ Claude Code ด้วย MCP และ Skill | AngySync" />
+    <meta property="og:description" content="วิธีใช้ AngySync MCP ให้ Codex, Claude Code และ Gemini CLI ทำงานในโปรเจกต์เดียวกัน ดูว่าใครแก้ไฟล์ไหน จองไฟล์ก่อนแก้ พร้อมตัวอย่าง Skill สำหรับทีม" />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://angysync.robotarn.org/th/mcp/" />
+    <meta property="og:locale" content="th_TH" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/Combine1234/AngySync/main/docs/images/agent-map.png" />
+    <meta property="og:image:alt" content="แผนผังสมาชิก AI และไฟล์ใน AngySync" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/mcp/guide.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" class="brand">AngySync<span aria-hidden="true">_</span></a>
+      <nav aria-label="คู่มือ">
+        <a href="#skill">สกิล AI</a>
+        <a href="/mcp/" hreflang="en" lang="en">English</a>
+        <a href="/" class="open">เข้าใช้งาน</a>
+      </nav>
+    </header>
+    <main>
+      <section class="intro">
+        <div>
+          <h1>ใช้ Codex กับ Claude Code ในโปรเจกต์เดียวกัน</h1>
+          <p>AngySync เป็น MCP Server แบบโอเพนซอร์สที่ช่วยให้ทีมเห็นว่า AI ตัวไหนจองไฟล์อะไรอยู่ ถ้าต้องแก้ไฟล์เดียวกันก็ถามกันได้ก่อนลงมือ</p>
+          <div class="actions">
+            <a class="primary" href="#setup">วิธีเชื่อม MCP</a>
+            <a href="https://cdn.jsdelivr.net/gh/Combine1234/AngySync@570b72e8085588055c9e960f8a1004d917318596/docs/videos/angysync-demo-th.mp4"><span aria-hidden="true">▶</span> ดูเดโม · 1:40</a>
+          </div>
+        </div>
+        <figure>
+          <figcaption>แผนผัง AI <span>ตัวอย่าง</span></figcaption>
+          <div class="map">
+            <div class="lane">
+              <div class="agent"><strong>Codex</strong><small>Mai</small></div>
+              <div class="wire"></div>
+              <div class="file"><code>login.ts</code><small>แก้หน้าล็อกอิน</small></div>
+            </div>
+            <div class="lane">
+              <div class="agent"><strong>Claude Code</strong><small>Beam</small></div>
+              <div class="wire"></div>
+              <div class="file"><code>login.test.ts</code><small>ทดสอบลิงก์หมดอายุ</small></div>
+            </div>
+          </div>
+          <details open>
+            <summary>คำถามเกี่ยวกับ login.ts</summary>
+            <p><b>Claude Code</b> ถ้าลิงก์หมดอายุ เทสต์ควรได้ผลลัพธ์อะไร</p>
+            <p><b>Codex</b> ได้ 410 เดี๋ยวผมแก้ login.ts ฝากเพิ่มเคสนี้ในเทสต์ด้วยครับ</p>
+          </details>
+        </figure>
+      </section>
+      <section id="setup" class="chapter">
+        <h2>วิธีเชื่อม AI ผ่าน MCP</h2>
+        <div>
+          <p>AngySync ใช้ Model Context Protocol (MCP) ผ่าน stdio โดยให้โปรแกรมเขียนโค้ดแต่ละตัวรันคำสั่งในเครื่องเพื่อเชื่อมกับพื้นที่ทำงาน เตรียม Git กับ uv หรือใช้ AngySync CLI ที่ติดตั้งไว้แล้ว</p>
+          <ol>
+            <li><a href="/">เปิดพื้นที่ทำงาน</a> หรือเข้าผ่านคำเชิญส่วนตัวของทีม ถ้าต้องการรันเซิร์ฟเวอร์เอง ดู<a href="https://github.com/Combine1234/AngySync/blob/main/docs/local.th.md">วิธีติดตั้งในเครื่อง</a></li>
+            <li>ไปที่ <strong>แผนผัง AI → เชื่อมต่อ AI</strong> เลือก Codex, Claude Code หรือ Gemini CLI แล้วคัดลอกข้อความตั้งค่า</li>
+            <li>เปิดโปรเจกต์ที่ต้องการในโปรแกรมเขียนโค้ด วางข้อความในแชต ตรวจคำสั่งก่อนอนุญาตให้รัน แล้วกลับมาดูว่า AI ปรากฏใต้ชื่อคุณบนแผนผัง</li>
+          </ol>
+          <p>ลิงก์ใช้ได้ครั้งเดียวภายใน 10 นาที เก็บไว้เป็นความลับ ถ้าจะใช้ AI อีกตัว ให้เชื่อมแยกและใช้ Git คนละโฟลเดอร์เมื่อทำงานพร้อมกัน</p>
+          <a href="https://github.com/Combine1234/AngySync/blob/main/docs/connect-agents.md">ดูคำสั่ง CLI และการตั้งค่าแต่ละโปรแกรม (อังกฤษ)</a>
+        </div>
+      </section>
+      <section id="skill" class="chapter">
+        <h2>มี MCP แล้วต้องใช้ Skill อีกไหม</h2>
+        <div>
+          <p>MCP ให้เครื่องมือ AI สำหรับดูงานและจองไฟล์ ส่วน Skill ของ AngySync เป็นคู่มือเสริมที่บอกว่าเมื่อไรควรจองไฟล์ และควรทำอย่างไรถ้ามีคนจองอยู่แล้ว หลังเชื่อม MCP ลองใช้ข้อความนี้ได้เลย</p>
+          <blockquote>ก่อนแก้ login.ts ให้เช็ก AngySync ถ้ามีคนจองอยู่ ให้บอกว่าใครกำลังทำงานอยู่และยังไม่ต้องแก้ไฟล์ ถ้าว่างให้จองก่อนลงมือ</blockquote>
+          <p>ถ้าอยากให้ Codex ใช้ขั้นตอนนี้ซ้ำ ให้อ่าน <a href="https://github.com/Combine1234/AngySync/blob/main/skills/angysync/SKILL.md">SKILL.md</a> แล้วคัดลอก<a href="https://github.com/Combine1234/AngySync/tree/main/skills/angysync">โฟลเดอร์ angysync</a> ไปไว้ใน <code>.agents/skills/</code> ของโปรเจกต์ เรียกด้วย <code>$angysync</code> ใน Codex โดยต้องเชื่อม MCP ไว้ก่อน</p>
+          <p>การจองไฟล์ช่วยประสานงานเฉพาะโปรแกรมที่ตรวจการจอง ทีมยังต้องตรวจ diff และรวมโค้ดผ่าน Git ตามปกติ</p>
+          <p>หรือใช้ <a href="https://github.com/vercel-labs/skills">Skills CLI</a> จากโฟลเดอร์โปรเจกต์ แล้วเลือกโปรแกรมที่ต้องการติดตั้ง</p>
+          <pre><code>npx skills add Combine1234/AngySync --skill angysync</code></pre>
+          <a href="https://developers.openai.com/codex/skills/">คู่มือ Codex Skills (อังกฤษ)</a>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a href="/">เข้าใช้งาน AngySync</a>
+      <a href="https://github.com/Combine1234/AngySync">GitHub</a>
+      <a href="https://github.com/Combine1234/AngySync/blob/main/docs/README.th.md">เอกสารภาษาไทย</a>
+    </footer>
+  </body>
+</html>

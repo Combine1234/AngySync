@@ -4,10 +4,15 @@ import { studioMessages } from "./studio-messages.js";
 export const messages = {
   ...studioMessages,
   Language: ["语言", "ภาษา", "言語"],
-  "AngySync · Workspace": [
-    "AngySync · 工作区",
-    "AngySync · พื้นที่ทำงาน",
-    "AngySync · ワークスペース",
+  "AngySync · MCP workspace for coding agents": [
+    "AngySync · 编程智能体的 MCP 工作区",
+    "AngySync · พื้นที่ทำงานสำหรับ AI เขียนโค้ดผ่าน MCP",
+    "AngySync · コーディングエージェントの MCP ワークスペース",
+  ],
+  "MCP setup and agent skill guide ↗": [
+    "MCP 设置与智能体技能指南 ↗",
+    "วิธีเชื่อม MCP และใช้ Skill กับ AI ↗",
+    "MCP の設定とエージェントスキルの使い方 ↗",
   ],
   "Workspace connection": ["连接工作区", "เชื่อมต่อพื้นที่ทำงาน", "ワークスペースへの接続"],
   "Connection method": ["连接方式", "วิธีเชื่อมต่อ", "接続方法"],

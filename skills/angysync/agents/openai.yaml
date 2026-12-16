@@ -1,0 +1,4 @@
+interface:
+  display_name: "AngySync"
+  short_description: "Coordinate coding agents and reserve files over MCP"
+  default_prompt: "Use $angysync to check who is editing my target files and coordinate the change."

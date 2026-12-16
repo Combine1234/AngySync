@@ -18,6 +18,7 @@
     <a href="https://angysync.robotarn.org/"><strong>Open AngySync ↗</strong></a> ·
     <a href="docs/service.md">Use the service</a> ·
     <a href="docs/quickstart.md">Run locally</a> ·
+    <a href="https://angysync.robotarn.org/mcp/">MCP setup and agent skill</a> ·
     <a href="docs/README.md">Documentation</a> ·
     <a href="docs/studio.md">Flow &amp; Studio</a> ·
     <a href="docs/api.md">API</a> ·

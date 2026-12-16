@@ -33,7 +33,9 @@ for (const node of document.querySelectorAll("[aria-label], [title], [placeholde
 const selectors = document.querySelectorAll(".locale-select");
 function applyLanguage() {
   document.documentElement.lang = locale;
-  document.title = t("AngySync · Workspace");
+  document.title = t("AngySync · MCP workspace for coding agents");
+  const guide = document.getElementById("mcpGuide");
+  if (guide) guide.href = locale === "th" ? "/th/mcp/" : "/mcp/";
   for (const update of staticLabels) update();
   for (const select of selectors) select.value = locale;
 }
