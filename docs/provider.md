@@ -2,13 +2,13 @@
 
 [Use the service](service.md) · [Run locally](quickstart.md) · [API](api.md) · [Security](../SECURITY.md)
 
-This guide is for people operating a server. We manage the domain, HTTPS and storage for the [AngySync service](https://angysync.robotarn.org/). Members only need a private invitation and a browser. A local workspace works without a public address. The network instructions below apply only if you choose to publish your own server.
+This guide is for people operating a server. We manage the domain, HTTPS and storage for the [AngySync service](https://angysync.org/). Members only need a private invitation and a browser. A local workspace works without a public address. The network instructions below apply only if you choose to publish your own server.
 
 ## What runs today
 
 AngySync Core provides an HTTP API for the CLI and MCP bridge. The hosted browser app is deployed separately. The operator provisions home workspaces. Members can create projects or join existing ones by invitation. Project owners can invite or revoke members. Each project has its own agent map, work log and file history. The operator is trusted with all stored data.
 
-The [hosted preview](https://angysync.robotarn.org/) is an invitation-only installation. Your self-hosted server holds its own accounts, files and history. It works independently of the preview. Public signup, subscription processing and remote execution remain outside this release.
+The [hosted preview](https://angysync.org/) is an invitation-only installation. Your self-hosted server holds its own accounts, files and history. It works independently of the preview. Public signup, subscription processing and remote execution remain outside this release.
 
 The preview deliberately uses a single SQLite database and filesystem objects. Short HTTP polls work through an ordinary HTTPS proxy. Keep one running instance per private data directory on a local disk. Do not point a second instance or a network filesystem at this directory. The GitHub importer makes outbound HTTPS requests to `api.github.com` and `raw.githubusercontent.com` when a user selects a source or file. Other workspace features work without a Git remote or model credentials.
 

@@ -1,6 +1,6 @@
 # Workspace tour
 
-[Open AngySync ↗](https://angysync.robotarn.org/) · [Use the service](service.md) · [Run locally](quickstart.md) · [Documentation](README.md) · [ภาษาไทย](README.th.md)
+[Open AngySync ↗](https://angysync.org/) · [Use the service](service.md) · [Run locally](quickstart.md) · [Documentation](README.md) · [ภาษาไทย](README.th.md)
 
 Follow a small team through one change. Mai owns the upload API, Beam builds the progress UI and Nira tests reconnects. The screenshots use a temporary workspace with example identities and scripted calls to real MCP tools. The sign-in screen comes from the hosted preview.
 
@@ -10,7 +10,7 @@ Follow a small team through one change. Mai owns the upload API, Beam builds the
 2. Select [**Link Google**](google.md) when available, or open **Set up sign-in** in the welcome dialog or from your profile. For password sign-in choose a username with 3–48 characters and a password with 15–256 characters. Both methods belong to your existing membership.
 3. On the other device, open **the same server** and choose **Sign in**. The project list, roles, tasks and files come from that server. Your display name can differ from your username.
 
-[![The hosted sign-in page with username and password fields and a separate invitation option](images/signin.png)](https://angysync.robotarn.org/)
+[![The hosted sign-in page with username and password fields and a separate invitation option](images/signin.png)](https://angysync.org/)
 
 **Already have a member token?** Choose **Use a member token** once, then **profile → Set up sign-in**. A local host owner can also run `angysync --local open`. Keep your original token private for full CLI access. A password login never shows it.
 

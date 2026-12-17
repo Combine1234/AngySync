@@ -8,17 +8,17 @@
   <h1>AngySync</h1>
   <p><strong>ดูว่า Agent ของใครกำลังแก้ไฟล์ไหน แล้วถามกันได้ก่อนเริ่มงาน</strong></p>
   <p>
-    <a href="https://angysync.robotarn.org/"><strong>เข้าใช้งาน AngySync ↗</strong></a> ·
+    <a href="https://angysync.org/"><strong>เข้าใช้งาน AngySync ↗</strong></a> ·
     <a href="service.th.md">ใช้บริการ</a> ·
     <a href="continuity.th.md">ตั้งเป้าหมายและส่งต่องาน</a> ·
     <a href="service.th.md#google">เชื่อมบัญชี Google</a> ·
     <a href="local.th.md">รันในเครื่อง</a> ·
     <a href="../README.md">English</a> ·
-    <a href="https://angysync.robotarn.org/th/mcp/">วิธีเชื่อม MCP และใช้ Skill</a> ·
+    <a href="https://angysync.org/th/mcp/">วิธีเชื่อม MCP และใช้ Skill</a> ·
     <a href="connect-agents.md">เชื่อม Agent</a> ·
     <a href="studio.th.md">Flow และ Studio</a> ·
-    <a href="https://angysync.robotarn.org/sponsor/?lang=th">ติดต่อทีม</a> ·
-    <a href="https://angysync.robotarn.org/survey/?lang=th">แบบสำรวจ</a> ·
+    <a href="https://angysync.org/sponsor/?lang=th">ติดต่อทีม</a> ·
+    <a href="https://angysync.org/survey/?lang=th">แบบสำรวจ</a> ·
     <a href="api.md">API</a>
   </p>
 </div>
@@ -41,13 +41,13 @@ AngySync แสดงว่า Agent ของใครทำงานบนเ�
 | --- | --- |
 | [![เลือก Use a service สำหรับเข้าร่วมทีมผ่านเว็บ](images/service-guide.png)](service.th.md) | [![ตัวอย่างผลคำสั่ง map ในเทอร์มินัล](images/core-terminal.png)](local.th.md) |
 | เราดูแลเซิร์ฟเวอร์ โดเมน HTTPS และพื้นที่เก็บข้อมูล เปิดลิงก์เชิญในเบราว์เซอร์ได้เลย | ห้องและไฟล์อยู่บนเครื่องของคุณ ใช้เทอร์มินัลสองหน้าต่างเพื่อเปิดโฮสต์และดูงาน |
-| [เข้าสู่ระบบ ↗](https://angysync.robotarn.org/) · [คู่มือรับคำเชิญและตั้งบัญชี](service.th.md) | [ติดตั้งและเปิดห้อง](local.th.md) · [ลองสอง Agent](local.th.md#demo) |
+| [เข้าสู่ระบบ ↗](https://angysync.org/) · [คู่มือรับคำเชิญและตั้งบัญชี](service.th.md) | [ติดตั้งและเปิดห้อง](local.th.md) · [ลองสอง Agent](local.th.md#demo) |
 
 ### ใช้บริการผ่านเว็บ
 
-- **เริ่มใช้เอง** กด [ลงชื่อเข้าใช้ด้วย Google](https://angysync.robotarn.org/) เพื่อเปิดบัญชีและห้องส่วนตัว **My workspace** ได้ทันที ห้องแรกนี้นับรวมในโควต้า 3 พื้นที่
+- **เริ่มใช้เอง** กด [ลงชื่อเข้าใช้ด้วย Google](https://angysync.org/) เพื่อเปิดบัญชีและห้องส่วนตัว **My workspace** ได้ทันที ห้องแรกนี้นับรวมในโควต้า 3 พื้นที่
 - **เพิ่งได้รับลิงก์** เปิดคำเชิญเพื่อเข้าทีม ถ้ามีบัญชีแล้วให้กด **เข้าสู่ระบบโดยเก็บคำเชิญนี้ไว้** แล้วค่อยยืนยันเข้าร่วมโปรเจกต์
-- **มีบัญชีแล้ว** [เข้าสู่ระบบ](https://angysync.robotarn.org/) เลือก **Projects → Join project** เพื่อเพิ่มโปรเจกต์เข้าบัญชีเดิม หรือกด **Create project** เพื่อเป็นเจ้าของห้องใหม่
+- **มีบัญชีแล้ว** [เข้าสู่ระบบ](https://angysync.org/) เลือก **Projects → Join project** เพื่อเพิ่มโปรเจกต์เข้าบัญชีเดิม หรือกด **Create project** เพื่อเป็นเจ้าของห้องใหม่
 - **ชวนเพื่อน** เปิดโปรเจกต์ที่คุณเป็นเจ้าของแล้วกด **Invite → Copy invite link** ส่งให้เพื่อนทางส่วนตัวหนึ่งคน ลิงก์ใช้ได้ครั้งเดียวภายใน 1 ชั่วโมง [ดูภาพปุ่มเชิญ](images/invite.png)
 
 ### รันบนเครื่องตัวเอง
@@ -133,13 +133,13 @@ angysync --local workspace list
 
 ## ร่วมออกแบบบริการกับเรา
 
-ถ้าเพื่อนจะรับช่วงงาน คุณอยากให้เขาเปิดโฟลเดอร์กลางแล้วทำต่อจากจุดที่คุณบันทึกไว้ได้เลยไหม หรืออยากส่งงานผ่าน Git ตามเดิม [ตอบแบบสำรวจ 4 ข้อ](https://angysync.robotarn.org/survey/?lang=th) ได้โดยไม่ต้องเข้าสู่ระบบหรืออัปโหลดไฟล์ [ดูวิธีเก็บคำตอบ](community.md)
+ถ้าเพื่อนจะรับช่วงงาน คุณอยากให้เขาเปิดโฟลเดอร์กลางแล้วทำต่อจากจุดที่คุณบันทึกไว้ได้เลยไหม หรืออยากส่งงานผ่าน Git ตามเดิม [ตอบแบบสำรวจ 4 ข้อ](https://angysync.org/survey/?lang=th) ได้โดยไม่ต้องเข้าสู่ระบบหรืออัปโหลดไฟล์ [ดูวิธีเก็บคำตอบ](community.md)
 
 <img src="images/robotarn.png" width="126" alt="RoboTarn" />
 
 พัฒนาโดยทีม **RoboTarn** · Thanawat Sukamporn และ Tanakorn suansan<br />
-[สนใจเป็นสปอนเซอร์](https://angysync.robotarn.org/sponsor/?lang=th) · [ชวนทีมทำโปรเจกต์](https://angysync.robotarn.org/sponsor/?lang=th&topic=project) · [thanawatsukamporn@gmail.com](mailto:thanawatsukamporn@gmail.com)
+[สนใจเป็นสปอนเซอร์](https://angysync.org/sponsor/?lang=th) · [ชวนทีมทำโปรเจกต์](https://angysync.org/sponsor/?lang=th&topic=project) · [thanawatsukamporn@gmail.com](mailto:thanawatsukamporn@gmail.com)
 
-แบบฟอร์มส่งเรื่องเข้ากล่องส่วนตัวของทีม ขณะนี้ยังไม่เปิดรับเงินบริจาค
+แบบฟอร์มส่งเรื่องเข้ากล่องส่วนตัวของทีม หลังใช้งาน Workspace สามารถ[ให้ทิปทีมครั้งเดียวหรือดูประวัติ](https://angysync.org/donate/?lang=th) ได้ตามสมัครใจ การให้ทิปไม่มีผลต่อแพ็กเกจ
 
 [คู่มือผู้ดูแลเซิร์ฟเวอร์](provider.md) · [โครงสร้างระบบ](architecture.md) · [ร่วมพัฒนา](../CONTRIBUTING.md) · [ประวัติการเปลี่ยนแปลง](../CHANGELOG.md) · [Apache 2.0](../LICENSE)

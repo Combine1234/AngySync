@@ -23,52 +23,67 @@ _UNAVAILABLE = "Google sign-in is temporarily unavailable. Try again later."
 _INVALID = "Google could not verify your sign-in. Please try again."
 
 
+def _valid_origin(value: str, *, local: bool) -> bool:
+    parsed = urlsplit(value)
+    return bool(
+        parsed.hostname
+        and re.fullmatch(r"[a-z0-9.:-]+", parsed.hostname)
+        and parsed.username is None
+        and parsed.password is None
+        and value == f"{parsed.scheme}://{parsed.netloc.lower()}"
+        and not parsed.netloc.endswith(":")
+        and (parsed.port is None or parsed.port > 0)
+        and (
+            parsed.scheme == "https"
+            or (
+                local
+                and parsed.scheme == "http"
+                and parsed.hostname in ("localhost", "127.0.0.1", "::1")
+            )
+        )
+    )
+
+
 @dataclass(frozen=True)
 class GoogleConfig:
     origin: str
     client_id: str
 
     @classmethod
-    def load(cls, root: Path):
+    def load(cls, root: Path, requested: str | None = None):
         # Read the small, private operator file on demand so enabling or disabling
         # the button never requires restarting an active collaboration session.
         try:
             with (root / "google.json").open(encoding="utf-8-sig") as stream:
                 data = json.loads(stream.read(4097))
-            if not isinstance(data, dict) or set(data) != {"origin", "client_id"}:
+            if not isinstance(data, dict) or set(data) - {"additional_origins"} != {
+                "origin",
+                "client_id",
+            }:
                 return None
             origin, client_id = data["origin"], data["client_id"]
-            if not isinstance(origin, str) or not isinstance(client_id, str):
+            aliases = data.get("additional_origins", [])
+            if not isinstance(aliases, list) or not isinstance(client_id, str):
                 return None
-            parsed = urlsplit(origin)
+            origins = [origin, *aliases]
             if not (
-                parsed.hostname
-                and parsed.username is None
-                and parsed.password is None
-                and origin == f"{parsed.scheme}://{parsed.netloc.lower()}"
-                and (parsed.port is None or parsed.port > 0)
-                and (
-                    parsed.scheme == "https"
-                    or (
-                        parsed.scheme == "http"
-                        and parsed.hostname in ("localhost", "127.0.0.1", "::1")
-                    )
-                )
+                all(isinstance(v, str) and _valid_origin(v, local=not aliases) for v in origins)
+                and len(set(origins)) == len(origins)
+                and (requested is None or requested in origins)
                 and _CLIENT.fullmatch(client_id)
                 and len(client_id) <= 256
             ):
                 return None
-            return cls(origin, client_id)
+            # The nonce and cookie stay bound to the requesting, approved origin.
+            return cls(requested or origin, client_id)
         except (OSError, ValueError, RecursionError):
             return None
 
 
 def configuration(request: Request) -> GoogleConfig | None:
-    config = GoogleConfig.load(request.app.state.store.root)
     scheme = "https" if session_cookie(request).startswith("__Host-") else "http"
-    if config and config.origin == f"{scheme}://{request.headers.get('host', '').lower()}":
-        return config
-    return None
+    origin = f"{scheme}://{request.headers.get('host', '').lower()}"
+    return GoogleConfig.load(request.app.state.store.root, origin)
 
 
 def _fetch_keys() -> tuple[dict, int]:

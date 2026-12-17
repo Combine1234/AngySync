@@ -15,16 +15,16 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-267759" alt="Apache License 2.0" /></a>
   </p>
   <p>
-    <a href="https://angysync.robotarn.org/"><strong>Open AngySync ↗</strong></a> ·
+    <a href="https://angysync.org/"><strong>Open AngySync ↗</strong></a> ·
     <a href="docs/service.md">Use the service</a> ·
     <a href="docs/quickstart.md">Run locally</a> ·
     <a href="docs/continuity.md">Hand off a draft</a> ·
-    <a href="https://angysync.robotarn.org/mcp/">MCP setup and agent skill</a> ·
+    <a href="https://angysync.org/mcp/">MCP setup and agent skill</a> ·
     <a href="docs/README.md">Documentation</a> ·
     <a href="docs/studio.md">Flow &amp; Studio</a> ·
     <a href="docs/api.md">API</a> ·
-    <a href="https://angysync.robotarn.org/survey/?lang=en">Survey</a> ·
-    <a href="https://angysync.robotarn.org/sponsor/?lang=en">Work with us</a> ·
+    <a href="https://angysync.org/survey/?lang=en">Survey</a> ·
+    <a href="https://angysync.org/sponsor/?lang=en">Work with us</a> ·
     <a href="docs/README.th.md"><strong>ภาษาไทย</strong></a>
   </p>
 </div>
@@ -53,13 +53,13 @@ AngySync shows who owns each coding agent, what it is working on and which files
 | --- | --- |
 | [![Setup guide with Use a service selected](docs/images/service-guide.png)](docs/service.md) | [![Local CLI showing a reservation and replies](docs/images/core-terminal.png)](docs/quickstart.md) |
 | The provider runs the host, stores shared data and manages HTTPS. Open your invitation in a browser. | Your computer stores the workspace. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git, then start a local host. |
-| [Sign in ↗](https://angysync.robotarn.org/) · [Join a project](docs/service.md#join-your-team) · [Invite someone](docs/service.md#invite-a-teammate) | [Keep your workspace](docs/quickstart.md#keep-the-room) · [Try two scripted agents](docs/quickstart.md#run-a-local-demo) |
+| [Sign in ↗](https://angysync.org/) · [Join a project](docs/service.md#join-your-team) · [Invite someone](docs/service.md#invite-a-teammate) | [Keep your workspace](docs/quickstart.md#keep-the-room) · [Try two scripted agents](docs/quickstart.md#run-a-local-demo) |
 
 The hosted preview includes **3 workspaces per account** (home, created and joined) with **2 GB each**. A self-hosted installation uses its own [storage policy](docs/provider.md#storage-policy).
 
 ### Use the service
 
-[Sign in with Google](https://angysync.robotarn.org/) to get a private **My workspace** on your first visit. Returning users open their existing projects. To keep work from an older account, sign in with your usual method first, then [link Google in your profile](docs/google.md). To join a teammate's workspace, open their invitation and confirm **Join project**.
+[Sign in with Google](https://angysync.org/) to get a private **My workspace** on your first visit. Returning users open their existing projects. To keep work from an older account, sign in with your usual method first, then [link Google in your profile](docs/google.md). To join a teammate's workspace, open their invitation and confirm **Join project**.
 
 ### Run locally
 
@@ -128,14 +128,14 @@ Start with the [architecture and source tree](docs/architecture.md), [contributi
 
 ## Help shape AngySync
 
-Studio lets teammates continue from a saved file. Would you also use a managed working folder for the entire project? [Take the four-question survey](https://angysync.robotarn.org/survey/?lang=en). No sign-in or project upload is required. [How the survey works](docs/community.md)
+Studio lets teammates continue from a saved file. Would you also use a managed working folder for the entire project? [Take the four-question survey](https://angysync.org/survey/?lang=en). No sign-in or project upload is required. [How the survey works](docs/community.md)
 
 <img src="docs/images/robotarn.png" width="126" alt="RoboTarn" />
 
 Built by **RoboTarn** · Thanawat Sukamporn and Tanakorn suansan<br />
-[Sponsor AngySync](https://angysync.robotarn.org/sponsor/?lang=en) · [Discuss a project](https://angysync.robotarn.org/sponsor/?lang=en&topic=project) · [thanawatsukamporn@gmail.com](mailto:thanawatsukamporn@gmail.com)
+[Sponsor AngySync](https://angysync.org/sponsor/?lang=en) · [Discuss a project](https://angysync.org/sponsor/?lang=en&topic=project) · [thanawatsukamporn@gmail.com](mailto:thanawatsukamporn@gmail.com)
 
-The form sends an inquiry to the team’s private inbox. Donations are currently closed.
+The form sends an inquiry to the team’s private inbox. After completing work in a hosted workspace, you can [leave a one-time tip](https://angysync.org/donate/?lang=en) or view your payment history. Tips are optional and do not affect your plan.
 
 ## License
 

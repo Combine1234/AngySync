@@ -5,7 +5,7 @@ description: Coordinate work through an existing AngySync MCP connection. Use wh
 
 # Coordinate work with AngySync
 
-Check `workspace_status` for the intended project, current jobs and reservations. If the bridge is missing, point the user to the [MCP setup guide](https://angysync.robotarn.org/mcp/). Never ask for a token or pairing link in public chat.
+Check `workspace_status` for the intended project, current jobs and reservations. If the bridge is missing, point the user to the [MCP setup guide](https://angysync.org/mcp/). Never ask for a token or pairing link in public chat.
 
 For a status request, summarize the relevant work and stop. A status check does not require creating a job or reserving files.
 

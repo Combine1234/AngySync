@@ -1,6 +1,6 @@
 # AngySync documentation
 
-[Open AngySync ↗](https://angysync.robotarn.org/) · [Repository](../README.md) · [ภาษาไทย](README.th.md)
+[Open AngySync ↗](https://angysync.org/) · [Repository](../README.md) · [ภาษาไทย](README.th.md)
 
 [▶ Watch the full demo in Thai · ดูคลิปเต็มพร้อมเสียง (1:40)](https://cdn.jsdelivr.net/gh/Combine1234/AngySync@570b72e8085588055c9e960f8a1004d917318596/docs/videos/angysync-demo-th.mp4)
 
@@ -40,8 +40,8 @@ Keep passwords, member tokens and operator keys private. For a guided example, [
 
 ## Project direction
 
-[Sponsor AngySync or discuss a project](https://angysync.robotarn.org/sponsor/?lang=en) · [ติดต่อทีม RoboTarn](https://angysync.robotarn.org/sponsor/?lang=th)
+[Sponsor AngySync or discuss a project](https://angysync.org/sponsor/?lang=en) · [ติดต่อทีม RoboTarn](https://angysync.org/sponsor/?lang=th)
 
-[Tell RoboTarn how your team wants to hand off work](https://angysync.robotarn.org/survey/?lang=en) · [ตอบแบบสำรวจภาษาไทย](https://angysync.robotarn.org/survey/?lang=th) · [Contact, data collection and survey results](community.md)
+[Tell RoboTarn how your team wants to hand off work](https://angysync.org/survey/?lang=en) · [ตอบแบบสำรวจภาษาไทย](https://angysync.org/survey/?lang=th) · [Contact, data collection and survey results](community.md)
 
 The [provider plan](provider.md#product-path-for-a-managed-service) distinguishes the current self-hosted release from proposals. [Earlier design notes](superpowers/specs/2026-12-15-angysync-self-host-first.md) are available for historical context.

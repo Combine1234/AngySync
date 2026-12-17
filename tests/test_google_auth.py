@@ -167,6 +167,35 @@ def test_signup_rolls_back_when_session_cannot_start(api, browser, issuer, monke
     assert sign_in(browser, issuer).json()["created"]
 
 
+def test_origin_migration_keeps_memberships_and_isolates_browser_challenges(api, issuer):
+    root = api.app.state.store.root
+    primary = "https://new.test"
+    path = configure(root, primary)
+    (root / "google-signup.enabled").touch()
+    config = dict(origin=primary, client_id=CLIENT, additional_origins=[WEB["Origin"]])
+    path.write_text(json.dumps(config), encoding="utf8")
+    with (
+        device(api) as old,
+        TestClient(api.app, base_url=primary, headers={**WEB, "Origin": primary}) as new,
+    ):
+        assert old.get(GOOGLE).json()["enabled"] and new.get(GOOGLE).json()["enabled"]
+        assert not api.get(GOOGLE).json()["enabled"]
+        assert new.post(GOOGLE + "/start", headers=WEB).status_code == 403
+        proof = challenge(old, issuer)
+        cookie = "__Host-angysync-google"
+        new.cookies.set(cookie, old.cookies.get(cookie), domain="new.test")
+        assert new.post(GOOGLE + "/login", json=proof).status_code == 403
+        first = old.post(GOOGLE + "/login", json=proof).raise_for_status().json()
+        assert new.get("/v1/auth/session").status_code == 401
+        assert sign_in(new, issuer).raise_for_status().json()["member"] == first["member"]
+        configure(root, primary)
+        assert new.get(GOOGLE).json()["enabled"] and not old.get(GOOGLE).json()["enabled"]
+        for bad in (WEB["Origin"], [None], ["https://*.test"], ["http://localhost"], [primary]):
+            config["additional_origins"] = bad
+            path.write_text(json.dumps(config), encoding="utf8")
+            assert not new.get(GOOGLE).json()["enabled"]
+
+
 def test_disabled_by_default_dynamic_config_and_origin(api, team):
     with device(api) as client:
         root = api.app.state.store.root

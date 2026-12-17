@@ -53,9 +53,11 @@ This section is for an operator integrating a separate browser client with the [
 }
 ```
 
-4. Save only these two fields. Keep the file writable only by the operator. By default, Google sign-in works for linked members only. Check `GET /v1/auth/google` on your configured origin for `{"enabled":true,"invite_only":true}`.
+4. Save these two fields. Keep the file writable only by the operator. By default, Google sign-in works for linked members only. Check `GET /v1/auth/google` on your configured origin for `{"enabled":true,"invite_only":true}`.
 5. To allow anyone who can authenticate with your configured Google client to start a private workspace, create an empty `google-signup.enabled` file beside `google.json`. The status changes to `{"enabled":true,"invite_only":false}`. Removing that file stops new registrations while linked accounts keep working. Refresh the page after changes. No restart is needed. Set storage limits and monitor free space before opening registration.
-6. For local development, register the corresponding loopback origin with Google, for example `http://localhost:8844`. Use that exact address in the configuration and browser. One deployment accepts one configured origin at a time. Remove `google.json` to stop new Google sign-ins. Before disabling Google, help Google-only members add a password from their profile.
+6. For local development, register the corresponding loopback origin with Google, for example `http://localhost:8844`. Use that exact address in the configuration and browser. Remove `google.json` to stop new Google sign-ins. Before disabling Google, help Google-only members add a password from their profile.
+
+When moving domains, add both exact HTTPS origins to the same Google Web client. Set `origin` to the new address and optionally add `"additional_origins": ["https://old.example.org"]` to the same JSON object during the transition. Each address must be unique, with no path or wildcard. Sign in again on the new domain. Accounts remain linked to the same Google identity, while browser cookies and single-use challenges remain specific to each origin. Remove the old entry when the transition is complete. Local HTTP development uses a single loopback origin.
 
 A reverse proxy must preserve the public `Host` and `Origin`, cookies and AngySync headers. It must allow Google Identity Services in the button frame. The server needs outbound HTTPS to Google's signing keys. The main workspace does not load the Google SDK. An unconfigured installation makes no Google requests.
 

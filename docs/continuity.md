@@ -2,7 +2,7 @@
 
 [Thai walkthrough](continuity.th.md) · [HTTP API](api.md) · [Local setup](quickstart.md)
 
-Use the [hosted workspace](https://angysync.robotarn.org/) for the browser dashboard, or [run Core yourself](quickstart.md) for the CLI, stdio MCP and HTTP API. Use the same revision for a self-hosted provider and both developers. Each teammate needs a separate membership and a one-time agent link. Check that `angysync agent --help` includes `brief`, `remember` and `sync`. With uvx, run `uvx --refresh --from git+https://github.com/Combine1234/AngySync.git angysync agent --help` once to refresh a cached installation.
+Use the [hosted workspace](https://angysync.org/) for the browser dashboard, or [run Core yourself](quickstart.md) for the CLI, stdio MCP and HTTP API. Use the same revision for a self-hosted provider and both developers. Each teammate needs a separate membership and a one-time agent link. Check that `angysync agent --help` includes `brief`, `remember` and `sync`. With uvx, run `uvx --refresh --from git+https://github.com/Combine1234/AngySync.git angysync agent --help` once to refresh a cached installation.
 
 Start with two test memberships and matching, clean Git checkouts. Pick files you can share with the entire workspace. An agent edits its local files. The provider keeps a verified draft until a member submits it to Studio. Your team chooses when to commit or push to Git.
 

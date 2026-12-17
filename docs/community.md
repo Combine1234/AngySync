@@ -1,19 +1,19 @@
 # Contact RoboTarn and take the workspace survey
 
-[Open AngySync](https://angysync.robotarn.org/) · [English survey](https://angysync.robotarn.org/survey/?lang=en) · [ตอบแบบสำรวจภาษาไทย](https://angysync.robotarn.org/survey/?lang=th) · [简体中文问卷](https://angysync.robotarn.org/survey/?lang=zh-CN) · [日本語のアンケート](https://angysync.robotarn.org/survey/?lang=ja) · [All guides](README.md)
+[Open AngySync](https://angysync.org/) · [English survey](https://angysync.org/survey/?lang=en) · [ตอบแบบสำรวจภาษาไทย](https://angysync.org/survey/?lang=th) · [简体中文问卷](https://angysync.org/survey/?lang=zh-CN) · [日本語のアンケート](https://angysync.org/survey/?lang=ja) · [All guides](README.md)
 
 **RoboTarn** · Thanawat Sukamporn and Tanakorn suansan<br />
-[Sponsor AngySync](https://angysync.robotarn.org/sponsor/?lang=en) · [Discuss a project](https://angysync.robotarn.org/sponsor/?lang=en&topic=project) · [Other inquiries](https://angysync.robotarn.org/sponsor/?lang=en&topic=other) · [Email the team](mailto:thanawatsukamporn@gmail.com)
+[Sponsor AngySync](https://angysync.org/sponsor/?lang=en) · [Discuss a project](https://angysync.org/sponsor/?lang=en&topic=project) · [Other inquiries](https://angysync.org/sponsor/?lang=en&topic=other) · [Email the team](mailto:thanawatsukamporn@gmail.com)
 
 ## Work with the team
 
-Choose a topic, enter your name, reply address and a short message, then review the consent box. Organization is optional. Save the reference shown after submission. The form sends your inquiry to a private team inbox. The team replies manually by email. You can also email [thanawatsukamporn@gmail.com](mailto:thanawatsukamporn@gmail.com) directly. Donations are closed. Never submit private keys, invitations or payment details.
+Choose a topic, enter your name, reply address and a short message, then review the consent box. Organization is optional. Save the reference shown after submission. The form sends your inquiry to a private team inbox. The team replies manually by email. You can also email [thanawatsukamporn@gmail.com](mailto:thanawatsukamporn@gmail.com) directly. For a one-time tip after using the service, use [Workspace tips](https://angysync.org/donate/?lang=en). Never submit private keys, invitations or payment details.
 
-| [Contact in English](https://angysync.robotarn.org/sponsor/?lang=en) | [ติดต่อเป็นภาษาไทย](https://angysync.robotarn.org/sponsor/?lang=th) |
+| [Contact in English](https://angysync.org/sponsor/?lang=en) | [ติดต่อเป็นภาษาไทย](https://angysync.org/sponsor/?lang=th) |
 | --- | --- |
 | [![Choose a topic and enter a reply address](images/sponsor.png)](images/sponsor.png) | [![แบบฟอร์มภาษาไทยสำหรับสปอนเซอร์และติดต่องาน](images/sponsor-th.png)](images/sponsor-th.png) |
 
-**สนใจเป็นสปอนเซอร์หรืออยากชวนทีมทำงาน** เลือก[สนับสนุน AngySync](https://angysync.robotarn.org/sponsor/?lang=th) หรือ[ติดต่อเรื่องโปรเจกต์](https://angysync.robotarn.org/sponsor/?lang=th&topic=project) กรอกข้อมูลและยืนยันความยินยอม เก็บเลขอ้างอิงไว้ติดตามเรื่อง ทีมจะตอบทางอีเมลที่คุณให้ไว้ แบบฟอร์มนี้ไม่รับชำระเงิน
+**สนใจเป็นสปอนเซอร์หรืออยากชวนทีมทำงาน** เลือก[สนับสนุน AngySync](https://angysync.org/sponsor/?lang=th) หรือ[ติดต่อเรื่องโปรเจกต์](https://angysync.org/sponsor/?lang=th&topic=project) กรอกข้อมูลและยืนยันความยินยอม เก็บเลขอ้างอิงไว้ติดตามเรื่อง ทีมจะตอบทางอีเมลที่คุณให้ไว้ แบบฟอร์มนี้ไม่รับชำระเงิน
 
 **ผู้ดูแลที่ได้รับสิทธิ์** เปิดโปรเจกต์ที่ตั้งค่าไว้ แล้วเลือกโปรไฟล์ → **ทีมและการติดต่อ → กล่องข้อความติดต่องาน** ข้อมูลผู้ติดต่อไม่เข้า Flow และไม่ปรากฏในผลสำรวจ
 
@@ -25,17 +25,17 @@ The designated owner opens **Profile → Team & contact → Partnership inbox** 
 
 แบบสำรวจมี 4 ข้อ คุณอยากฝากทั้งโปรเจกต์ไว้กับ RoboTarn ฝากเฉพาะไฟล์หรือประวัติงาน หรือเก็บทุกอย่างไว้กับทีมเอง อีก 3 ข้อถามถึงวิธีส่งต่องานให้เพื่อน พื้นที่ที่ต้องใช้ และฟีเจอร์ที่สำคัญกับทีมที่สุด
 
-[เปิดแบบสำรวจ](https://angysync.robotarn.org/survey/?lang=th) ได้โดยไม่ต้องเข้าสู่ระบบ ส่งต่อให้เพื่อนได้จาก **Team & contact → Copy survey link** หรือกด **คัดลอกลิงก์แบบสำรวจ** หลังตอบเสร็จ ลิงก์นี้ไม่ให้สิทธิ์เข้าห้อง เราเก็บยอดรวมแยกตามตัวเลือกและใช้รหัสสุ่มป้องกันการส่งซ้ำ แบบสำรวจไม่ขอชื่อ อีเมล หรือไฟล์ในโปรเจกต์
+[เปิดแบบสำรวจ](https://angysync.org/survey/?lang=th) ได้โดยไม่ต้องเข้าสู่ระบบ ส่งต่อให้เพื่อนได้จาก **Team & contact → Copy survey link** หรือกด **คัดลอกลิงก์แบบสำรวจ** หลังตอบเสร็จ ลิงก์นี้ไม่ให้สิทธิ์เข้าห้อง เราเก็บยอดรวมแยกตามตัวเลือกและใช้รหัสสุ่มป้องกันการส่งซ้ำ แบบสำรวจไม่ขอชื่อ อีเมล หรือไฟล์ในโปรเจกต์
 
 ตอนนี้คุณกับเพื่อนทำงานต่อจากเวอร์ชันที่เลือกบันทึกใน [Studio](studio.th.md) ได้ ส่วนการฝากทั้งโฟลเดอร์และสภาพแวดล้อมที่ใช้รันโปรเจกต์ยังอยู่ระหว่างสำรวจ
 
-<p align="center"><a href="https://angysync.robotarn.org/survey/?lang=th"><img src="images/survey-handoff.png" width="760" alt="คำถามที่สอง เลือกวิธีส่งต่องานผ่านโฟลเดอร์กลาง จุดบันทึก หรือ Git" /></a></p>
+<p align="center"><a href="https://angysync.org/survey/?lang=th"><img src="images/survey-handoff.png" width="760" alt="คำถามที่สอง เลือกวิธีส่งต่องานผ่านโฟลเดอร์กลาง จุดบันทึก หรือ Git" /></a></p>
 
 **ผู้ดูแลที่ได้รับสิทธิ์** เปิดโปรเจกต์ที่ตั้งค่าไว้ แล้วกดโปรไฟล์ → **Team & contact → Survey results → ไทย → ดาวน์โหลด CSV** ภาพด้านล่างใช้คำตอบตัวอย่างจากระบบทดสอบ
 
 ## What the four questions measure
 
-The survey and [inquiry form](https://angysync.robotarn.org/sponsor/) open in the dashboard language. A link can request a specific language. Switching languages keeps the current answers or draft and saves the preference in this browser.
+The survey and [inquiry form](https://angysync.org/sponsor/) open in the dashboard language. A link can request a specific language. Switching languages keeps the current answers or draft and saves the preference in this browser.
 
 | Question | What we want to learn |
 | --- | --- |

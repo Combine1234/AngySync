@@ -27,8 +27,8 @@ dependencies = [
     "pyjwt[crypto]>=2.10.1,<3",
 ]
 [project.urls]
-Homepage = "https://angysync.robotarn.org/"
-Survey = "https://angysync.robotarn.org/survey/"
+Homepage = "https://angysync.org/"
+Survey = "https://angysync.org/survey/"
 Documentation = "https://github.com/Combine1234/AngySync/tree/main/docs"
 Repository = "https://github.com/Combine1234/AngySync"
 Issues = "https://github.com/Combine1234/AngySync/issues"
