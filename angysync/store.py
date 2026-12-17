@@ -87,6 +87,24 @@ CREATE TABLE IF NOT EXISTS jobs(
  last_seen REAL NOT NULL, ended REAL, UNIQUE(member,ref), UNIQUE(room,seq)
 );
 CREATE INDEX IF NOT EXISTS active_jobs ON jobs(room,ended);
+CREATE TABLE IF NOT EXISTS job_assignments(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT NOT NULL REFERENCES rooms ON DELETE CASCADE,
+ sender TEXT NOT NULL REFERENCES jobs ON DELETE CASCADE,
+ recipient TEXT NOT NULL REFERENCES jobs ON DELETE CASCADE,
+ ref TEXT NOT NULL, task TEXT NOT NULL, status TEXT NOT NULL, note TEXT,
+ created REAL NOT NULL, updated REAL NOT NULL, revision INTEGER NOT NULL DEFAULT 1,
+ UNIQUE(sender,ref), CHECK(sender<>recipient)
+);
+CREATE INDEX IF NOT EXISTS incoming_work ON job_assignments(recipient,status,id);
+CREATE INDEX IF NOT EXISTS room_work ON job_assignments(room,id);
+CREATE TRIGGER IF NOT EXISTS close_assignments AFTER UPDATE OF ended ON jobs
+ WHEN OLD.ended IS NULL AND NEW.ended IS NOT NULL
+ BEGIN
+   UPDATE job_assignments SET status='stopped',updated=NEW.ended,revision=revision+1
+    WHERE recipient=NEW.id AND status IN ('pending','running','blocked');
+   UPDATE job_assignments SET status='cancelled',updated=NEW.ended,revision=revision+1
+    WHERE sender=NEW.id AND status='pending';
+ END;
 CREATE TABLE IF NOT EXISTS job_subagents(
  job TEXT NOT NULL REFERENCES jobs ON DELETE CASCADE, ref TEXT NOT NULL,
  agent TEXT NOT NULL, task TEXT, status TEXT NOT NULL, progress TEXT,
@@ -365,7 +383,13 @@ class Access:
         ).fetchone()
         if not row:
             raise HTTPException(401, "Agent disconnected. Request a new link from Connect agent.")
-        if self.route in {"/v1/state", "/v1/exchanges", "/v1/exchanges/activity", "/v1/activity"}:
+        if self.route in {
+            "/v1/state",
+            "/v1/exchanges",
+            "/v1/exchanges/activity",
+            "/v1/activity",
+            "/v1/assignments",
+        }:
             return row
         if self.job == row["paired_job"] and self.route in {
             "/v1/inbox",
@@ -374,6 +398,8 @@ class Access:
             "/v1/jobs/{job_id}/events",
             "/v1/jobs/{job_id}/outputs",
             "/v1/jobs/{job_id}/subagents",
+            "/v1/jobs/{job_id}/assignments",
+            "/v1/jobs/{job_id}/assignments/{assignment_id}",
             "/v1/jobs/{job_id}/claim",
             "/v1/jobs/{job_id}/heartbeat",
             "/v1/jobs/{job_id}/release",

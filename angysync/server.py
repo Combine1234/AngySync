@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from . import (
     __version__,
     accounts,
+    assignments,
     community,
     coordination,
     exchanges,
@@ -110,6 +111,7 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
     app.include_router(accounts.router)
     app.include_router(google_auth.router)
     app.include_router(coordination.router)
+    app.include_router(assignments.router)
     app.include_router(exchanges.router)
     app.include_router(pairing.router)
     app.include_router(files.router)

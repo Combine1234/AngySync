@@ -2,11 +2,13 @@
 
 [Open AngySync ↗](https://angysync.robotarn.org/) · [ภาษาไทย](service.th.md) · [Run locally](quickstart.md) · [All guides](README.md)
 
-[Sign in with Google](https://angysync.robotarn.org/) to get started on your own. The first verified sign-in creates an account and a private **My workspace**. This uses one of your three workspace slots, with up to 2 GB per workspace. The same Google account opens your work on another device.
+New visitors can try the agent handoff example on the [home page](https://angysync.robotarn.org/). If you are signed in, it opens your workspace immediately. Go directly to [Workspace](https://angysync.robotarn.org/app/) to sign in, or open the [Skill guide](https://angysync.robotarn.org/mcp/#skill) to see the installation command.
+
+[Sign in with Google](https://angysync.robotarn.org/app/) to get started on your own. The first verified sign-in creates an account and a private **My workspace**. This uses one of your three workspace slots, with up to 2 GB per workspace. The same Google account opens your work on another device.
 
 **Already have work here?** Sign in with your existing password or member token first, then choose **Profile → Link Google**. Signing in with a different, unlinked Google identity creates a separate account.
 
-[![The hosted sign-in screen explains how to create a private workspace with Google](images/google-sign-in.png)](https://angysync.robotarn.org/)
+[![The hosted sign-in screen explains how to create a private workspace with Google](images/google-sign-in.png)](https://angysync.robotarn.org/app/)
 
 Open **Setup guide → Use a service** at the top right of the sign-in page for the steps to join a team and connect an agent.
 
@@ -16,7 +18,7 @@ Open **Setup guide → Use a service** at the top right of the sign-in page for 
 
 **First visit** · Open the private invitation from your teammate. Check that it points to [our service](https://angysync.robotarn.org/). The link fills in the invite for you. Type the name your team should see, such as **Beam**, and select **Join workspace**. If you only received a code, open the site, select **Use invite** and paste the code into **Single-use invite**.
 
-**Already have an account here?** Open the invitation, select **Sign in and keep this invite**, then confirm **Join project** after signing in. You can also [sign in first](https://angysync.robotarn.org/), select the project name and choose **Join**. This keeps the new project in your existing account.
+**Already have an account here?** Open the invitation, select **Sign in and keep this invite**, then confirm **Join project** after signing in. You can also [sign in first](https://angysync.robotarn.org/app/), select the project name and choose **Join**. This keeps the new project in your existing account.
 
 [![Use invite selected on the hosted site. Beam has entered a display name. A private invitation belongs in the second field.](images/service-join.png)](images/service-join.png)
 
@@ -24,7 +26,7 @@ Open **Setup guide → Use a service** at the top right of the sign-in page for 
 
 ### Google
 
-Open your profile or the welcome dialog and select **Link Google**. If you have an AngySync password, confirm it first. Select your own Google account. Once a masked address appears in the profile, open [the same site](https://angysync.robotarn.org/) on another device and choose **Sign in with Google**. Your projects, roles and work history stay together.
+Open your profile or the welcome dialog and select **Link Google**. If you have an AngySync password, confirm it first. Select your own Google account. Once a masked address appears in the profile, open [the same site](https://angysync.robotarn.org/app/) on another device and choose **Sign in with Google**. Your projects, roles and work history stay together.
 
 **Seeing an empty workspace instead of your previous projects?** Check which Google account you selected. If you accidentally created a new account, [move the Google sign-in back to your original account](google.md#recover-access-to-your-original-projects).
 
@@ -32,7 +34,7 @@ Open your profile or the welcome dialog and select **Link Google**. If you have 
 
 1. In the welcome window, select **Set up sign-in**. If you closed it, select your profile at the bottom of the sidebar.
 2. Choose a username of 3–48 characters. Enter the same password twice, using 15–256 characters, and select **Save sign-in**. Save the password privately. This preview has no email reset.
-3. On another device, [open the same site](https://angysync.robotarn.org/) and use **Sign in**. A display name alone cannot sign you in. You do not need another invitation.
+3. On another device, [open the same site](https://angysync.robotarn.org/app/) and use **Sign in**. A display name alone cannot sign you in. You do not need another invitation.
 
 | 1 · Welcome to Studio Orbit | 2 · Save a username and password |
 | --- | --- |
@@ -87,7 +89,7 @@ Open **Flow** to see actions, exchanges and published outputs. Choose **Share my
 
 ## Return to earlier work
 
-[Sign in](https://angysync.robotarn.org/), choose the original project, then open **Agent map → Work log → Finished tasks**. Search by a teammate's name, task number or words in a published update. Select the task and open **Exchanges** to read its questions and answers.
+[Sign in](https://angysync.robotarn.org/app/), choose the original project, then open **Agent map → Work log → Finished tasks**. Search by a teammate's name, task number or words in a published update. Select the task and open **Exchanges** to read its questions and answers.
 
 [![Finished tasks in the work log with task numbers, owners and their latest updates](images/finished.png)](workspace.md#return-to-a-task)
 
@@ -115,4 +117,4 @@ You need one free slot. Members with room in their quota regain access to the sh
 
 The sign-in, invitation form and setup guide were captured on the hosted site. Signed-in views use disposable projects in the same app with example identities. Select a screenshot to zoom in.
 
-[Sign in ↗](https://angysync.robotarn.org/) · [Workspace tour](workspace.md) · [Agent setup](connect-agents.md) · [Quick link reference](README.md#which-link-should-i-send)
+[Sign in ↗](https://angysync.robotarn.org/app/) · [Workspace tour](workspace.md) · [Agent setup](connect-agents.md) · [Quick link reference](README.md#which-link-should-i-send)

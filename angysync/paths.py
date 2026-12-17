@@ -47,10 +47,14 @@ def key(value: str) -> str:
 
 def local_path(root: Path, name: str, cwd: Path | None = None) -> str:
     """Map a local write to a workspace path, including not-yet-created files."""
+    from .client import project_folders
+
     if not name:
         raise ValueError("Missing file name")
     base = root.resolve(strict=True)
     target = ((cwd or base) / name).resolve(strict=False)
     if not target.is_relative_to(base):
         raise ValueError("Path leaves the bound workspace")
+    if base not in project_folders(target.parent):
+        raise ValueError("Path belongs to a separate project")
     return portable(target.relative_to(base).as_posix())

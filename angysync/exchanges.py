@@ -244,6 +244,8 @@ def continue_question(job_id: str, body: Continuation, access: Auth):
 @router.post("/jobs/{job_id}/receive")
 def receive(job_id: str, access: Auth):
     """Acknowledge incoming open questions and read the job's most recent exchanges."""
+    from .assignments import current_assignments
+
     with access.session(write=True) as s:
         _active(s, job_id)
         rows = s.db.execute(
@@ -260,6 +262,7 @@ def receive(job_id: str, access: Auth):
         available = _history(s, None, None, 10, available_for=job_id)
         return {
             "questions": list(map(dict, rows)),
+            "assignments": current_assignments(s, job_id),
             "available": available["exchanges"],
             **_history(s, job_id, None, 20),
         }

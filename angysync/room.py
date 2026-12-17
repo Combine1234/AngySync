@@ -166,6 +166,8 @@ def attach_subagents(s: Session, parents: dict[str, dict]):
 @router.get("/state")
 def state(access: Auth):
     """Current roster, active plans, live file reservations and storage usage."""
+    from .assignments import current_assignments
+
     with access.session() as s:
         room = s.db.execute("SELECT id,name FROM rooms WHERE id=?", (s.room,)).fetchone()
         members = s.db.execute(
@@ -206,6 +208,7 @@ def state(access: Auth):
             "hosted": s.store.hosted,
             "members": list(map(dict, members)),
             "jobs": tasks,
+            "assignments": current_assignments(s),
             "questions": questions,
             "leases": list(map(dict, leases)),
             "lease_seconds": LEASE_SECONDS,

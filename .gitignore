@@ -1,4 +1,6 @@
 .venv/
+/.codex/config.toml
+/.agents/mcp_config.json
 __pycache__/
 *.py[cod]
 .pytest_cache/
