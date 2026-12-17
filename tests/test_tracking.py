@@ -144,6 +144,56 @@ def test_paired_mcp_actions_and_images_require_deliberate_export(api, team, tmp_
 
 
 @pytest.mark.parametrize("kind", ["codex", "claude", "gemini"])
+def test_uvx_hooks_use_the_installed_commit_and_replace_only_owned_entries(
+    tmp_path, monkeypatch, kind
+):
+    import importlib.metadata
+    import sys
+
+    from angysync import tracking
+    from angysync.paired import PACKAGE
+
+    sha = "a" * 40
+    direct = {"url": PACKAGE[4:], "vcs_info": {"vcs": "git", "commit_id": sha}}
+
+    class Installed:
+        def read_text(self, name):
+            assert name == "direct_url.json"
+            return json.dumps(direct)
+
+    monkeypatch.setattr(importlib.metadata, "distribution", lambda package: Installed())
+    monkeypatch.setattr(sys, "prefix", str(tmp_path / "archive-v0" / "uvx"))
+    monkeypatch.setattr(tracking.shutil, "which", lambda name: name)
+    path = tmp_path / configure_flow(tmp_path, kind)
+    entry = json.loads(path.read_text("utf8"))
+    event = next(iter(entry["hooks"]))
+    template = f"uvx --offline --from {PACKAGE} angysync flow-hook {kind}"
+
+    def handler(command):
+        return {"hooks": [{"type": "command", "command": command}]}
+
+    def pinned(commit):
+        return handler(template.replace(PACKAGE, PACKAGE + "@" + commit))
+
+    assert entry["hooks"][event] == [pinned(sha)]
+    custom = {**pinned(sha), "matcher": "Write"}
+    entry["hooks"][event].extend([handler(template), custom])
+    path.write_text(json.dumps(entry), encoding="utf8")
+    direct["vcs_info"]["commit_id"] = "b" * 40
+    configure_flow(tmp_path, kind)
+    assert json.loads(path.read_text("utf8"))["hooks"][event] == [custom, pinned("b" * 40)]
+    direct["vcs_info"]["commit_id"] = sha + " && echo unexpected"
+    configure_flow(tmp_path, kind)
+    assert json.loads(path.read_text("utf8"))["hooks"][event] == [custom, handler(template)]
+    direct["vcs_info"]["commit_id"] = sha
+    direct["url"] = "https://example.org/other.git"
+    configure_flow(tmp_path, kind)
+    assert json.loads(path.read_text("utf8"))["hooks"][event] == [custom, handler(template)]
+    configure_flow(tmp_path, kind, remove=True)
+    assert json.loads(path.read_text("utf8"))["hooks"][event] == [custom]
+
+
+@pytest.mark.parametrize("kind", ["codex", "claude", "gemini"])
 def test_hook_configuration_is_reversible_without_touching_other_commands(tmp_path, kind):
     root = tmp_path / "project"
     root.mkdir()

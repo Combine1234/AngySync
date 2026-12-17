@@ -163,6 +163,24 @@ def observe(client: Client, job: str, event: dict):
     return logged
 
 
+def _cached_package(package: str) -> str:
+    """An offline uvx command can resolve a cached Git commit but may need network for HEAD."""
+    from importlib.metadata import PackageNotFoundError, distribution
+
+    try:
+        source = json.loads(distribution("angysync").read_text("direct_url.json") or "{}")
+    except (OSError, PackageNotFoundError, ValueError):
+        return package
+    if not isinstance(source, dict) or source.get("url") != package.removeprefix("git+"):
+        return package
+    info = source.get("vcs_info")
+    if isinstance(info, dict) and info.get("vcs") == "git":
+        sha = info.get("commit_id")
+        if isinstance(sha, str) and re.fullmatch("[a-f0-9]{40}", sha):
+            return package + "@" + sha
+    return package
+
+
 def configure_flow(root: Path, kind: str, *, remove=False):
     """Update only our project hooks. Preserve other handlers and refuse symlinked config."""
     from .paired import PACKAGE, _mcp_config
@@ -180,26 +198,39 @@ def configure_flow(root: Path, kind: str, *, remove=False):
         raise Problem("Kept the existing settings. Unexpected hook format.")
     hooks = config.setdefault("hooks", {})
     command = "angysync flow-hook " + kind
-    cached = f"uvx --offline --from {PACKAGE} " + command
-    launcher = (
-        cached
-        if shutil.which("uvx") and ("archive-v" in sys.prefix or not shutil.which("angysync"))
-        else command
-    )
+    launcher = command
     mcp_config = _mcp_config(root)
     if mcp_config["command"] == sys.executable:
         args = [sys.executable, "-I", "-m", "angysync", "flow-hook", kind]
         launcher = subprocess.list2cmdline(args) if os.name == "nt" else shlex.join(args)
+    elif shutil.which("uvx") and ("archive-v" in sys.prefix or not shutil.which("angysync")):
+        launcher = f"uvx --offline --from {_cached_package(PACKAGE)} {command}"
+
+    def handler(cmd):
+        return {"hooks": [{"type": "command", "command": cmd}]}
+
+    cached = re.compile(
+        re.escape("uvx --offline --from " + PACKAGE) + r"(?:@[a-f0-9]{40})? " + re.escape(command)
+    )
+
+    def owned(item):
+        try:
+            cmd = item["hooks"][0]["command"]
+        except (KeyError, IndexError, TypeError):
+            return False
+        return (
+            isinstance(cmd, str)
+            and item == handler(cmd)
+            and (cmd in (command, launcher) or cached.fullmatch(cmd) is not None)
+        )
+
     changed = False
     for name in events:
         handlers = hooks.get(name, [])
         if not isinstance(handlers, list):
             raise Problem("Unexpected hook format. Original settings kept.")
-        owned = [
-            {"hooks": [{"type": "command", "command": cmd}]} for cmd in (command, cached, launcher)
-        ]
+        kept = [x for x in handlers if not owned(x)]
         if remove:
-            kept = [x for x in handlers if x not in owned]
             if len(kept) != len(handlers):
                 changed = True
                 if kept:
@@ -207,8 +238,7 @@ def configure_flow(root: Path, kind: str, *, remove=False):
                 else:
                     del hooks[name]
         else:
-            selected = {"hooks": [{"type": "command", "command": launcher}]}
-            next_handlers = [x for x in handlers if x not in owned] + [selected]
+            next_handlers = [*kept, handler(launcher)]
             if next_handlers != handlers:
                 hooks[name] = next_handlers
                 changed = True
