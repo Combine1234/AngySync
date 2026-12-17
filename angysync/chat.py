@@ -62,7 +62,7 @@ def chat(client: Client):
     show(HELP)
     done = threading.Event()
     cursor = None
-    previous: set[str] = set()
+    previous: dict[str, None] = {}
     failed = False
 
     def poll():
@@ -77,9 +77,10 @@ def chat(client: Client):
                 show(f"{timestamp}  {msg['display']}{tag} > {msg['text']}")
                 cursor = msg["id"]
             cursor = page["cursor"]
-            active = set(notices(client.get("/inbox")))
-            for note in active - previous:
-                show(note)
+            active = dict.fromkeys(notices(client.get("/inbox")))
+            for note in active:
+                if note not in previous:
+                    show(note)
             previous = active
             failed = False
         except (Problem, ValueError) as exc:

@@ -77,19 +77,17 @@ def test_mutual_wait_reports_each_holder_to_later_job(api, team, monkeypatch, re
     scoped = api.get("/v1/inbox", params={"job": later}, headers=auth(b["token"]))
     assert scoped.json() == data
     conflicts = data["conflicts"]
-    assert {entry["holding"]: entry["paths"] for entry in conflicts} == {
-        False: ["A.py"],
-        True: ["B.py"],
-    }
+    assert [(entry["holding"], entry["paths"]) for entry in conflicts] == [
+        (False, ["A.py"]),
+        (True, ["B.py"]),
+    ]
     assert len(conflicts) == len({entry["id"] for entry in conflicts}) == 2
     assert all(e["job"] == later and e["other_job"] == first for e in conflicts)
-    assert sorted(notices(data)) == sorted(
-        [
-            "! Waiting for Mai to release A.py",
-            "! You hold B.py · Mai is waiting",
-            "! Mutual wait · Agree with Mai which file to release first.",
-        ]
-    )
+    assert list(notices(data)) == [
+        "! Waiting for Mai to release A.py",
+        "! You hold B.py · Mai is waiting",
+        "! Mutual wait · Agree with Mai which file to release first.",
+    ]
     state = api.get("/v1/state", headers=auth(b["token"])).json()
     assert {item["id"]: item["job"] for item in state["leases"]} == {
         lease_a: first,

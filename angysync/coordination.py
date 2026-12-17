@@ -421,7 +421,8 @@ def inbox(access: Auth, job: str | None = None):
             (s.member, s.now),
         )
         return {
-            "conflicts": list(groups.values()),
+            # Show the paths this job needs first, regardless of who asked first.
+            "conflicts": sorted(groups.values(), key=lambda event: event["holding"]),
             "available": available,
             "offers": [] if job else list(map(dict, offers)),
         }

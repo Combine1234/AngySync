@@ -132,7 +132,7 @@ A busy claim intentionally returns HTTP 200 with `ok:false`. Only the `acquired`
 
 The first committed claim holds the path. The larger registration sequence in the conflicting pair receives the human notification, including when that member already holds the lease. For example, job 42 can claim faster than job 41. Job 41 receives a machine-readable busy result and job 42 sees a decision in the inbox. Job 43, unrelated, sees neither alert. The inbox shows current state.
 
-Each conflict has an opaque `id`. Use `job` and `other_job` to identify the pair. When both jobs wait on each other, the later job gets two entries with distinct IDs. For example, if A started first and holds `A.py` while B holds `B.py`, B sees `holding: false` for `A.py` and `holding: true` for `B.py`. A release removes only the affected paths from live conflicts.
+Each conflict has an opaque `id`. Use `job` and `other_job` to identify the pair. When both jobs wait on each other, the later job gets two entries with distinct IDs. Paths that job needs appear first. For example, if A started first and holds `A.py` while B holds `B.py`, B sees `holding: false` for `A.py` followed by `holding: true` for `B.py`. A release removes only the affected paths from live conflicts.
 
 The `available` list means the lease that blocked the request ended. A third job may already hold the path. Verify your copy, claim again and wait for the path to appear in `acquired` before writing. When both jobs are waiting, agree which file to release first. Reading the inbox leaves all reservations intact.
 
