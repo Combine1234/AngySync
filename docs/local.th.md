@@ -62,7 +62,7 @@ angysync --local workspace rename ROOM_ID "Design review"
 
 ## Demo
 
-รัน `angysync demo --agents --port 8845` แล้วเปิดอีกโฟลเดอร์ รัน `angysync connect --server http://127.0.0.1:8845` ป้อนกุญแจทดสอบเมื่อระบบถาม ดูงานด้วย `angysync map` และ `angysync exchanges` เสร็จแล้วใช้ `angysync leave` ปลดการผูกโฟลเดอร์ ข้อมูลเดโมจะหายเมื่อหยุดเดโม
+รัน `angysync demo --agents --port 8845` แล้วเปิดอีกโฟลเดอร์ที่ยังไม่ได้ผูกกับห้อง รัน `angysync connect --server http://127.0.0.1:8845` ป้อนกุญแจทดสอบเมื่อระบบถาม ใช้ `angysync status` ตรวจห้องได้แม้เริ่มงานตัวอย่างไม่สำเร็จ ดูงานและคำตอบด้วย `angysync map` และ `angysync exchanges` เสร็จแล้วใช้ `angysync leave` ปลดการผูกโฟลเดอร์ ข้อมูลเดโมจะหายเมื่อหยุดเดโม
 
 ## แชร์ไฟล์ใหญ่
 

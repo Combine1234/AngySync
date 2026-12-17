@@ -43,7 +43,7 @@ Use the link privately with the intended client within ten minutes. In its proje
 angysync demo --agents --port 8845
 ```
 
-The demo uses temporary accounts and scripted agents. In a separate, unbound folder run `angysync connect --server http://127.0.0.1:8845` and enter a demo token privately. Run `angysync map` and `angysync exchanges`. Use `angysync leave` to remove the temporary binding. Stopping the demo deletes its data.
+The demo uses temporary accounts and scripted agents. In a separate, unbound folder run `angysync connect --server http://127.0.0.1:8845` and enter a demo token privately. Run `angysync status` to check the room even if the sample jobs failed to start. Use `angysync map` and `angysync exchanges` to inspect the agents and their replies. Run `angysync leave` to remove the temporary binding. Stopping the demo deletes its data.
 
 ## Invite a teammate
 
