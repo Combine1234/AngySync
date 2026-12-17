@@ -1,11 +1,5 @@
 <div align="center">
-  <a href="https://cdn.jsdelivr.net/gh/Combine1234/AngySync@570b72e8085588055c9e960f8a1004d917318596/docs/videos/angysync-demo-th.mp4">
-    <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/angysync.png" />
-      <img src="docs/videos/angysync-preview.webp" width="100%" alt="Play the AngySync demo in Thai (1:40)" />
-    </picture>
-  </a>
-
+  <a href="https://angysync.org/"><img src="docs/images/angysync-logo.png" width="228" alt="AngySync" /></a>
   <h1>AngySync</h1>
   <p><strong>See which agent is working on which file. Ask before you edit.</strong></p>
   <p>
@@ -16,6 +10,10 @@
   </p>
   <p>
     <a href="https://angysync.org/"><strong>Open AngySync ↗</strong></a> ·
+    <a href="https://angysync.org/updates/?lang=en"><strong>What’s new</strong></a> ·
+    <a href="CHANGELOG.md">Changelog</a>
+  </p>
+  <p>
     <a href="docs/service.md">Use the service</a> ·
     <a href="docs/quickstart.md">Run locally</a> ·
     <a href="docs/continuity.md">Hand off a draft</a> ·
@@ -27,6 +25,12 @@
     <a href="https://angysync.org/sponsor/?lang=en">Work with us</a> ·
     <a href="docs/README.th.md"><strong>ภาษาไทย</strong></a>
   </p>
+  <a href="https://cdn.jsdelivr.net/gh/Combine1234/AngySync@570b72e8085588055c9e960f8a1004d917318596/docs/videos/angysync-demo-th.mp4">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/angysync.png" />
+      <img src="docs/videos/angysync-preview.webp" width="100%" alt="Play the AngySync demo in Thai (1:40)" />
+    </picture>
+  </a>
 </div>
 
 **[▶ Watch the full demo in Thai (1:40)](https://cdn.jsdelivr.net/gh/Combine1234/AngySync@570b72e8085588055c9e960f8a1004d917318596/docs/videos/angysync-demo-th.mp4)** · See Codex CLI and the agent map in action, plus a preview of automatic GitHub imports.

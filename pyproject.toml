@@ -28,6 +28,7 @@ dependencies = [
 ]
 [project.urls]
 Homepage = "https://angysync.org/"
+Updates = "https://angysync.org/updates/"
 Survey = "https://angysync.org/survey/"
 Documentation = "https://github.com/Combine1234/AngySync/tree/main/docs"
 Repository = "https://github.com/Combine1234/AngySync"

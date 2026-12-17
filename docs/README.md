@@ -1,6 +1,6 @@
 # AngySync documentation
 
-[Open AngySync ↗](https://angysync.org/) · [Repository](../README.md) · [ภาษาไทย](README.th.md)
+[Open AngySync ↗](https://angysync.org/) · [Updates](https://angysync.org/updates/) · [Changelog](../CHANGELOG.md) · [Repository](../README.md) · [ภาษาไทย](README.th.md)
 
 [▶ Watch the full demo in Thai · ดูคลิปเต็มพร้อมเสียง (1:40)](https://cdn.jsdelivr.net/gh/Combine1234/AngySync@570b72e8085588055c9e960f8a1004d917318596/docs/videos/angysync-demo-th.mp4)
 

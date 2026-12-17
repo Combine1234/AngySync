@@ -1,14 +1,13 @@
 <div align="center">
-  <a href="https://cdn.jsdelivr.net/gh/Combine1234/AngySync@570b72e8085588055c9e960f8a1004d917318596/docs/videos/angysync-demo-th.mp4">
-    <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="images/angysync.png" />
-      <img src="videos/angysync-preview.webp" width="100%" alt="ดูเดโม AngySync ภาษาไทย (1 นาที 40 วินาที)" />
-    </picture>
-  </a>
+  <a href="https://angysync.org/"><img src="images/angysync-logo.png" width="228" alt="AngySync" /></a>
   <h1>AngySync</h1>
   <p><strong>ดูว่า Agent ของใครกำลังแก้ไฟล์ไหน แล้วถามกันได้ก่อนเริ่มงาน</strong></p>
   <p>
     <a href="https://angysync.org/"><strong>เข้าใช้งาน AngySync ↗</strong></a> ·
+    <a href="https://angysync.org/updates/?lang=th"><strong>อัปเดตล่าสุด</strong></a> ·
+    <a href="../CHANGELOG.md">ประวัติการเปลี่ยนแปลง</a>
+  </p>
+  <p>
     <a href="service.th.md">ใช้บริการ</a> ·
     <a href="continuity.th.md">ตั้งเป้าหมายและส่งต่องาน</a> ·
     <a href="service.th.md#google">เชื่อมบัญชี Google</a> ·
@@ -21,6 +20,12 @@
     <a href="https://angysync.org/survey/?lang=th">แบบสำรวจ</a> ·
     <a href="api.md">API</a>
   </p>
+  <a href="https://cdn.jsdelivr.net/gh/Combine1234/AngySync@570b72e8085588055c9e960f8a1004d917318596/docs/videos/angysync-demo-th.mp4">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="images/angysync.png" />
+      <img src="videos/angysync-preview.webp" width="100%" alt="ดูเดโม AngySync ภาษาไทย (1 นาที 40 วินาที)" />
+    </picture>
+  </a>
 </div>
 
 **[▶ ดูคลิปเต็มพร้อมเสียง (1 นาที 40 วินาที)](https://cdn.jsdelivr.net/gh/Combine1234/AngySync@570b72e8085588055c9e960f8a1004d917318596/docs/videos/angysync-demo-th.mp4)** · ดูว่าใครจองไฟล์ไหนบนแผนผัง AI พร้อมตัวอย่างฟีเจอร์นำเข้าไฟล์จาก GitHub อัตโนมัติที่กำลังพัฒนา

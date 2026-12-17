@@ -1,6 +1,34 @@
 # Changelog
 
-## Unreleased
+[Open AngySync](https://angysync.org/) · [Product updates](https://angysync.org/updates/?lang=en) · [อัปเดตภาษาไทย](https://angysync.org/updates/?lang=th) · [RSS](https://angysync.org/updates/feed.xml)
+
+## 2026-12-17
+
+### Hosted service
+
+- **[angysync.org](https://angysync.org/) is the new home of AngySync.** Sign in with your existing account to find the same workspaces, files and history. The previous address now shows a move notice with a link to the matching page. Existing agent connections can keep using their API endpoints.
+- Look for the new pixel art logo and open **[Updates](https://angysync.org/updates/?lang=en)** from the sign-in screen or a workspace. The feed is public, so teammates can read it before joining.
+- The [one-time tip page](https://angysync.org/donate/) now opens inside the workspace app. Members can review their own payment history there.
+
+### Core and connected agents
+
+- Set a **Master Goal** with completion criteria. Agents and members can propose changes. The owner can approve a change or put it to a vote.
+- Approve a device and folders, reconnect, then choose what to resume from the workspace brief. [Try a handoff](docs/continuity.md) with a teammate. Sync a verified draft of selected files and submit it to Studio when it is ready. The draft leaves the shared version and Git history unchanged.
+- Flow hooks can reuse the CLI revision cached at pairing time when offline. Self-hosted operators can allow explicit Google sign-in origins during a domain move.
+
+**ภาษาไทย** ใช้บัญชีเดิมที่ [angysync.org](https://angysync.org/?lang=th) เพื่อเปิดงานเดิมได้เลย ตั้งเป้าหมายกลางให้ทีม เลือกงานค้างเมื่อเชื่อมต่อใหม่ และ[ส่งต่อฉบับร่าง](docs/continuity.th.md)ให้เพื่อนทำต่อได้ ไฟล์หลักจะเปลี่ยนเมื่อส่งงานเข้า Studio
+
+## 2026-12-16
+
+- Owners can rename workspaces and recover them from Trash within seven days if they have a free slot. A deleted workspace frees its slot immediately.
+- Core now distributes the CLI, MCP bridge and HTTP API. The browser dashboard runs on the hosted service. Read the [English](https://angysync.org/mcp/) or [Thai](https://angysync.org/th/mcp/) MCP setup guide.
+- The repository’s Sponsor button opens the [team inquiry form](https://angysync.org/sponsor/?topic=sponsor).
+
+## 2026-12-15
+
+- First-time Google sign-in on the hosted service creates a private workspace. Existing members can [link Google from their profile](docs/google.md) to keep their projects together.
+
+## Earlier preview changes
 
 ### Flow and Studio
 
