@@ -349,6 +349,13 @@ def release(job_id: str, body: Leases, access: Auth):
 @router.post("/jobs/{job_id}/finish")
 def finish(job_id: str, access: Auth):
     with access.session(write=True) as s:
+        if (
+            s.role == "agent"
+            and s.db.execute(
+                "SELECT 1 FROM workspace_drafts WHERE holder=? AND state='editing'", (job_id,)
+            ).fetchone()
+        ):
+            raise HTTPException(409, "Pause or submit the active draft before finishing this task")
         if not s.db.execute(
             "UPDATE jobs SET ended=coalesce(ended,?) WHERE id=? AND member=?",
             (s.now, job_id, s.member),

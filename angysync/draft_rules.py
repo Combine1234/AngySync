@@ -1,0 +1,144 @@
+"""The pilot syncs explicitly selected source text, never a whole checkout."""
+
+import hashlib
+import re
+from pathlib import PurePosixPath
+from typing import Annotated, Literal
+
+from pydantic import Field, field_validator
+
+from .devices import Hash, Id, normalize_folders
+from .flow_text import WITHHELD, shared_text
+from .goals import clean
+from .paths import key, portable
+from .room import Body
+
+MAX_BYTES = 2 * 1024 * 1024
+MAX_FILES = 100
+EXTENSIONS = set(
+    """
+.txt .md .mdx .rst .py .pyi .js .mjs .jsx .cjs .ts .tsx .json .css .scss .sass .less
+.html .htm .vue .svelte .java .kt .rs .go .c .cpp .h .hpp .cs .swift .dart .php .rb
+.lua .luau .ino .yaml .yml .toml .xml .sql .graphql .gql .sh .ps1 .zig .ex .exs .r .scala
+""".split()
+)
+PRIVATE = re.compile(
+    r"(?:^|[._-])(?:env|credentials?|secrets?|keystore|tokens?|passwords?|authfile|"
+    r"id_rsa|id_dsa|id_ed25519|private[-_]?key|service[-_]?account|kubeconfig)(?:$|[._-])",
+    re.I,
+)
+KEY_MATERIAL = re.compile(
+    r"(?:sk|rk|pk)_(?:live|test)_[a-z0-9]{8,}|AKIA[A-Z0-9]{16}|"
+    r"(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://\S+:\S+@|"
+    r"\b(?:api[_-]?key|password|secret|access[_-]?token)[\"']?\s*[:=]\s*[\"'][^\"'\r\n]{8,}",
+    re.I,
+)
+Outcome = Literal["unknown", "passed", "failed"]
+Revision = Annotated[int, Field(ge=1, le=2**31 - 1)]
+
+
+def allowed_path(name: str) -> str:
+    name = portable(name)
+    path = PurePosixPath(name)
+    if (
+        len(name.encode()) > 240
+        or len(path.parts) < 2
+        or path.name.startswith(".")
+        or path.suffix.lower() not in EXTENSIONS
+        or any(PRIVATE.search(p) for p in path.parts)
+    ):
+        raise ValueError("Choose a source file under an approved folder")
+    normalize_folders([str(path.parent)])
+    return name
+
+
+def in_scope(name, folders):
+    return any(name.startswith(folder + "/") for folder in folders)
+
+
+def as_source(data: bytes) -> str:
+    if len(data) > MAX_BYTES or b"\0" in data:
+        raise ValueError("Draft files must be UTF-8 text up to 2 MiB")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeError:
+        raise ValueError("Draft files must be UTF-8") from None
+    if text.strip() and (KEY_MATERIAL.search(text) or shared_text(text, len(text) + 1) == WITHHELD):
+        raise ValueError("Sensitive file withheld")
+    return text
+
+
+def checksum(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+class DraftStart(Body):
+    job: Id
+    title: str = Field(min_length=1, max_length=160)
+    paths: list[str] = Field(min_length=1, max_length=MAX_FILES)
+    assignment: str | None = Field(None, max_length=64)
+    assignment_revision: int | None = Field(None, ge=0, le=2**31 - 1)
+    _title = field_validator("title")(clean)
+
+    @field_validator("paths")
+    @classmethod
+    def unique(cls, items):
+        paths = [allowed_path(p) for p in items]
+        if len(set(map(key, paths))) != len(paths):
+            raise ValueError("Duplicate path")
+        return paths
+
+
+class Entry(Body):
+    path: str
+    sha256: Hash
+    size: int = Field(ge=0, le=MAX_BYTES)
+    _path = field_validator("path")(allowed_path)
+
+
+class StartBatch(Body):
+    revision: Revision
+    files: list[Entry] = Field(min_length=1, max_length=MAX_FILES)
+    git: str | None = Field(None, pattern=r"^(?:[a-f0-9]{40}|[a-f0-9]{64})$")
+
+
+class Checkpoint(Body):
+    revision: Revision
+    batch: Id
+
+
+class Action(Body):
+    job: Id
+    revision: Revision
+    goal: int | None = Field(None, ge=0)
+    reviewed: bool = False
+    confirm_failed: bool = False
+    note: str | None = Field(None, max_length=1000)
+    outcome: Outcome | None = None
+
+    @field_validator("note")
+    @classmethod
+    def public(cls, v):
+        return clean(v) if v else v
+
+
+class Report(Checkpoint):
+    note: str = Field(min_length=1, max_length=1000)
+    outcome: Outcome = "unknown"
+    _note = field_validator("note")(clean)
+
+
+class Issue(Body):
+    revision: Revision
+    code: Literal[
+        "scope",
+        "conflict",
+        "quota",
+        "offline",
+        "invalid",
+        "changed",
+        "reservation",
+        "waiting",
+        "existing",
+        "ready",
+    ]

@@ -121,7 +121,10 @@ def join(body: Join, request: Request):
 
 
 def end_membership(s: Session, member_id: str):
+    from .goals import settle
+
     s.db.execute("UPDATE members SET revoked=? WHERE id=?", (s.now, member_id))
+    settle(s)
     s.db.execute("DELETE FROM google_identities WHERE member=?", (member_id,))
     s.db.execute("DELETE FROM browser_sessions WHERE member=?", (member_id,))
     s.db.execute("UPDATE jobs SET ended=? WHERE member=? AND ended IS NULL", (s.now, member_id))
@@ -163,6 +166,14 @@ def attach_subagents(s: Session, parents: dict[str, dict]):
             parents[child.pop("job")]["subagents"].append(child)
 
 
+def connection_state(now, checked):
+    """Display presence independently from the short window used for plan exchange."""
+    if checked is None:
+        return "unknown"
+    elapsed = now - checked
+    return "online" if elapsed < 45 else "late" if elapsed < 90 else "offline"
+
+
 @router.get("/state")
 def state(access: Auth):
     """Current roster, active plans, live file reservations and storage usage."""
@@ -175,14 +186,16 @@ def state(access: Auth):
         jobs = s.db.execute(
             """SELECT j.id,j.member,j.title,j.agent,j.seq,j.created,j.last_seen,
                       o.source,o.device,o.model,o.mode,coalesce(b.last_sync>?,0) AS bridge,
-                      p.expires AS paired_until
+                      p.expires AS paired_until,b.last_sync,
+                      (SELECT e.created FROM flow_events e WHERE e.room=j.room AND e.job=j.id
+                       AND e.kind<>'prompt' ORDER BY e.id DESC LIMIT 1) AS last_activity
                FROM jobs j LEFT JOIN job_origins o ON o.job=j.id
                LEFT JOIN agent_bridges b ON b.job=j.id
                LEFT JOIN agent_sessions p ON p.job=j.id
                WHERE j.room=? AND j.ended IS NULL AND j.last_seen>? ORDER BY j.seq""",
             (s.now - BRIDGE_SECONDS, s.room, s.now - 3600),
         )
-        tasks = [dict(job) for job in jobs]
+        tasks = [dict(job, connection=connection_state(s.now, job["last_sync"])) for job in jobs]
         attach_subagents(s, {task["id"]: task for task in tasks})
         leases = s.db.execute(
             """SELECT l.id,l.job,l.path,l.expires,j.member FROM leases l JOIN jobs j ON l.job=j.id

@@ -11,6 +11,8 @@
 
 ## Choose where to start
 
+[Share a Master Goal and hand off unfinished changes](continuity.md) · [คู่มือส่งต่องานภาษาไทย](continuity.th.md)
+
 | I want to… | Start here |
 | --- | --- |
 | Try the system without an AI account | [Run two scripted MCP clients](quickstart.md#run-a-local-demo) |

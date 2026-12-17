@@ -31,7 +31,9 @@ def manage(args, client: Client):
         ):
             raise Problem("Choose an existing, unbound project folder outside AngySync settings.")
         project = client.post(path + "open")
-        save_binding(Binding(root, client.binding.server, project["token"]))
+        save_binding(
+            Binding(root, client.binding.server, project["token"]), room=room, name=project["name"]
+        )
         return {"room": room, "name": project["name"], "directory": str(root)}
 
     if entry["role"] != "owner":

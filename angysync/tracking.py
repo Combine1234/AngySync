@@ -4,7 +4,9 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
+import subprocess
 import sys
 from contextlib import closing
 from pathlib import Path
@@ -163,7 +165,7 @@ def observe(client: Client, job: str, event: dict):
 
 def configure_flow(root: Path, kind: str, *, remove=False):
     """Update only our project hooks. Preserve other handlers and refuse symlinked config."""
-    from .paired import PACKAGE
+    from .paired import PACKAGE, _mcp_config
 
     if kind not in _HOOKS:
         raise Problem("Choose codex, claude or gemini for Flow hooks.")
@@ -184,12 +186,18 @@ def configure_flow(root: Path, kind: str, *, remove=False):
         if shutil.which("uvx") and ("archive-v" in sys.prefix or not shutil.which("angysync"))
         else command
     )
+    mcp_config = _mcp_config(root)
+    if mcp_config["command"] == sys.executable:
+        args = [sys.executable, "-I", "-m", "angysync", "flow-hook", kind]
+        launcher = subprocess.list2cmdline(args) if os.name == "nt" else shlex.join(args)
     changed = False
     for name in events:
         handlers = hooks.get(name, [])
         if not isinstance(handlers, list):
             raise Problem("Unexpected hook format. Original settings kept.")
-        owned = [{"hooks": [{"type": "command", "command": cmd}]} for cmd in (command, cached)]
+        owned = [
+            {"hooks": [{"type": "command", "command": cmd}]} for cmd in (command, cached, launcher)
+        ]
         if remove:
             kept = [x for x in handlers if x not in owned]
             if len(kept) != len(handlers):
@@ -198,9 +206,12 @@ def configure_flow(root: Path, kind: str, *, remove=False):
                     hooks[name] = kept
                 else:
                     del hooks[name]
-        elif not any(x in owned for x in handlers):
-            hooks[name] = [*handlers, {"hooks": [{"type": "command", "command": launcher}]}]
-            changed = True
+        else:
+            selected = {"hooks": [{"type": "command", "command": launcher}]}
+            next_handlers = [x for x in handlers if x not in owned] + [selected]
+            if next_handlers != handlers:
+                hooks[name] = next_handlers
+                changed = True
     if not changed:
         return rel
     if (path.read_bytes() if path.is_file() else b"") != old or path.resolve() != path:
@@ -236,6 +247,7 @@ def flow_hook(root: Path | None, kind: str):
     from .client import Binding, server_url
     from .paired import _file
 
+    feedback = {}
     try:
         event = json.loads(sys.stdin.buffer.read(2 * 1024**2))
         cwd = Path(event["cwd"]).resolve(strict=True)
@@ -244,9 +256,36 @@ def flow_hook(root: Path | None, kind: str):
         if found and cwd.is_relative_to(found):
             data = json.loads(_file(found).read_bytes())
             if data.get("flow") == kind:
+                from .device_client import (
+                    check_member_binding,
+                    context_message,
+                    resolve_device,
+                    verify_client,
+                )
+
+                check_member_binding(found, data, cwd=cwd)
                 binding = Binding(found, server_url(data["server"]), data["token"])
+                job = safe_id(data["job"])
+                first = event.get("hook_event_name") in ("UserPromptSubmit", "BeforeAgent")
+                if first and data.get("device_grant"):
+                    binding, job = resolve_device(found)
+                    data = json.loads(_file(found).read_bytes())
+                    if data.get("flow") != kind:
+                        raise Problem("Flow observer changed")
                 with closing(Client(binding)) as client:
-                    observe(client, safe_id(data["job"]), event)
+                    verify_client(client, job, cwd=cwd)
+                    observe(client, job, event)
+                    if (
+                        data.get("device_grant")
+                        and kind in ("codex", "claude")
+                        and event.get("hook_event_name") == "UserPromptSubmit"
+                    ):
+                        feedback = {
+                            "hookSpecificOutput": {
+                                "hookEventName": "UserPromptSubmit",
+                                "additionalContext": context_message(client.get("/brief")),
+                            }
+                        }
     except (
         OSError,
         RuntimeError,
@@ -259,13 +298,13 @@ def flow_hook(root: Path | None, kind: str):
     ):
         # Observation is not a write guard. Keep private hook payloads out of output.
         pass
-    print("{}")
+    print(json.dumps(feedback))
     return 0
 
 
 def flow_tools(server, client: Client, paired_job: str | None):
     def target(job):
-        if paired_job and job != paired_job:
+        if paired_job and job != getattr(client, "paired_job", paired_job):
             raise Problem("Use only the job assigned to this agent.")
         return safe_id(job)
 

@@ -12,6 +12,7 @@ from . import (
     __version__,
     accounts,
     community,
+    continuity,
     coordination,
     exchanges,
     files,
@@ -114,6 +115,7 @@ def create_app(data_dir: Path, admin_key: str, quota: int = DEFAULT_QUOTA) -> Fa
     app.include_router(pairing.router)
     app.include_router(files.router)
     flow.install(app)
+    continuity.install(app)
     app.include_router(studio.router)
     repository.install(app)
     community.install(app)

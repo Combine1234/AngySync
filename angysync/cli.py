@@ -99,6 +99,39 @@ def parser() -> argparse.ArgumentParser:
     actions = paired.add_subparsers(dest="operation", required=True)
     for name in ("status", "receive", "finish", "mcp", "watch"):
         actions.add_parser(name)
+    remember = actions.add_parser(
+        "remember", help="Request approval for a device and selected folders"
+    )
+    remember.add_argument("--device", required=True, help="Public nickname, not a path")
+    remember.add_argument(
+        "--folder",
+        dest="folders",
+        action="append",
+        default=[],
+        help="Relative source folder, repeat for each allowed folder",
+    )
+    remember.add_argument(
+        "--confirm", action="store_true", help="Send the reviewed folder list for approval"
+    )
+    actions.add_parser(
+        "forget", help="Forget this binding locally after revoking it on the website"
+    )
+    actions.add_parser("brief", help="Read the workspace goal, decisions, activity and open work")
+    sync = actions.add_parser(
+        "sync", help="Sync the selected draft or verify a requested handoff now"
+    )
+    sync.add_argument(
+        "--include-existing",
+        action="store_true",
+        help="Include reviewed local changes on the selected draft's first sync",
+    )
+    compare = actions.add_parser(
+        "compare", help="Compare an earlier attempt with its latest draft locally"
+    )
+    compare.add_argument("draft", help="Draft ID from the workspace overview")
+    compare.add_argument(
+        "--save", action="store_true", help="Save differing files privately outside the checkout"
+    )
     plan = actions.add_parser("plan", help="Share a short current activity")
     plan.add_argument("text")
     plan.add_argument("--mode")
@@ -307,15 +340,19 @@ def bind(args, root: Path):
         else:
             directory = client.get("/projects")
             account = directory.get("account") or directory["projects"][0]
-            name = next(
-                (p["name"] for p in directory["projects"] if p["id"] == account["id"]),
-                account["display"],
-            )
-            result = {"name": name, "token": secret}
-    save_binding(Binding(root, server, result["token"]))
+            active_home = next((p for p in directory["projects"] if p["id"] == account["id"]), None)
+            # An account may still list and restore projects with its home in the trash.
+            result = {
+                "name": active_home["name"] if active_home else account["display"],
+                "room": active_home["room"] if active_home else None,
+                "token": secret,
+            }
+    save_binding(Binding(root, server, result["token"]), room=result["room"], name=result["name"])
     print(f"Connected to {result['name']} at {server}")
     print("Use angysync map to see the team and active agents.")
-    print("Task labels, summaries, messages and paths are shared. File transfer requires 'put'.")
+    print(
+        "Public task updates and paths are shared. Only explicitly approved draft files sync automatically."
+    )
 
 
 def watch(client: Client, job: str):
@@ -627,10 +664,13 @@ def main(argv=None):
             print("Local login removed. The token is still valid until revoked by the owner.")
             return 0
         with closing(Client(binding)) as client:
+            from .device_client import guard_member_client
+
             if args.local and args.action == "mcp":
                 from .host import LocalOwnerAuth
 
                 client.http.auth = LocalOwnerAuth(binding)
+            guard_member_client(client, root)
             return run(args, client, root)
     except (Problem, ValueError, OSError, EOFError) as exc:
         print(f"AngySync: {exc}", file=sys.stderr)

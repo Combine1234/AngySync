@@ -75,7 +75,7 @@ def pair(body: Pair, request: Request):
         member = (
             row
             and db.execute(
-                "SELECT * FROM members WHERE id=? AND revoked IS NULL", (row["member"],)
+                "SELECT * FROM active_memberships WHERE id=?", (row["member"],)
             ).fetchone()
         )
         if not member:
@@ -98,4 +98,11 @@ def pair(body: Pair, request: Request):
             "INSERT INTO agent_sessions VALUES(?,?,?)",
             (digest(token), job["id"], now + SESSION_TTL),
         )
-        return {**job, "token": token, "expires": now + SESSION_TTL, "agent": body.agent}
+        return {
+            **job,
+            "token": token,
+            "expires": now + SESSION_TTL,
+            "agent": body.agent,
+            "room": s.room,
+            "room_name": db.execute("SELECT name FROM rooms WHERE id=?", (s.room,)).fetchone()[0],
+        }

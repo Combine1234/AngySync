@@ -4,6 +4,7 @@ import getpass
 import json
 import re
 import shutil
+import sys
 import tomllib
 from contextlib import closing
 from pathlib import Path
@@ -33,6 +34,16 @@ def _file(root):
 def _mcp_config(root):
     uvx = shutil.which("uvx")
     args = ["--root", str(root), "agent", "mcp"]
+    if (
+        sys.prefix != sys.base_prefix
+        and "archive-v" not in sys.prefix
+        and (
+            Path(sys.executable)
+            .with_name("angysync.exe" if sys.platform == "win32" else "angysync")
+            .is_file()
+        )
+    ):
+        return {"command": sys.executable, "args": ["-I", "-m", "angysync", *args]}
     if uvx:
         return {"command": uvx, "args": ["--from", PACKAGE, "angysync", *args]}
     return {"command": shutil.which("angysync") or "angysync", "args": args}
@@ -66,8 +77,12 @@ def configure_codex(root: Path, config):
     private_write(target, text + new, newline="")
 
 
-def _existing(root):
+def _existing(root, *, offline_start=False):
     data = json.loads(_file(root).read_text(encoding="utf-8"))
+    if data.get("device_grant"):
+        from .device_client import resolve_device
+
+        return resolve_device(root, offline_start=offline_start)
     return Binding(root, server_url(data["server"]), data["token"]), safe_id(data["job"])
 
 
@@ -77,6 +92,10 @@ def pair(root, args):
     link = args.link or getpass.getpass("One-time agent link: ")
     url, name, code = parse_link(link)
     if _file(root).is_file():
+        if json.loads(_file(root).read_text(encoding="utf-8")).get("device_grant"):
+            raise Problem(
+                "This folder has a remembered device. Review or forget it before pairing again."
+            )
         previous, _ = _existing(root)
         with closing(Client(previous)) as client:
             try:
@@ -101,9 +120,13 @@ def pair(root, args):
     token = result["token"]
     if not re.fullmatch(r"agent_[a-zA-Z0-9_-]{43}", token):
         raise Problem("Provider did not return a task-scoped grant.")
-    private_write(
-        _file(root), json.dumps({"server": url, "token": token, "job": job, "client": name})
-    )
+    binding = {"server": url, "token": token, "job": job, "client": name}
+    if result.get("room"):
+        binding.update(room=safe_id(result["room"]), room_name=result.get("room_name"))
+    private_write(_file(root), json.dumps(binding))
+    from .device_client import check_member_binding
+
+    check_member_binding(root)
     print(
         f"Connected {NAMES[name]} as task #{int(result['seq'])}. Access lasts up to 24 hours or until finished."
     )
@@ -145,28 +168,76 @@ def paired_command(root: Path, args):
     found = next((p for p in (root, *root.parents) if _file(p).is_file()), None)
     if found is None:
         raise Problem("No paired agent here. Use Connect agent in the workspace first.")
-    binding, job = _existing(found)
     op = args.operation
+    if op == "forget":
+        if found != root:
+            raise Problem("Run forget in the paired folder")
+        _file(found).unlink()
+        print("Local pairing removed. Revoke this device on the website to end remote access.")
+        return
+    from .device_client import check_member_binding
+
+    check_member_binding(found, cwd=root)
+    binding, job = _existing(found, offline_start=op in ("mcp", "watch"))
     prefix = f"/jobs/{job}/"
     with closing(Client(binding)) as client:
+        from .device_client import close_local, remember, verify_client, workspace_overview
+
+        verify_client(client, job, cwd=root)
+        if op == "remember":
+            from .device_client import folder_id
+            from .devices import normalize_folders
+
+            if found != root:
+                raise Problem("Run remember in the paired project root")
+            folders = normalize_folders(args.folders)
+            folder_id(found, folders)
+            if not args.confirm:
+                return output(
+                    {
+                        "room": client.get("/state")["room"],
+                        "device": args.device,
+                        "folders": folders,
+                        "next": "Review these folders, then add --confirm. Only files selected for a draft will sync.",
+                    }
+                )
+            return output(remember(client, job, args.device, folders))
+        if op == "brief":
+            return output(client.get("/brief"))
+        if op == "compare":
+            from .draft_client import compare_local
+
+            return output(compare_local(client, job, args.draft, save=args.save))
+        if op == "sync":
+            from .draft_client import DraftWatcher
+
+            return output(
+                DraftWatcher(client, job).tick(force=True, include_existing=args.include_existing)
+            )
         if op == "mcp":
             from .bridge import run_bridge
 
             return run_bridge(client, job)
         if op == "finish":
             output(client.post(prefix + "finish"))
-            _file(found).unlink(missing_ok=True)
+            close_local(found, job)
             return
         if op == "watch":
             from .bridge import Keeper
-            from .cli import watch
+            from .draft_client import watch_drafts
 
             keeper = Keeper(client)
             keeper.touch(job, [])
             from .bridge import keep_alive
 
-            with keep_alive(keeper):
-                return watch(client, job)
+            with keep_alive(keeper), watch_drafts(client, job, keeper):
+                print(
+                    "Watching the selected draft and connection. Ctrl+C stops this watcher.",
+                    flush=True,
+                )
+                while not keeper.stop.wait(4):
+                    if not keeper.running_job(job):
+                        raise Problem("Connection ended. Check agent status before resuming.")
         client.post(prefix + "heartbeat", leases=[])
         if op in ("activity", "exchanges"):
             return output(history(client, op, args))
@@ -174,10 +245,12 @@ def paired_command(root: Path, args):
             return output(
                 {
                     "paired_job": job,
-                    **client.get("/state"),
+                    **workspace_overview(client),
                     **client.get("/exchanges", job=job, limit=10),
                 }
             )
+        if op in ("plan", "claim"):
+            workspace_overview(client)
         if op == "plan":
             result = client.post(
                 prefix + op, title=args.text, role="Working", mode=args.mode, model=args.model

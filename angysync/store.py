@@ -171,6 +171,11 @@ CREATE TABLE IF NOT EXISTS messages(
  text TEXT NOT NULL, created REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS room_stream ON messages(room,id);
+CREATE TABLE IF NOT EXISTS draft_blobs(
+ room TEXT NOT NULL REFERENCES rooms ON DELETE CASCADE,
+ sha TEXT NOT NULL, size INTEGER NOT NULL, data BLOB, PRIMARY KEY(room,sha)
+);
+CREATE INDEX IF NOT EXISTS draft_usage ON draft_blobs(room,size);
 CREATE TABLE IF NOT EXISTS uploads(
  id TEXT PRIMARY KEY, room TEXT NOT NULL REFERENCES rooms, member TEXT NOT NULL REFERENCES members,
  path TEXT NOT NULL, path_key TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL,
@@ -277,7 +282,9 @@ class Store:
                 )
             # Reserve the outstanding bytes across this disk, even for parallel uploads.
             pending = db.execute(
-                "SELECT coalesce(sum(size-offset),0) FROM uploads WHERE expires>?", (now,)
+                """SELECT (SELECT coalesce(sum(size-offset),0) FROM uploads WHERE expires>?)
+                       + (SELECT coalesce(sum(size),0) FROM draft_blobs WHERE data IS NULL)""",
+                (now,),
             ).fetchone()[0]
             if shutil.disk_usage(self.objects).free < pending + size + 512 * 1024**2:
                 raise HTTPException(
@@ -290,6 +297,7 @@ class Store:
         total = db.execute(
             """WITH budget AS (SELECT ? UNION ALL SELECT room FROM project_roots WHERE root=?)
                SELECT (SELECT coalesce(sum(size),0) FROM files WHERE room IN budget)
+                    + (SELECT coalesce(sum(size),0) FROM draft_blobs WHERE room IN budget)
                     + (SELECT coalesce(sum(size),0) FROM uploads WHERE room IN budget AND expires>?)""",
             (root, root, now),
         ).fetchone()[0]
@@ -306,6 +314,14 @@ class Store:
             "SELECT coalesce(sum(size),0) FROM uploads WHERE room=? AND expires>?",
             (room, self.clock()),
         ).fetchone()[0]
+        for present, size in db.execute(
+            "SELECT data IS NOT NULL,sum(size) FROM draft_blobs WHERE room=? GROUP BY data IS NOT NULL",
+            (room,),
+        ):
+            if present:
+                used += size
+            else:
+                reserved += size
         return {"used": used, "reserved": reserved, "quota": self.quota}
 
 
@@ -365,13 +381,30 @@ class Access:
         ).fetchone()
         if not row:
             raise HTTPException(401, "Agent disconnected. Request a new link from Connect agent.")
-        if self.route in {"/v1/state", "/v1/exchanges", "/v1/exchanges/activity", "/v1/activity"}:
+        if self.route in {
+            "/v1/state",
+            "/v1/exchanges",
+            "/v1/exchanges/activity",
+            "/v1/activity",
+            "/v1/brief",
+            "/v1/goals",
+        }:
             return row
         if self.job == row["paired_job"] and self.route in {
             "/v1/inbox",
             "/v1/jobs/{job_id}/plan",
             "/v1/jobs/{job_id}/prompt",
             "/v1/jobs/{job_id}/events",
+            "/v1/jobs/{job_id}/devices",
+            "/v1/jobs/{job_id}/device",
+            "/v1/jobs/{job_id}/drafts",
+            "/v1/jobs/{job_id}/drafts/{uid}/batch",
+            "/v1/jobs/{job_id}/drafts/{uid}/batch/{batch}/{sha}",
+            "/v1/jobs/{job_id}/drafts/{uid}/complete",
+            "/v1/jobs/{job_id}/drafts/{uid}/blob/{batch}/{sha}",
+            "/v1/jobs/{job_id}/drafts/{uid}/accept",
+            "/v1/jobs/{job_id}/drafts/{uid}/warning",
+            "/v1/jobs/{job_id}/drafts/{uid}/note",
             "/v1/jobs/{job_id}/outputs",
             "/v1/jobs/{job_id}/subagents",
             "/v1/jobs/{job_id}/claim",
@@ -441,6 +474,8 @@ class Access:
                     "This workspace is no longer available.",
                     headers={"X-AngySync-Workspace-Removed": "1"},
                 )
+            if not paired and self.route.startswith("/v1/jobs/{job_id}/drafts"):
+                raise HTTPException(403, "Use the selected device's task grant for draft transfer")
             if write:
                 db.execute("DELETE FROM leases WHERE room=? AND expires<=?", (row["room"], now))
             yield Session(

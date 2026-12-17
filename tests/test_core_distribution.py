@@ -70,6 +70,10 @@ def test_local_management_pairing_and_recovery_without_dashboard(tmp_path, monke
         room = manage("create", "Review")["room"]
         assert manage("rename", room, "Plan")["name"] == "Plan"
         assert manage("bind", room, str(project))["room"] == room
+        from angysync.client import config_path
+
+        saved = json.loads(config_path(project).read_text(encoding="utf8"))
+        assert saved["room"] == room and saved["name"] == "Plan"
         manage("bind", room, str(project), code=1)
         assert "Plan" in command(project, env, "status")
         link = command(project, env, "agent-link", "codex")

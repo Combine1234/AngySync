@@ -92,13 +92,16 @@ def config_path(root: Path) -> Path:
     return home() / "bindings" / (fingerprint + ".json")
 
 
-def save_binding(binding: Binding):
+def save_binding(binding: Binding, *, room: str | None = None, name: str | None = None):
     path = config_path(binding.root)
     if home().is_relative_to(binding.root.resolve()):
         raise Problem("Choose a project folder outside the directory that holds your credentials")
     if path.exists():
         raise Problem("This folder is already connected. Use 'angysync leave' to forget it first.")
-    private_write(path, json.dumps({"server": server_url(binding.server), "token": binding.token}))
+    info = {"server": server_url(binding.server), "token": binding.token}
+    if room:
+        info.update(room=safe_id(room), name=name)
+    private_write(path, json.dumps(info))
 
 
 def read_binding(start: Path | None = None) -> Binding:
@@ -130,6 +133,7 @@ def decode(response):
 class Client:
     def __init__(self, binding: Binding, http=None):
         self.binding = binding
+        self.verify_binding = None
         self._own = http is None
         self.http = (
             http
@@ -147,6 +151,8 @@ class Client:
             self.http.close()
 
     def request(self, method: str, path: str, **kwargs):
+        if self.verify_binding is not None:
+            self.verify_binding()
         headers = {**self.headers, **kwargs.pop("headers", {})}
         if not self._own:
             kwargs.pop("timeout", None)

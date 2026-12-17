@@ -10,6 +10,7 @@
   <p>
     <a href="https://angysync.robotarn.org/"><strong>เข้าใช้งาน AngySync ↗</strong></a> ·
     <a href="service.th.md">ใช้บริการ</a> ·
+    <a href="continuity.th.md">ตั้งเป้าหมายและส่งต่องาน</a> ·
     <a href="service.th.md#google">เชื่อมบัญชี Google</a> ·
     <a href="local.th.md">รันในเครื่อง</a> ·
     <a href="../README.md">English</a> ·
