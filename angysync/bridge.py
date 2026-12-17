@@ -322,7 +322,9 @@ def make_bridge(client: Client, keeper: Keeper | None = None, paired_job: str | 
 
     @server.tool()
     def inbox(job: str) -> dict[str, Any]:
-        """Read only this job's conflict decisions and previously blocked paths."""
+        """Read this job's conflicts. If both jobs are waiting, agree which file to release
+        first. Do not release automatically. An available entry only means the prior lease
+        ended. Verify your copy and use claim_files again before writing, even if listed."""
         return client.get("/inbox", job=safe_id(job))
 
     @server.tool()
