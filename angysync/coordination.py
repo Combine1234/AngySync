@@ -400,7 +400,8 @@ def inbox(access: Auth, job: str | None = None):
             )
             if row["hmem" if holding else "rmem"] != s.member or (job and job != mine):
                 continue
-            event_id = f"{mine}.{other}"
+            # The later job can be waiting on one path and holding another.
+            event_id = f"{mine}.{other}.{'holding' if holding else 'waiting'}"
             event = groups.setdefault(
                 event_id,
                 {

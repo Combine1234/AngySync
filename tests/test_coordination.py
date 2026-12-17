@@ -3,6 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from conftest import auth, claim, inbox, invite, join, start, workspace
 
+from angysync.chat import notices
+
 
 def test_single_use_and_workspace_isolation(api):
     assert api.post("/v1/workspaces", json={"name": "X", "display": "Z"}).status_code == 401
@@ -47,6 +49,57 @@ def test_reversed_order_only_notifies_later_prompt(api, team):
     assert not inbox(api, b)["conflicts"]
     assert inbox(api, a)["available"]
     assert claim(api, a, first, ["src/Total.py"])["acquired"]
+
+
+@pytest.mark.parametrize("reverse", [False, True], ids=["A-then-B", "B-then-A"])
+def test_mutual_wait_reports_each_holder_to_later_job(api, team, monkeypatch, reverse):
+    a, b, c = team
+    first, later = start(api, a), start(api, b)
+    lease_a = claim(api, a, first, ["A.py"])["acquired"][0]["id"]
+    lease_b = claim(api, b, later, ["B.py"])["acquired"][0]["id"]
+    requests = [(a, first, "B.py"), (b, later, "A.py")]
+    if reverse:
+        requests.reverse()
+    # Separate timestamps so the path tie-breaker cannot mask request order.
+    store = api.app.state.store
+    now = store.clock()
+    monkeypatch.setattr(store, "clock", lambda: now)
+    for user, job, path in requests:
+        assert claim(api, user, job, [path])["blocked"]
+        now += 1
+
+    assert not inbox(api, a)["conflicts"]
+    assert not inbox(api, c)["conflicts"]
+    data = inbox(api, b)
+    scoped = api.get("/v1/inbox", params={"job": later}, headers=auth(b["token"]))
+    assert scoped.json() == data
+    conflicts = data["conflicts"]
+    assert {entry["holding"]: entry["paths"] for entry in conflicts} == {
+        False: ["A.py"],
+        True: ["B.py"],
+    }
+    assert len(conflicts) == len({entry["id"] for entry in conflicts}) == 2
+    assert all(e["job"] == later and e["other_job"] == first for e in conflicts)
+    assert set(notices(data)) == {
+        "! Paused. Already reserved · Mai · A.py",
+        "! You hold the file. An earlier job is waiting · Mai · B.py",
+    }
+    state = api.get("/v1/state", headers=auth(b["token"])).json()
+    assert {item["id"]: item["job"] for item in state["leases"]} == {
+        lease_a: first,
+        lease_b: later,
+    }
+
+    api.post(
+        f"/v1/jobs/{first}/release", headers=auth(a["token"]), json={"leases": [lease_a]}
+    ).raise_for_status()
+    after = inbox(api, b)
+    assert after["conflicts"] == [entry for entry in conflicts if entry["holding"]]
+    assert [item["path"] for item in after["available"]] == ["A.py"]
+    assert set(notices(after)) == {
+        "→ Prior lease ended · A.py · Verify your copy and claim again.",
+        "! You hold the file. An earlier job is waiting · Mai · B.py",
+    }
 
 
 def test_agent_can_describe_hook_job_without_changing_prompt_order(api, team):
