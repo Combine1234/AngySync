@@ -1,16 +1,23 @@
 """MCP coordination, Flow actions and intentional image publication. No shell execution."""
 
 import contextlib
+import json
 import random
 import threading
 import time
-from collections.abc import Iterator
-from typing import Any
+from collections.abc import Iterable, Iterator
+from typing import Annotated, Any
 
 from .client import Client, Problem, job_origin, safe_id
-from .coordination import SubagentStatus
+from .coordination import MAX_LEASES_PER_REQUEST, SubagentStatus
 from .paths import local_path
 from .tracking import flow_tools
+
+
+def _lease_batches(ids: list[str]) -> Iterator[tuple[int, list[str]]]:
+    # An empty heartbeat keeps a job present. An empty release still checks ownership.
+    for offset in range(0, max(1, len(ids)), MAX_LEASES_PER_REQUEST):
+        yield offset, ids[offset : offset + MAX_LEASES_PER_REQUEST]
 
 
 class Keeper:
@@ -29,6 +36,11 @@ class Keeper:
                 return
             self.active[job] = time.monotonic()
             self.ids.setdefault(job, set()).update(leases)
+
+    def forget_leases(self, job: str, leases: Iterable[str]):
+        with self.guard:
+            if job in self.ids:
+                self.ids[job].difference_update(leases)
 
     def forget(self, job: str):
         with self.guard:
@@ -98,14 +110,9 @@ class Keeper:
                     continue
                 try:
                     if now >= next_renewal.get(job, 0):
-                        for i in range(0, max(1, len(ids)), 128):
-                            chunk = ids[i : i + 128]
+                        for _, chunk in _lease_batches(ids):
                             result = self.client.post(f"/jobs/{job}/heartbeat", leases=chunk)
-                            with self.guard:
-                                if job in self.ids:
-                                    self.ids[job].difference_update(
-                                        set(chunk) - set(result["renewed"])
-                                    )
+                            self.forget_leases(job, set(chunk) - set(result["renewed"]))
                         next_renewal[job] = now + 15
                     self.sync_plan(job)
                     backoff.pop(job, None)
@@ -137,6 +144,7 @@ def keep_alive(keeper: Keeper) -> Iterator[None]:
 
 def make_bridge(client: Client, keeper: Keeper | None = None, paired_job: str | None = None):
     from mcp.server.fastmcp import FastMCP
+    from mcp.types import CallToolResult, TextContent
 
     keeper = keeper or Keeper(client)
     server = FastMCP(
@@ -341,9 +349,28 @@ def make_bridge(client: Client, keeper: Keeper | None = None, paired_job: str | 
         return client.get("/files", path=path)
 
     @server.tool()
-    def release_files(job: str, leases: list[str]) -> dict[str, Any]:
-        """Release these lease IDs for your job without finishing unrelated work."""
-        return client.post(f"/jobs/{safe_id(job)}/release", leases=leases)
+    def release_files(job: str, leases: list[str]) -> Annotated[CallToolResult, dict[str, Any]]:
+        """Release your job's lease IDs in batches. On error, check or retry the unconfirmed IDs."""
+        job = safe_id(job)
+        ids = list(dict.fromkeys(leases))
+        summary: dict[str, Any] = {"released": 0}
+        for offset, chunk in _lease_batches(ids):
+            try:
+                result = client.post(f"/jobs/{job}/release", leases=chunk)
+                count = result.get("released") if isinstance(result, dict) else None
+                if type(count) is not int or not 0 <= count <= len(chunk):
+                    raise Problem("Invalid release count from server")
+            except (Problem, ValueError, OSError) as exc:
+                # A lost reply can mean the server already committed this batch.
+                summary.update(error=str(exc), unconfirmed=ids[offset:])
+                break
+            summary["released"] += count
+            keeper.forget_leases(job, chunk)
+        return CallToolResult(
+            isError="error" in summary,
+            structuredContent=summary,
+            content=[TextContent(type="text", text=json.dumps(summary))],
+        )
 
     @server.tool()
     def offer_handoff(lease: str, to: str) -> dict[str, Any]:

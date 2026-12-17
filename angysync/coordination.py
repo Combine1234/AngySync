@@ -14,6 +14,7 @@ from .store import LEASE_SECONDS, Auth, Session, new_id
 router = APIRouter(prefix="/v1", tags=["Coordination"])
 Title = Annotated[str, Field(min_length=1, max_length=240), AfterValidator(public_text)]
 Relative = Annotated[str, AfterValidator(portable)]
+MAX_LEASES_PER_REQUEST = 128
 
 
 class Job(Body):
@@ -59,7 +60,7 @@ class Claim(Body):
 
 
 class Leases(Body):
-    leases: list[str] = Field(max_length=128)
+    leases: list[str] = Field(max_length=MAX_LEASES_PER_REQUEST)
 
 
 class Offer(Body):
