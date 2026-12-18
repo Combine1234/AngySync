@@ -5,6 +5,8 @@ import threading
 from contextlib import ExitStack, closing
 from pathlib import Path
 
+from mcp.server.fastmcp.exceptions import ToolError
+
 from .bridge import Keeper, keep_alive, make_bridge
 from .client import Binding, Client, Problem
 
@@ -35,19 +37,29 @@ async def exchange(server_url: str, users: list[dict], root: Path, stack: ExitSt
     # Reply only to this scripted request, never to text from another workspace member.
     question_id = sent[1]["id"]
     inbox = await atlas.call_tool("agent_inbox", {"job": a})
-    if any(q["id"] == question_id for q in inbox[1]["questions"]):
-        await atlas.call_tool(
-            "answer_agent",
-            {
-                "job": a,
-                "question": question_id,
-                "text": "Use the saved byte offset for the next chunk.",
-            },
-        )
-        await nova.call_tool("agent_inbox", {"job": b})
+    if not any(q["id"] == question_id for q in inbox[1]["questions"]):
+        raise Problem("The sample question did not arrive.")
+    await atlas.call_tool(
+        "answer_agent",
+        {
+            "job": a,
+            "question": question_id,
+            "text": "Use the saved byte offset for the next chunk.",
+        },
+    )
+    replies = await nova.call_tool("agent_inbox", {"job": b})
+    answered = [
+        item
+        for item in replies[1]["exchanges"]
+        if item["recipient"] == a and item["status"] == "answered"
+    ]
+    if not any(item["id"] == question_id for item in answered) or not any(
+        item["kind"] == "plan" for item in answered
+    ):
+        raise Problem("The sample exchange did not complete.")
 
 
-def with_agents(server, users: list[dict], root: Path):
+def with_agents(server, users: list[dict], root: Path, *, dashboard: bool = False):
     """Wait for our own loopback listener before sending temporary member tokens."""
     done = threading.Event()
 
@@ -59,11 +71,14 @@ def with_agents(server, users: list[dict], root: Path):
         with ExitStack() as stack:
             try:
                 asyncio.run(exchange(url, users, root, stack))
-            except (Problem, OSError, ValueError, RuntimeError):
-                print(
-                    "The sample jobs could not start. You can still start tasks in both tabs.",
-                    flush=True,
+            except (Problem, ToolError, OSError, ValueError, RuntimeError):
+                hint = (
+                    "You can still start tasks in both tabs."
+                    if dashboard
+                    else f"In an unbound folder, run 'angysync connect --server {url}', "
+                    "enter a demo token privately, then run 'angysync status'."
                 )
+                print(f"The sample jobs could not start. {hint}", flush=True)
                 return
             print("Two scripted MCP clients have exchanged plans and a question.", flush=True)
             done.wait()

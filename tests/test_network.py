@@ -7,13 +7,18 @@ import secrets
 import socket
 import subprocess
 import sys
+import threading
 import time
 from contextlib import ExitStack
+from types import SimpleNamespace
 
 import httpx
 import pytest
+import uvicorn
+from mcp.server.fastmcp.exceptions import ToolError
 
-from angysync.client import Binding, Client
+from angysync import demo, launcher, server
+from angysync.client import Binding, Client, Problem
 from angysync.demo import exchange
 
 
@@ -71,7 +76,42 @@ def command(root, env, *args, stdin=None, code=0):
     return out.stdout.strip()
 
 
-def test_scripted_agent_example(live, tmp_path):
+@pytest.mark.parametrize("dashboard", [False, True], ids=["core", "dashboard"])
+@pytest.mark.parametrize("error", [Problem, ToolError])
+def test_demo_failure_suggests_the_available_client(
+    tmp_path, monkeypatch, capsys, dashboard, error
+):
+    web = tmp_path / "web"
+    if dashboard:
+        web.mkdir()
+        (web / "index.html").write_text("Optional dashboard", encoding="utf-8")
+    monkeypatch.setattr(server, "WEB_ROOT", web)
+    attempted = threading.Event()
+
+    def run(instance):
+        instance.started = True
+        assert attempted.wait(timeout=5)
+
+    async def fail(*args):
+        attempted.set()
+        raise error("private failure detail")
+
+    monkeypatch.setattr(uvicorn.Server, "run", run)
+    monkeypatch.setattr(demo, "exchange", fail)
+    launcher.run_server(SimpleNamespace(action="demo", port=9123, agents=True))
+    messages = [line for line in capsys.readouterr().out.splitlines() if "could not start" in line]
+    assert len(messages) == 1
+    message = messages[0]
+    assert "private failure detail" not in message and "angy_" not in message
+    if dashboard:
+        assert "tabs" in message and "angysync connect" not in message
+    else:
+        assert "angysync connect --server http://127.0.0.1:9123" in message
+        assert "angysync status" in message and "tab" not in message
+
+
+@pytest.mark.parametrize("missing", [None, "question", "plan"])
+def test_scripted_agent_example(live, tmp_path, monkeypatch, missing):
     url, env = live
     with ExitStack() as stack:
 
@@ -84,6 +124,21 @@ def test_scripted_agent_example(live, tmp_path):
         a = admin.post("/workspaces", name="Demo", display="Mai")
         first = connect(a["token"])
         b = admin.post("/join", invite=first.post("/invites")["invite"], display="Beam")
+        if missing:
+            post = Client.post
+
+            def interrupted(client, endpoint, **body):
+                if missing == "plan" and endpoint.endswith("/answer") and body["via"] == "bridge":
+                    raise Problem("Plan reply interrupted")
+                result = post(client, endpoint, **body)
+                if missing == "question" and endpoint.endswith("/receive"):
+                    result["questions"] = []
+                return result
+
+            monkeypatch.setattr(Client, "post", interrupted)
+            with pytest.raises(Problem, match="The sample"):
+                asyncio.run(exchange(url, [a, b], tmp_path, stack))
+            return
         asyncio.run(exchange(url, [a, b], tmp_path, stack))
         state = first.get("/state")
         assert len(state["jobs"]) == len(state["leases"]) == 2

@@ -123,7 +123,7 @@ A deleted home membership can still authenticate and use the project directory. 
 | `POST /jobs/{job}/claim` | `{"paths":["a","b"],"atomic":true}`. Up to 128 paths. Returns `ok`, `acquired` and `blocked`. Use `atomic:false` for independent edits only. |
 | `GET /inbox` | Live conflicts grouped by job pair and `holding`, ended waits and pending offers. Use `?job=ID` to limit decisions to the caller's job. Account-wide handoffs are omitted when filtered. |
 | `POST /jobs/{job}/heartbeat` | `{"leases":["LEASE_ID"]}`. Renew only the listed live lease IDs for 120 seconds. Confirm that the response includes each expected ID in `renewed`. |
-| `POST /jobs/{job}/release` | Same input as heartbeat. Release named lease IDs without closing the job. |
+| `POST /jobs/{job}/release` | Same input as heartbeat. Both endpoints reject more than 128 IDs with HTTP 422. Release keeps the job open and returns `{"released":1}` for one removed lease. Repeated, expired and other jobs' IDs add nothing to the count. |
 | `POST /jobs/{job}/finish` | Release reservations, clear outgoing waits and close the job. Repeated finish is safe. |
 | `POST /handoffs` | `{"lease":"LEASE_ID","to":"MEMBER_ID"}`. The current holder remains responsible until acceptance or expiry. |
 | `POST /handoffs/{offer}/accept` | Recipient only. Send `{"checked":true}` after checking the local copy. Returns a new job and lease. Old lease IDs are invalid. |

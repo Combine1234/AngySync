@@ -77,7 +77,7 @@ def run_server(args):
             if args.agents:
                 from .demo import with_agents
 
-                with_agents(server, users, Path(tmp))
+                with_agents(server, users, Path(tmp), dashboard=app.state.dashboard)
             else:
                 server.run()
         return

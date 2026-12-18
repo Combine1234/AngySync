@@ -111,6 +111,8 @@ For a smoke test, have two agents work in different copies of one project. Ask t
 
 The bridge also supports `shared_files` (metadata only), `release_files` and `offer_handoff`. The image publisher is limited to task outputs. There is no general file upload, download, shell, membership or acceptance tool. MCP is cooperative. A connected model decides when to call tools and reads messages when invoked. An idle model is not automatically woken by chat. Keep the web dashboard or `angysync chat` open to receive human-facing alerts.
 
+Call `release_files` once with all the lease IDs for a job. The bridge removes duplicates and sends batches of at most 128. Each batch commits separately. The `released` count includes only removals confirmed by the server. On an error, the tool sets `isError` and returns `released`, `error` and `unconfirmed` in both JSON text and structured content. The last attempted batch may have succeeded even if its reply was lost. Check `workspace_status` or retry the `unconfirmed` IDs for the same job. Already released IDs are safe to retry.
+
 Reservations made through MCP renew every 30 seconds for up to five minutes after the last tracked job activity while the bridge stays open. An agent must recheck before each write. Hook-only claims without an MCP renewal expire after two minutes. Run `angysync watch JOB_ID` if a long manual task needs continued renewal.
 
 ## Show delegated work under its parent
