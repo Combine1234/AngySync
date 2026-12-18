@@ -14,6 +14,35 @@ from .paths import local_path
 from .tracking import flow_tools
 
 
+def _compact_schema(schema):
+    """Drop generated display titles, preserving properties named 'title' and all constraints."""
+    if isinstance(schema, list):
+        return [_compact_schema(item) for item in schema]
+    if not isinstance(schema, dict):
+        return schema
+    return {
+        key: _compact_schema(value)
+        if key not in {"default", "const", "enum", "examples"}
+        else value
+        for key, value in schema.items()
+        if key != "title" or not isinstance(value, str)
+    }
+
+
+def overview_state(state):
+    goal = state.get("brief", {}).get("goal")
+    return {
+        "room": state["room"],
+        "me": state["me"],
+        "role": state["role"],
+        "share_prompts": state["share_prompts"],
+        "questions": state["questions"],
+        "leases": len(state["leases"]),
+        "goal": {key: goal[key] for key in ("version", "title")} if goal else None,
+        "jobs": [{k: job.get(k) for k in ("id", "seq", "agent", "title")} for job in state["jobs"]],
+    }
+
+
 def _lease_batches(ids: list[str]) -> Iterator[tuple[int, list[str]]]:
     # An empty heartbeat keeps a job present. An empty release still checks ownership.
     for offset in range(0, max(1, len(ids)), MAX_LEASES_PER_REQUEST):
@@ -147,11 +176,34 @@ def make_bridge(client: Client, keeper: Keeper | None = None, paired_job: str | 
     from mcp.types import CallToolResult, TextContent
 
     keeper = keeper or Keeper(client)
-    server = FastMCP(
+
+    class CompactBridge(FastMCP):
+        async def list_tools(self):
+            tools = await super().list_tools()
+            for tool in tools:
+                tool.inputSchema = _compact_schema(tool.inputSchema)
+                tool.outputSchema = _compact_schema(tool.outputSchema)
+            return tools
+
+        async def call_tool(self, name, arguments):
+            result = await super().call_tool(name, arguments)
+            # Keep the structured response intact, including optional and null fields.
+            if isinstance(result, tuple) and len(result) == 2:
+                blocks, data = result
+                if (
+                    isinstance(data, dict)
+                    and len(blocks) == 1
+                    and isinstance(blocks[0], TextContent)
+                ):
+                    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+                    return [blocks[0].model_copy(update={"text": text})], data
+            return result
+
+    server = CompactBridge(
         "AngySync",
         log_level="WARNING",
         instructions=(
-            "Read workspace_status before edits. Reuse paired_job if present, otherwise start "
+            "Read workspace_status before edits. Use check_updates for repeat checks. Reuse paired_job if present, otherwise start "
             "a job unless a hook supplied one. "
             "Use describe_job to share your assigned role and plan, then report_progress at "
             "milestones. For each actual delegation use report_subagent with a stable ref, name, "
@@ -172,11 +224,15 @@ def make_bridge(client: Client, keeper: Keeper | None = None, paired_job: str | 
     )
 
     @server.tool()
-    def workspace_status() -> dict[str, Any]:
-        """Inspect members, plans, live leases, and shared storage usage before planning."""
+    def workspace_status(overview: bool = False) -> dict[str, Any]:
+        """Read the full brief before edits. Use overview for a compact roster and goal."""
         from .device_client import workspace_overview
 
-        state = {**workspace_overview(client), **client.get("/exchanges", limit=10)}
+        state = workspace_overview(client)
+        if overview:
+            state = overview_state(state)
+        else:
+            state.update(client.get("/exchanges", limit=10))
         if paired_job:
             state["paired_job"] = getattr(client, "paired_job", paired_job)
         return state
@@ -303,11 +359,24 @@ def make_bridge(client: Client, keeper: Keeper | None = None, paired_job: str | 
         return result
 
     @server.tool()
-    def agent_inbox(job: str) -> dict[str, Any]:
-        """Read questions, replies and available closed questions. Use continue_question to pick one up."""
-        result = client.post(f"/jobs/{safe_id(job)}/receive")
-        keeper.touch(job, [])
+    async def agent_inbox(job: str, wait: int | None = None, after: int = 0) -> dict[str, Any]:
+        """Read the inbox. Set wait (0 to 20 seconds) for questions only, after a seen ID."""
+        import asyncio
+
+        target = progress_job(job)
+        if wait is not None or after:
+            return await asyncio.to_thread(
+                client.get, f"/jobs/{target}/questions", wait=wait or 0, after=after
+            )
+        result = await asyncio.to_thread(client.post, f"/jobs/{target}/receive")
+        keeper.touch(target, [])
         return result
+
+    @server.tool()
+    def check_updates(job: str | None = None, cursor: str = "") -> dict[str, Any]:
+        """Check active plans, permissions, claims and inbox. Reuse cursor. Read details on change."""
+        target = progress_job(job)
+        return client.get(f"/jobs/{target}/updates", cursor=cursor)
 
     @server.tool()
     def answer_agent(job: str, question: int, text: str) -> dict[str, Any]:

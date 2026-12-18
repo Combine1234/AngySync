@@ -1,12 +1,14 @@
 """Single-node persistence. SQLite serializes competing writers across threads."""
 
+import asyncio
 import hashlib
 import secrets
 import shutil
 import sqlite3
+import threading
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
@@ -228,6 +230,8 @@ class Store:
         self.demo_agents = False
         self.public_url: str | None = None
         self.clock = time.time
+        self._wait_lock = threading.Lock()
+        self._waiters = {}
         with self.db() as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(_SCHEMA)
@@ -250,6 +254,28 @@ class Store:
                 "CREATE INDEX IF NOT EXISTS sessions_by_member ON browser_sessions(member,created)"
             )
             db.execute("CREATE INDEX IF NOT EXISTS sessions_expiry ON browser_sessions(expires)")
+
+    @contextmanager
+    def listen_questions(self, job: str):
+        """Register before reading to close the gap between checking and waiting."""
+        event = asyncio.Event()
+        listener = (asyncio.get_running_loop(), event)
+        with self._wait_lock:
+            self._waiters.setdefault(job, set()).add(listener)
+        try:
+            yield event
+        finally:
+            with self._wait_lock:
+                self._waiters[job].discard(listener)
+                if not self._waiters[job]:
+                    del self._waiters[job]
+
+    def notify_questions(self, job: str):
+        with self._wait_lock:
+            for loop, event in self._waiters.get(job, ()):
+                # A listener can shut down after the transaction has committed.
+                with suppress(RuntimeError):
+                    loop.call_soon_threadsafe(event.set)
 
     @contextmanager
     def db(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
@@ -413,6 +439,8 @@ class Access:
             "/v1/jobs/{job_id}/finish",
             "/v1/jobs/{job_id}/ask",
             "/v1/jobs/{job_id}/receive",
+            "/v1/jobs/{job_id}/questions",
+            "/v1/jobs/{job_id}/updates",
             "/v1/jobs/{job_id}/continue",
             "/v1/jobs/{job_id}/answer",
             "/v1/jobs/{job_id}/sync",

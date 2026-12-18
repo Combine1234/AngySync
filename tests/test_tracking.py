@@ -148,6 +148,9 @@ def test_uvx_hooks_use_the_installed_commit_and_replace_only_owned_entries(
     tmp_path, monkeypatch, kind
 ):
     import importlib.metadata
+    import os
+    import shlex
+    import subprocess
     import sys
 
     from angysync import tracking
@@ -182,13 +185,16 @@ def test_uvx_hooks_use_the_installed_commit_and_replace_only_owned_entries(
     direct["vcs_info"]["commit_id"] = "b" * 40
     configure_flow(tmp_path, kind)
     assert json.loads(path.read_text("utf8"))["hooks"][event] == [custom, pinned("b" * 40)]
+    # Without a verified revision, use the installed interpreter, never a floating Git ref.
+    args = [sys.executable, "-I", "-m", "angysync", "flow-hook", kind]
+    fallback = handler(subprocess.list2cmdline(args) if os.name == "nt" else shlex.join(args))
     direct["vcs_info"]["commit_id"] = sha + " && echo unexpected"
     configure_flow(tmp_path, kind)
-    assert json.loads(path.read_text("utf8"))["hooks"][event] == [custom, handler(template)]
+    assert json.loads(path.read_text("utf8"))["hooks"][event] == [custom, fallback]
     direct["vcs_info"]["commit_id"] = sha
     direct["url"] = "https://example.org/other.git"
     configure_flow(tmp_path, kind)
-    assert json.loads(path.read_text("utf8"))["hooks"][event] == [custom, handler(template)]
+    assert json.loads(path.read_text("utf8"))["hooks"][event] == [custom, fallback]
     configure_flow(tmp_path, kind, remove=True)
     assert json.loads(path.read_text("utf8"))["hooks"][event] == [custom]
 

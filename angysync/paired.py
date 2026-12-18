@@ -8,11 +8,13 @@ import re
 import shutil
 import sys
 import tomllib
+import warnings
 from contextlib import closing
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from .client import Binding, Client, Problem, config_path, home, private_write, safe_id, server_url
+from .credentials import protect, unlock
 from .paths import local_path
 
 NAMES = {"codex": "Codex", "claude": "Claude Code", "gemini": "Gemini CLI", "agent": "Coding agent"}
@@ -50,8 +52,11 @@ def _mcp_config(root):
         # Start the reviewed revision each time, not whatever main contains that day.
         from .tracking import _cached_package
 
-        return {"command": uvx, "args": ["--from", _cached_package(PACKAGE), "angysync", *args]}
-    return {"command": shutil.which("angysync") or "angysync", "args": args}
+        package = _cached_package(PACKAGE)
+        if package != PACKAGE:
+            return {"command": uvx, "args": ["--from", package, "angysync", *args]}
+    # A wheel may have no VCS metadata. Reuse its interpreter instead of fetching HEAD.
+    return {"command": sys.executable, "args": ["-I", "-m", "angysync", *args]}
 
 
 def _codex_entry(config):
@@ -106,7 +111,7 @@ def configure_codex(root: Path, config):
 
 
 def _existing(root, *, offline_start=False):
-    data = json.loads(_file(root).read_text(encoding="utf-8"))
+    data = unlock(json.loads(_file(root).read_text(encoding="utf-8")))
     if data.get("device_grant"):
         from .device_client import resolve_device
 
@@ -143,10 +148,23 @@ def track_reservations(client, job, keeper):
     keeper.touch(job, [lease["id"] for lease in leases if lease["job"] == job])
 
 
+def _hidden(label):
+    if not sys.stdin.isatty():
+        raise Problem("Hidden input requires an interactive terminal.")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            return getpass.getpass(label)
+        except (getpass.GetPassWarning, EOFError) as exc:
+            raise Problem(
+                "Hidden input is unavailable. Run this command in a local terminal."
+            ) from exc
+
+
 def pair(root, args):
     if not root.is_dir() or home().is_relative_to(root):
         raise Problem("Choose a project outside the directory holding AngySync credentials.")
-    link = args.link or getpass.getpass("One-time agent link: ")
+    link = args.link or _hidden("One-time agent link: ")
     url, name, code = parse_link(link)
     if _file(root).is_file():
         if json.loads(_file(root).read_text(encoding="utf-8")).get("device_grant"):
@@ -194,7 +212,8 @@ def pair(root, args):
         binding.update(room=safe_id(result["room"]), room_name=result.get("room_name"))
     try:
         check_member_binding(root, binding)
-    except Problem:
+        private_write(_file(root), json.dumps(protect(binding)))
+    except (Problem, OSError, ValueError):
         # The link is spent, so end its task instead of leaving one nobody can reach.
         with (
             contextlib.suppress(Problem),
@@ -202,7 +221,6 @@ def pair(root, args):
         ):
             client.post(f"/jobs/{job}/finish")
         raise
-    private_write(_file(root), json.dumps(binding))
     print(
         f"Connected {NAMES[name]} as task #{int(result['seq'])}. Access lasts up to 24 hours or until finished."
     )
@@ -236,11 +254,48 @@ def pair(root, args):
     )
 
 
+def doctor(root):
+    """Report local metadata only. Never reveal addresses, identifiers, paths or tokens."""
+    from . import __version__
+    from .device_client import member_record
+
+    record = member_record(root)
+    member = {"server": record[0], "room": record[1]["id"]} if record else None
+    found = _paired_root(root)
+    path = _file(found) if found else None
+    task = json.loads(path.read_text(encoding="utf-8")) if path else None
+    if member is not None and (not member.get("room") or not member.get("server")):
+        state = "unverified_cli"
+    elif task is None:
+        state = "no_task"
+    elif not task.get("room") or not task.get("server"):
+        state = "unverified_task"
+    elif member is None:
+        state = "task_only"
+    elif member["server"] != task["server"] or member["room"] != task["room"]:
+        state = "workspace_mismatch"
+    else:
+        state = "matching_metadata"
+    config = root / ".codex" / "config.toml"
+    servers = {}
+    if config.is_file() and config.resolve() == config:
+        servers = tomllib.loads(config.read_text(encoding="utf-8")).get("mcp_servers", {})
+    return {
+        "cli_version": __version__,
+        "local_check": state,
+        "online_verified": False,
+        "task_present": task is not None,
+        "project_mcp": "angysync" in servers,
+    }
+
+
 def paired_command(root: Path, args):
     from .cli import active_job, history, output, report_subagent
 
     if args.action == "pair":
         return pair(root, args)
+    if args.operation == "doctor":
+        return output(doctor(root))
     found = _paired_root(root)
     if found is None:
         raise Problem("No paired agent here. Use Connect agent in the workspace first.")
@@ -260,6 +315,24 @@ def paired_command(root: Path, args):
         from .device_client import close_local, remember, verify_client, workspace_overview
 
         verify_client(client, job, cwd=root)
+        if op == "receive" and (args.wait is not None or args.after):
+            return output(client.get(prefix + "questions", wait=args.wait or 0, after=args.after))
+        if op == "updates":
+            return output(client.get(prefix + "updates", cursor=args.cursor))
+        if op == "share-prompt":
+            from .flow_text import WITHHELD, prompt_text
+            from .tracking import prompt_if_enabled
+
+            if not client.get("/state").get("share_prompts"):
+                raise Problem("Prompt sharing is off. Nothing sent.")
+            text = prompt_text(_hidden("Public prompt to review: "))
+            if not text or text == WITHHELD:
+                raise Problem("Empty or sensitive prompt. Nothing sent.")
+            print("Everyone in this workspace will see the following text:")
+            print(text)
+            if input("Type SHARE to publish, or press Enter to cancel: ") != "SHARE":
+                return output({"shared": False, "reason": "cancelled"})
+            return output(prompt_if_enabled(client, job, text))
         if op == "remember":
             from .device_client import folder_id
             from .devices import normalize_folders
@@ -324,6 +397,10 @@ def paired_command(root: Path, args):
         if op in ("activity", "exchanges"):
             return output(history(client, op, args))
         if op == "status":
+            if args.overview:
+                from .bridge import overview_state
+
+                return output({"paired_job": job, **overview_state(workspace_overview(client))})
             return output(
                 {
                     "paired_job": job,

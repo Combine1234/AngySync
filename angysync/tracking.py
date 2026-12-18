@@ -13,7 +13,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 from .client import Client, Problem, private_write, safe_id
-from .flow_text import WITHHELD, shared_text
+from .credentials import unlock
+from .flow_text import WITHHELD, prompt_text, shared_text
 from .paths import portable
 
 LIMIT = 8 * 1024**2
@@ -38,7 +39,7 @@ def prompt_if_enabled(client: Client, job: str, text: str, *, state=None, turn=N
     if not (state if state is not None else client.get("/state")).get("share_prompts"):
         return {"shared": False, "reason": "off"}
     try:
-        cleaned = shared_text(text)
+        cleaned = prompt_text(text)
     except ValueError:
         return {"shared": False, "reason": "sensitive"}
     if cleaned == WITHHELD:
@@ -284,7 +285,7 @@ def flow_hook(root: Path | None, kind: str):
         where = (root or cwd).resolve(strict=True)
         found = next((p for p in [where, *where.parents] if _file(p).is_file()), None)
         if found and cwd.is_relative_to(found):
-            data = json.loads(_file(found).read_bytes())
+            data = unlock(json.loads(_file(found).read_bytes()))
             if data.get("flow") == kind:
                 from .device_client import (
                     check_member_binding,
@@ -299,7 +300,7 @@ def flow_hook(root: Path | None, kind: str):
                 first = event.get("hook_event_name") in ("UserPromptSubmit", "BeforeAgent")
                 if first and data.get("device_grant"):
                     binding, job = resolve_device(found)
-                    data = json.loads(_file(found).read_bytes())
+                    data = unlock(json.loads(_file(found).read_bytes()))
                     if data.get("flow") != kind:
                         raise Problem("Flow observer changed")
                 with closing(Client(binding)) as client:

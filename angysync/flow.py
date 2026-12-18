@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, FastAPI, HTTPException, Query
 from pydantic import Field, field_validator
 
-from .flow_text import WITHHELD, shared_text
+from .flow_text import WITHHELD, prompt_text, shared_text
 from .room import Body
 from .store import Auth, Session
 
@@ -100,7 +100,7 @@ class Prompt(Body):
     @field_validator("text")
     @classmethod
     def safe_text(cls, value):
-        return shared_text(value)
+        return prompt_text(value)
 
 
 class Action(Body):

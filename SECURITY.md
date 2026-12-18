@@ -21,7 +21,7 @@ On a personal host, `angysync host --rotate-owner` replaces the owner key and in
 - Use loopback for local use and TLS through a private gateway for other machines. Keep the data directory outside shared folders. Do not put operator keys, member tokens, invites, terminal output containing them or demo links in issues, commits, prompts or screenshots.
 - Protect the operator's private directory, user profiles, keys and backups. Use filesystem ACLs for Windows accounts. The provider key is stored in the operator's private directory unless supplied through the environment.
 - Revoking another member prevents new operations under that membership. Already started downloads, local copies and exported messages cannot be recalled. Review active grants in each affected project.
-- **Connect agent** issues a separate one-time link. Treat that link as sensitive until used or expired. It appears in the copied setup prompt and may appear in the agent client's logs or shell history. For manual pairing run `angysync pair` and enter it at the hidden prompt. Creating another link cancels your previous unused one. The redeemed grant is stored under `~/.angysync/agents` and only permits shared coordination and the linked task's actions. It ends after 24 hours, when the task finishes, or when the member is revoked. Use **Disconnect agent** on the task for immediate revocation. The human member token remains independent.
+- **Connect agent** issues a separate one-time link. Treat that link as sensitive until used or expired. Older setup prompts may include it. Keep it out of chat, process arguments and shell history. For manual pairing run `angysync pair` and enter it at the hidden prompt. Creating another link cancels your previous unused one. The redeemed grant is stored under `~/.angysync/agents` and only permits shared coordination and the linked task's actions. It ends after 24 hours, when the task finishes, or when the member is revoked. Use **Disconnect agent** on the task for immediate revocation. The human member token remains independent.
 - The personal `host` keeps a local owner credential at `~/.angysync/host/owner.key`. Keep this folder, backups and any `tunnel.token` private. A shared link makes the login page reachable over the internet. Send each invite link only to its intended recipient. Anyone who obtains it before use and expiry can redeem it. Keep the origin on loopback and check the hostname before signing in. The tunnel provider terminates HTTPS.
 
 ## Project data
@@ -38,3 +38,9 @@ On a personal host, `angysync host --rotate-owner` replaces the owner key and in
 ## Reporting
 
 If private reporting is enabled, use the repository's **Security → Report a vulnerability** option. Otherwise ask the maintainer for a private reporting channel without publishing sensitive details. Include the version, affected feature, expected behavior and a minimal reproduction with fabricated data.
+
+## Local credential handling
+
+Keep pairing links out of command arguments, chat and logs. Enter them through the hidden terminal prompt. New Windows task and project credentials use current-user DPAPI. Other platforms use owner-only files. Existing unencrypted records remain readable. Processes running as the same user may still read credentials.
+
+Prefix a prompt with `[private]` to withhold it. Fenced code is withheld from prompt sharing, while Markdown drafts retain their separate source checks. Filters cannot identify all confidential prose. Disable automatic sharing for sensitive work.

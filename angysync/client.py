@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from .credentials import protect, unlock
 from .paths import clean_text
 
 DEFAULT_URL = "http://127.0.0.1:8844"
@@ -101,7 +102,7 @@ def save_binding(binding: Binding, *, room: str | None = None, name: str | None 
     info = {"server": server_url(binding.server), "token": binding.token}
     if room:
         info.update(room=safe_id(room), name=name)
-    private_write(path, json.dumps(info))
+    private_write(path, json.dumps(protect(info)))
 
 
 def read_binding(start: Path | None = None) -> Binding:
@@ -109,7 +110,7 @@ def read_binding(start: Path | None = None) -> Binding:
     for folder in (root, *root.parents):
         path = config_path(folder)
         if path.is_file():
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = unlock(json.loads(path.read_text(encoding="utf-8")))
             return Binding(folder, server_url(data["server"]), data["token"])
     raise Problem("No workspace for this folder. Run 'angysync init', 'join' or 'connect' here.")
 

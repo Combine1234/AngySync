@@ -23,7 +23,7 @@
 | See who owns an agent and what it is doing | [Read the agent map](workspace.md#follow-an-exchange) · [Find a past task](workspace.md#return-to-a-task) |
 | Follow a prompt, action or generated image | [Flow and per-member sharing](studio.md#choose-what-to-share) · [คู่มือภาษาไทย](studio.th.md) |
 | Continue from a teammate's file | [Import from GitHub](studio.md#bring-a-file-in-from-github) · [Edit, process and version files](studio.md#save-a-version-another-person-can-open) |
-| Connect Codex, Claude Code or Gemini CLI | [One-time links](connect-agents.md#paste-a-private-link-into-your-coding-client) · [Existing member setup](connect-agents.md#existing-member-setup) |
+| Connect Codex, Claude Code or Gemini CLI | [One-time links](connect-agents.md#connect-using-hidden-input) · [Existing member setup](connect-agents.md#existing-member-setup) |
 | Share assets outside Git | [Transfer from a terminal](quickstart.md#share-a-large-file) · [Review a merge](workspace.md#review-a-file-merge) |
 | Operate a server | [Deployment options](provider.md) · [Data and recovery](provider.md#data-and-recovery) · [Security](../SECURITY.md) |
 | Integrate or contribute | [HTTP API](api.md) · [Architecture](architecture.md) · [Local development](../CONTRIBUTING.md) · [Changes](../CHANGELOG.md) |

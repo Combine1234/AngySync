@@ -17,14 +17,20 @@ headers = {"Authorization": "Bearer " + getpass("Member token: ").strip()}
 with httpx.Client(base_url="http://127.0.0.1:8844/v1/", headers=headers) as api:
     state = api.get("state").raise_for_status().json()
     print(state["room"]["name"], state["jobs"])
-    job = api.post("jobs", json={
-        "title": "Review cart rounding", "agent": "Example", "ref": uuid4().hex
-    }).raise_for_status().json()
+    job = (
+        api.post(
+            "jobs", json={"title": "Review cart rounding", "agent": "Example", "ref": uuid4().hex}
+        )
+        .raise_for_status()
+        .json()
+    )
     prefix = "jobs/" + job["id"]
     try:
-        result = api.post(prefix + "/claim", json={
-            "paths": ["src/cart.py"], "atomic": True
-        }).raise_for_status().json()
+        result = (
+            api.post(prefix + "/claim", json={"paths": ["src/cart.py"], "atomic": True})
+            .raise_for_status()
+            .json()
+        )
         if result["ok"]:
             print("Granted", result["acquired"])
         else:
@@ -165,6 +171,8 @@ Use full job IDs in API calls. A member may ask or reply only as one of their ow
 | Request | Contract |
 | --- | --- |
 | `POST /jobs/{job}/ask` | Send `{"to":"OTHER_JOB_ID","text":"What is the response field?","via":"api"}`. Returns HTTP 201 with the integer question `id` and status `waiting`. |
+| `GET /jobs/{job}/questions?wait=20&after=98` | Return up to 50 open incoming questions after the supplied ID. Wait 0 to 20 seconds without acknowledging questions. Only the addressed job may use a task grant here. |
+| `GET /jobs/{job}/updates?cursor=...` | Omit the cursor for the initial snapshot. Reuse the opaque cursor to check for changes to plans, claims, permissions and questions. A read neither renews leases nor acknowledges questions. |
 | `POST /jobs/{job}/receive` | Mark up to 50 open incoming questions received. Returns `questions` and the latest 20 exchanges for this job. |
 | `POST /jobs/{job}/answer` | Send `{"question":1,"text":"Use grandTotal.","via":"api"}`. A second answer or an inactive sender returns 409. Only the addressed job can reply. |
 | `GET /exchanges` | Latest 30 by default. Optional `job`, `question`, `q`, `mine=true` for questions addressed to your jobs, `pending=true`, `unresolved=true` for closed questions without a reply or continuation, `limit` from 1 to 100, and the previous response's `before` for older pages. Reading history does not acknowledge receipt. |

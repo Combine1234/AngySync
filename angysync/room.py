@@ -178,53 +178,57 @@ def connection_state(now, checked):
 def state(access: Auth):
     """Current roster, active plans, live file reservations and storage usage."""
     with access.session() as s:
-        room = s.db.execute("SELECT id,name FROM rooms WHERE id=?", (s.room,)).fetchone()
-        members = s.db.execute(
-            "SELECT id,display,role FROM members WHERE room=? AND revoked IS NULL ORDER BY rowid",
-            (s.room,),
-        )
-        jobs = s.db.execute(
-            """SELECT j.id,j.member,j.title,j.agent,j.seq,j.created,j.last_seen,
-                      o.source,o.device,o.model,o.mode,coalesce(b.last_sync>?,0) AS bridge,
-                      p.expires AS paired_until,b.last_sync,
-                      (SELECT e.created FROM flow_events e WHERE e.room=j.room AND e.job=j.id
-                       AND e.kind<>'prompt' ORDER BY e.id DESC LIMIT 1) AS last_activity
-               FROM jobs j LEFT JOIN job_origins o ON o.job=j.id
-               LEFT JOIN agent_bridges b ON b.job=j.id
-               LEFT JOIN agent_sessions p ON p.job=j.id
-               WHERE j.room=? AND j.ended IS NULL AND j.last_seen>? ORDER BY j.seq""",
-            (s.now - BRIDGE_SECONDS, s.room, s.now - 3600),
-        )
-        tasks = [dict(job, connection=connection_state(s.now, job["last_sync"])) for job in jobs]
-        attach_subagents(s, {task["id"]: task for task in tasks})
-        leases = s.db.execute(
-            """SELECT l.id,l.job,l.path,l.expires,j.member FROM leases l JOIN jobs j ON l.job=j.id
-               WHERE l.room=? AND l.expires>? ORDER BY l.path_key""",
-            (s.room, s.now),
-        )
-        questions = s.db.execute(
-            """SELECT count(*) FROM exchanges e
-               JOIN jobs a ON a.id=e.sender JOIN jobs b ON b.id=e.recipient
-               WHERE e.room=? AND b.member=? AND e.answered IS NULL AND e.kind='question'
-               AND a.ended IS NULL AND b.ended IS NULL AND a.last_seen>? AND b.last_seen>?""",
-            (s.room, s.member, s.now - 3600, s.now - 3600),
-        ).fetchone()[0]
-        return {
-            "room": dict(room),
-            "demo_agents": s.store.demo_agents,
-            "public_url": s.store.public_url,
-            "me": s.member,
-            "role": s.role,
-            "share_prompts": s.shares_prompts(),
-            "hosted": s.store.hosted,
-            "members": list(map(dict, members)),
-            "jobs": tasks,
-            "questions": questions,
-            "leases": list(map(dict, leases)),
-            "lease_seconds": LEASE_SECONDS,
-            "storage": s.store.usage(s.db, s.room),
-            "now": s.now,
-        }
+        return workspace_snapshot(s)
+
+
+def workspace_snapshot(s: Session):
+    room = s.db.execute("SELECT id,name FROM rooms WHERE id=?", (s.room,)).fetchone()
+    members = s.db.execute(
+        "SELECT id,display,role FROM members WHERE room=? AND revoked IS NULL ORDER BY rowid",
+        (s.room,),
+    )
+    jobs = s.db.execute(
+        """SELECT j.id,j.member,j.title,j.agent,j.seq,j.created,j.last_seen,
+                  o.source,o.device,o.model,o.mode,coalesce(b.last_sync>?,0) AS bridge,
+                  p.expires AS paired_until,b.last_sync,
+                  (SELECT e.created FROM flow_events e WHERE e.room=j.room AND e.job=j.id
+                   AND e.kind<>'prompt' ORDER BY e.id DESC LIMIT 1) AS last_activity
+           FROM jobs j LEFT JOIN job_origins o ON o.job=j.id
+           LEFT JOIN agent_bridges b ON b.job=j.id
+           LEFT JOIN agent_sessions p ON p.job=j.id
+           WHERE j.room=? AND j.ended IS NULL AND j.last_seen>? ORDER BY j.seq""",
+        (s.now - BRIDGE_SECONDS, s.room, s.now - 3600),
+    )
+    tasks = [dict(job, connection=connection_state(s.now, job["last_sync"])) for job in jobs]
+    attach_subagents(s, {task["id"]: task for task in tasks})
+    leases = s.db.execute(
+        """SELECT l.id,l.job,l.path,l.expires,j.member FROM leases l JOIN jobs j ON l.job=j.id
+           WHERE l.room=? AND l.expires>? ORDER BY l.path_key""",
+        (s.room, s.now),
+    )
+    questions = s.db.execute(
+        """SELECT count(*) FROM exchanges e
+           JOIN jobs a ON a.id=e.sender JOIN jobs b ON b.id=e.recipient
+           WHERE e.room=? AND b.member=? AND e.answered IS NULL AND e.kind='question'
+           AND a.ended IS NULL AND b.ended IS NULL AND a.last_seen>? AND b.last_seen>?""",
+        (s.room, s.member, s.now - 3600, s.now - 3600),
+    ).fetchone()[0]
+    return {
+        "room": dict(room),
+        "demo_agents": s.store.demo_agents,
+        "public_url": s.store.public_url,
+        "me": s.member,
+        "role": s.role,
+        "share_prompts": s.shares_prompts(),
+        "hosted": s.store.hosted,
+        "members": list(map(dict, members)),
+        "jobs": tasks,
+        "questions": questions,
+        "leases": list(map(dict, leases)),
+        "lease_seconds": LEASE_SECONDS,
+        "storage": s.store.usage(s.db, s.room),
+        "now": s.now,
+    }
 
 
 @router.post("/messages", status_code=201, tags=["Chat"])

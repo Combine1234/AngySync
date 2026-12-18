@@ -4,13 +4,15 @@
 
 For an online project, start with the one-time setup below. If you run the local host and want owner access to its home project, [set up local MCP](quickstart.md#connect-a-local-agent) on that computer. A browser account alone never starts an agent.
 
-## Paste a private link into your coding client
+<a id="paste-a-private-link-into-your-coding-client"></a>
+
+## Connect using hidden input
 
 ![Copy a one-time link with project setup instructions](images/connect-agent.png)
 
 1. The project owner selects **Invite → Copy invite link** and sends it privately to one teammate. The teammate enters a display name in the browser and chooses **Set up sign-in** to [return on other devices](workspace.md#first-sign-in). Keep the member token and password out of agent chats.
 2. After joining, choose **Copy for Codex**. Returning members and owners can open **Agent map → Connect agent**. Claude Code, Gemini CLI and other coding agents have their own setup prompts in the same menu.
-3. Paste the copied prompt into a chat with terminal access in the **intended project**. It contains a one-time link and the setup command. The agent needs uv and Git, or an up-to-date AngySync CLI. Review any client permission prompts. **Copy link only** provides the URL without instructions for clients that can open a setup guide and keep the URL fragment intact.
+3. In the intended project, run `angysync pair --codex` for Codex or `angysync pair` for another client. Use **Copy link only** at the hidden terminal prompt. Keep URLs out of chat, command arguments and logs. If a setup prompt contains a link, use the manual command instead.
 4. Verify the agent appears under your name, then assign work. Each grant is limited to that task. Start a new pairing for another project or after finishing. Use a separate checkout for simultaneous agents. To end the grant, click the agent, then **Task # → Disconnect agent**.
 
 The link expires after ten minutes. Generating a fresh link invalidates your previous unused link. No private member token is copied into the prompt. The link itself is sensitive until redeemed. Keep it out of tickets, public chats and logs. It authorizes reading shared status and agent questions, reporting progress, asking and answering as one job, and managing that job's reservations and publishing task events and approved images for up to 24 hours. It cannot invite members, read DMs, download files or execute code on the server.
@@ -19,7 +21,7 @@ The link expires after ten minutes. Generating a fresh link invalidates your pre
 
 ### Use the current chat before MCP reloads
 
-Run `angysync pair --codex` in your project and enter the link at the hidden prompt if you prefer manual setup. Omit `--codex` to leave project configuration untouched. The grant is stored in the local user's private AngySync directory. If using uvx, replace `angysync` with `uvx --from git+https://github.com/Combine1234/AngySync.git angysync`. Use the task and question numbers your team actually sees.
+Run `angysync pair --codex` in your project and enter the link at the hidden prompt when pairing manually. Omit `--codex` to leave project configuration untouched. The grant is stored in the local user's private AngySync directory. If using uvx, replace `angysync` with `uvx --from git+https://github.com/Combine1234/AngySync.git angysync`. Use the task and question numbers your team actually sees.
 
 ```sh
 angysync agent status
@@ -207,3 +209,13 @@ Merge this project-level hook configuration where your Claude Code installation 
 ```
 
 For both adapters, supported writes are denied when the job, paths or provider cannot be verified. The handler does not explicitly approve tool execution. Client settings, disabled hooks, hook timeouts, shell commands, other MCP tools and direct edits can bypass these checks. Verify the behavior with disposable files in your own agent host. The repository tests exercise sample hook payloads and a real MCP stdio session, without invoking paid AI models.
+
+## Compact status and incoming questions
+
+Read the full workspace brief before editing. For repeat checks use `angysync agent status --overview` or MCP `workspace_status(overview=true)` for a compact roster and goal. Call `angysync agent updates` or `check_updates` to get a cursor and supply it on the next call with `--cursor` or `cursor`. Refresh details on changes. Discard old cursors on reconnect. A summary does not grant a file claim.
+
+Use `angysync agent receive --wait 20` or MCP `agent_inbox(job=paired_job, wait=20)` to wait up to 20 seconds for open questions. With `--after 98`, only IDs above 98 are returned. Use your last processed ID. A wait ends after one result or timeout, without acknowledging questions, starting a model, renewing claims or sending an answer. The ordinary inbox still acknowledges receipt. A second server process may take up to two seconds to observe a question. Older hosts can use the ordinary inbox.
+
+Run `angysync agent doctor` for an offline binding check that omits identifiers and credentials. If a record is unverified, check the intended folder and workspace before changing any login. For manual sharing, omit automatic observers and run `angysync agent share-prompt` in a private terminal. This previews one prompt and requires confirmation and an enabled workspace preference.
+
+Developers can run `uv run --with tiktoken==0.14.0 python scripts/benchmark_coordination.py` for synthetic response sizes and local timing. Text and structured tokens are two representations of one response. These counts exclude model usage and network transit.

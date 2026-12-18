@@ -7,8 +7,9 @@ from .paths import public_text
 # This check is intentionally conservative. Withhold the whole submission rather
 # than trying to keep a possibly sensitive suffix from a multi-line credential.
 _PRIVATE = re.compile(
+    r"^\s*\[private\]|(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqps?)://[^\s]+@"
     # A snake_case identifier such as agent_cannot_publish_a_draft is not a key.
-    r"(?:angy|join|internal|agent|pair|session|device)_"
+    r"|(?:angy|join|internal|agent|pair|session|device)_"
     r"(?!(?-i:[a-z]{1,15}(?:_[a-z]{1,15}){2,})(?![a-z0-9_-]))[a-z0-9_-]{24,}"
     # Words such as task-management-system contain "sk-".
     r"|(?<![a-z0-9])sk-[a-z0-9_-]{12,}"
@@ -122,3 +123,10 @@ def shared_text(text: str, limit: int = 6000) -> str:
     value = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "  ").strip()
     public_text(value.replace("\n", " "))
     return value if len(value) <= limit else value[: limit - 1] + "…"
+
+
+def prompt_text(text: str) -> str:
+    """Keep pasted code blocks out of prompt sharing without blocking Markdown drafts."""
+    if re.search(r"(?m)^\s*(?:```|~~~)", text):
+        return WITHHELD
+    return shared_text(text)

@@ -10,6 +10,7 @@ from functools import cache
 from pathlib import Path
 
 from .client import Binding, Client, Problem, config_path, private_write, safe_id, server_url
+from .credentials import protect, unlock
 from .devices import normalize_folders
 from .store import digest, issue
 
@@ -152,7 +153,7 @@ def remember(client, job, name, folders):
     path = _file(root)
     folders = normalize_folders(folders)
     with _locked(path):
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = unlock(json.loads(path.read_text(encoding="utf-8")))
         if data["job"] != job or data["token"] != client.binding.token or data.get("device_grant"):
             raise Problem("Pairing has changed or is already registered. Check device settings.")
         fingerprint = folder_id(root, folders)
@@ -176,7 +177,7 @@ def remember(client, job, name, folders):
             "folders": folders,
             "fingerprint": fingerprint,
         }
-        private_write(path, json.dumps(data))
+        private_write(path, json.dumps(protect(data)))
         verify_client(client, job, cwd=getattr(client, "paired_cwd", None))
         return {**info, "status": "Approve the device and listed folders in the workspace."}
 
@@ -201,7 +202,7 @@ def resolve_device(root: Path, http=None, *, offline_start=False, expected=None,
 
     path = _file(root)
     with _locked(path):
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = unlock(json.loads(path.read_text(encoding="utf-8")))
         if expected is not None and device_scope(data) != expected:
             raise Problem("Device or workspace changed. Reopen the approved project.")
         verify_folder(root, data)
@@ -239,7 +240,7 @@ def resolve_device(root: Path, http=None, *, offline_start=False, expected=None,
                 )
                 grant["key"] = encoded
                 grant["pending"] = _protect(successor)
-                private_write(path, json.dumps(data))
+                private_write(path, json.dumps(protect(data)))
                 try:
                     result = client.post(
                         "/devices/resume",
@@ -259,7 +260,7 @@ def resolve_device(root: Path, http=None, *, offline_start=False, expected=None,
                 data.update(
                     token=result["token"], job=safe_id(result["id"]), expires=result["expires"]
                 )
-                private_write(path, json.dumps(data))
+                private_write(path, json.dumps(protect(data)))
                 return Binding(root, url, data["token"]), data["job"]
         raise Problem("Device not approved, expired or revoked. Check the website and pair again.")
 
@@ -269,12 +270,12 @@ def close_local(root, job):
 
     path = _file(root)
     with _locked(path):
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = unlock(json.loads(path.read_text(encoding="utf-8")))
         if data["job"] != job:
             return
         if "device_grant" in data:
             data.update(token="", expires=0)
-            private_write(path, json.dumps(data))
+            private_write(path, json.dumps(protect(data)))
         else:
             path.unlink(missing_ok=True)
 
@@ -364,7 +365,7 @@ def verify_client(client, job, *, cwd=None):
 
     def verify():
         try:
-            data = json.loads(_file(client.binding.root).read_text(encoding="utf-8"))
+            data = unlock(json.loads(_file(client.binding.root).read_text(encoding="utf-8")))
             if (
                 job != data["job"]
                 or data["server"] != client.binding.server

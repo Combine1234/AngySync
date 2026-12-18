@@ -97,8 +97,19 @@ def parser() -> argparse.ArgumentParser:
     configure.add_argument("--remove", action="store_true")
     paired = command("agent", "Use a linked agent without a member token")
     actions = paired.add_subparsers(dest="operation", required=True)
-    for name in ("status", "receive", "finish", "mcp", "watch"):
+    actions.add_parser("status").add_argument(
+        "--overview", action="store_true", help="Show a compact roster and goal"
+    )
+    for name in ("finish", "mcp", "watch"):
         actions.add_parser(name)
+    receive = actions.add_parser("receive")
+    receive.add_argument("--wait", type=int, help="Peek at incoming questions for 0 to 20 seconds")
+    receive.add_argument("--after", type=int, default=0, help="Skip question IDs already seen")
+    actions.add_parser("updates", help="Check for changes without reading questions").add_argument(
+        "--cursor", default=""
+    )
+    actions.add_parser("share-prompt", help="Preview and confirm a single public prompt locally")
+    actions.add_parser("doctor", help="Check local project bindings without contacting a server")
     remember = actions.add_parser(
         "remember", help="Request approval for a device and selected folders"
     )
@@ -294,7 +305,8 @@ def parser() -> argparse.ArgumentParser:
 
 
 def output(value):
-    print(json.dumps(value, indent=2, ensure_ascii=False))
+    options = {"indent": 2} if sys.stdout.isatty() else {"separators": (",", ":")}
+    print(json.dumps(value, ensure_ascii=False, **options))
 
 
 def bind(args, root: Path):

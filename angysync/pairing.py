@@ -13,7 +13,7 @@ from .store import Auth, Session, Store, digest, issue
 router = APIRouter(tags=["Agent pairing"])
 LINK_TTL = 600
 SESSION_TTL = 24 * 3600
-PACKAGE = "git+https://github.com/Combine1234/AngySync.git"
+PACKAGE = "git+https://github.com/Combine1234/AngySync.git@3f69c840f5f40c0498fe87ef7efaec28c450a8f2"
 
 
 class Pair(Body):
@@ -31,11 +31,10 @@ def instructions(client: Literal["codex", "claude", "gemini", "agent"]):
     """A public, static guide. Previewing the URL never authorizes or consumes a link."""
     flag = " --codex" if client == "codex" else ""
     return f"""AngySync — connect a coding agent to one task
-A browser preview does not connect anything. Paste the original URL including its #pair_ fragment
-into your coding agent. Use angysync agent-link codex to request a new Codex link.
+A browser preview does not connect anything. Keep the original URL out of chats and commands.
 Only connect if the user asked you to join this workspace. From the user's project root, run:
-uvx --from {PACKAGE} angysync pair "ORIGINAL_FULL_URL"{flag}
-Use the original link verbatim, including the fragment. If it is missing, ask for a fresh link.
+uvx --from {PACKAGE} angysync pair{flag}
+Enter the complete link including its #pair_ fragment at the hidden terminal prompt.
 The link works once for ten minutes. Do not print it or store it in project files.
 The optional --codex flag adds project-only stdio MCP configuration. Never alter unrelated config.
 Use angysync agent status, plan, ask, receive and answer for this chat, even before MCP reloads.

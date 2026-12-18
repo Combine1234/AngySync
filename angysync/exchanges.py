@@ -1,11 +1,14 @@
 """Public, job-addressed questions. Private messages never enter this stream."""
 
+import asyncio
+import hashlib
+import json
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import Field
 
-from .room import Body, Line
+from .room import Body, Line, workspace_snapshot
 from .store import BRIDGE_SECONDS, Auth, Session
 
 router = APIRouter(prefix="/v1", tags=["Agent exchanges"])
@@ -179,7 +182,9 @@ def ask(job_id: str, body: Question, access: Auth):
                VALUES(?,?,?,'question',?,?,?)""",
             (s.room, job_id, body.to, body.via, body.text, s.now),
         )
-        return {"id": cur.lastrowid, "status": "waiting"}
+        question_id = cur.lastrowid
+    access.store.notify_questions(body.to)
+    return {"id": question_id, "status": "waiting"}
 
 
 @router.post("/jobs/{job_id}/continue", status_code=201)
@@ -234,34 +239,112 @@ def continue_question(job_id: str, body: Continuation, access: Auth):
             "INSERT INTO exchange_followups(previous,next,actor) VALUES(?,?,?)",
             (body.question, new, job_id),
         )
-        return {
-            "id": new,
-            "follow_up_of": body.question,
-            "status": "received" if received is not None else "waiting",
-        }
+    access.store.notify_questions(recipient)
+    return {
+        "id": new,
+        "follow_up_of": body.question,
+        "status": "received" if received is not None else "waiting",
+    }
+
+
+def _pending(s, job_id, after=0):
+    _active(s, job_id)
+    return s.db.execute(
+        """SELECT e.id,e.sender,e.question,j.agent,j.seq,m.display
+           FROM exchanges e JOIN jobs j ON j.id=e.sender JOIN members m ON m.id=j.member
+           WHERE e.recipient=? AND e.room=? AND e.kind='question' AND e.answered IS NULL
+             AND j.ended IS NULL AND j.last_seen>? AND e.id>? ORDER BY e.id LIMIT 50""",
+        (job_id, s.room, s.now - 3600, after),
+    ).fetchall()
+
+
+@router.get("/jobs/{job_id}/questions")
+async def questions(
+    job_id: str,
+    access: Auth,
+    wait: int = Query(0, ge=0, le=20),
+    after: int = Query(0, ge=0, le=2**63 - 1),
+):
+    """Wait for public questions addressed to this active job. Never acknowledge on peek."""
+
+    def read():
+        with access.session() as s:
+            return list(map(dict, _pending(s, job_id, after)))
+
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + wait
+    with access.store.listen_questions(job_id) as signal:
+        while True:
+            signal.clear()
+            rows = await asyncio.to_thread(read)
+            remaining = deadline - loop.time()
+            if rows or remaining <= 0:
+                return {"questions": rows}
+            # No transaction or worker thread stays open while waiting. Recheck revocations
+            # and writes made by a different server process even without a local signal.
+            try:
+                await asyncio.wait_for(signal.wait(), min(remaining, 2))
+            except TimeoutError:
+                pass
 
 
 @router.post("/jobs/{job_id}/receive")
 def receive(job_id: str, access: Auth):
     """Acknowledge incoming open questions and read the job's most recent exchanges."""
     with access.session(write=True) as s:
-        _active(s, job_id)
-        rows = s.db.execute(
-            """SELECT e.id,e.sender,e.question,j.agent,j.seq,m.display
-               FROM exchanges e JOIN jobs j ON j.id=e.sender JOIN members m ON m.id=j.member
-               WHERE e.recipient=? AND e.room=? AND e.kind='question' AND e.answered IS NULL
-                 AND j.ended IS NULL AND j.last_seen>? ORDER BY e.id LIMIT 50""",
-            (job_id, s.room, s.now - 3600),
-        ).fetchall()
+        return _inbox(s, job_id, acknowledge=True)
+
+
+def _inbox(s: Session, job_id: str, *, acknowledge: bool):
+    rows = _pending(s, job_id)
+    if acknowledge:
         s.db.executemany(
             "UPDATE exchanges SET received=? WHERE id=? AND received IS NULL",
             [(s.now, row["id"]) for row in rows],
         )
-        available = _history(s, None, None, 10, available_for=job_id)
+    available = _history(s, None, None, 10, available_for=job_id)
+    return {
+        "questions": list(map(dict, rows)),
+        "available": available["exchanges"],
+        **_history(s, job_id, None, 20),
+    }
+
+
+@router.get("/jobs/{job_id}/updates")
+def updates(job_id: str, access: Auth, cursor: str = Query("", max_length=32)):
+    """Read a consistent snapshot without acknowledging questions or advancing a shared offset."""
+    with access.session() as s:
+        inbox = _inbox(s, job_id, acknowledge=False)
+        state = workspace_snapshot(s)
+        for job in state["jobs"]:
+            job.pop("last_seen")
+            job.pop("last_sync", None)
+        state.pop("now")
+        # Include activity outside the inbox window and changes awaiting a full brief read.
+        latest = s.db.execute(
+            """SELECT max(id) FROM flow_events WHERE room=?
+               AND kind IN ('task','exchange','review','file','test')""",
+            (s.room,),
+        ).fetchone()[0]
+        # The brief settles expired ballots. Signal the deadline without writing here.
+        vote_due = s.db.execute(
+            """SELECT EXISTS(SELECT 1 FROM goal_proposals
+               WHERE room=? AND state='voting' AND deadline<=?)""",
+            (s.room, s.now),
+        ).fetchone()[0]
+        payload = json.dumps(
+            [job_id, state, inbox, latest, vote_due], sort_keys=True, separators=(",", ":")
+        )
+        revision = hashlib.sha256(payload.encode()).hexdigest()[:32]
+        if revision == cursor:
+            return {"changed": False, "cursor": revision}
         return {
-            "questions": list(map(dict, rows)),
-            "available": available["exchanges"],
-            **_history(s, job_id, None, 20),
+            "changed": True,
+            "cursor": revision,
+            "share_prompts": state["share_prompts"],
+            "jobs": len(state["jobs"]),
+            "leases": len(state["leases"]),
+            "questions": state["questions"],
         }
 
 
