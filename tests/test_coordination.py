@@ -280,3 +280,182 @@ def test_invalid_paths(api, path):
     j = start(api, u)
     r = api.post(f"/v1/jobs/{j}/claim", headers=auth(u["token"]), json={"paths": [path]})
     assert r.status_code == 422
+
+
+@pytest.mark.parametrize("offered,other", [("Src", "src/a.py"), ("src/A.py", "SRC")])
+def test_handoff_rechecks_all_overlaps_at_acceptance(api, team, offered, other):
+    sender, recipient, _ = team
+    job = start(api, sender)
+    original = claim(api, sender, job, [offered])["acquired"][0]
+    offer = (
+        api.post(
+            "/v1/handoffs",
+            headers=auth(sender["token"]),
+            json={"to": recipient["id"], "lease": original["id"]},
+        )
+        .raise_for_status()
+        .json()
+    )
+    # The sender is entitled to add a nested reservation after making the offer.
+    overlap, neighbour = claim(api, sender, job, [other, "src2/a.py"])["acquired"]
+
+    def accept():
+        return api.post(
+            f"/v1/handoffs/{offer['id']}/accept",
+            headers=auth(recipient["token"]),
+            json={"checked": True},
+        )
+
+    assert accept().status_code == 409
+    state = api.get("/v1/state", headers=auth(sender["token"])).raise_for_status().json()
+    assert [entry["id"] for entry in state["jobs"]] == [job]
+    assert {item["id"] for item in state["leases"]} == {
+        original["id"],
+        overlap["id"],
+        neighbour["id"],
+    }
+    assert [item["id"] for item in inbox(api, recipient)["offers"]] == [offer["id"]]
+    api.post(
+        f"/v1/jobs/{job}/release", headers=auth(sender["token"]), json={"leases": [overlap["id"]]}
+    ).raise_for_status()
+    accepted = accept().raise_for_status().json()
+    assert accepted["lease"]["path"] == offered
+    assert accepted["lease"]["id"] != original["id"]
+    assert accept().status_code == 404
+
+
+@pytest.mark.parametrize("order", [(0, 1, 2), (2, 0, 1), (0, 2, 1)])
+def test_folder_wait_preserves_each_job_and_only_notifies_the_later_prompt(api, team, order):
+    a, b, c = team
+    jobs = {index: start(api, team[index]) for index in order}
+    ja, jb, jc = (jobs[i] for i in range(3))
+    first, second = claim(api, a, ja, ["src/a.py", "src/c.py"])["acquired"]
+    third = claim(api, b, jb, ["src/b.py"])["acquired"][0]
+    for _ in range(2):
+        result = claim(api, c, jc, ["src"])
+        assert not result["ok"] and len(result["blocked"]) == 3
+
+    def check(remaining):
+        recipient = inbox(api, c)
+        assert len(recipient["available"]) == (0 if remaining else 1)
+        expected = {holder for holder in remaining if order.index(holder) < order.index(2)}
+        assert {e["other_job"] for e in recipient["conflicts"]} == {jobs[h] for h in expected}
+        assert all(e["paths"] == ["src"] and not e["holding"] for e in recipient["conflicts"])
+        for holder in (0, 1):
+            events = inbox(api, team[holder])["conflicts"]
+            if holder in remaining and order.index(holder) > order.index(2):
+                assert len(events) == 1 and events[0]["holding"] and events[0]["other_job"] == jc
+                assert events[0]["paths"] == remaining[holder]
+            else:
+                assert not events
+        for user, job in zip(team, (ja, jb, jc), strict=True):
+            scoped = api.get("/v1/inbox", params={"job": job}, headers=auth(user["token"]))
+            assert scoped.raise_for_status().json() == inbox(api, user)
+
+    check({0: ["src/a.py", "src/c.py"], 1: ["src/b.py"]})
+    for user, job, item, remaining in [
+        (a, ja, first, {0: ["src/c.py"], 1: ["src/b.py"]}),
+        (a, ja, second, {1: ["src/b.py"]}),
+        (b, jb, third, {}),
+    ]:
+        api.post(
+            f"/v1/jobs/{job}/release", headers=auth(user["token"]), json={"leases": [item["id"]]}
+        ).raise_for_status()
+        check(remaining)
+    assert [info["path"] for info in inbox(api, c)["available"]] == ["src"]
+    assert claim(api, c, jc, ["src"])["ok"]
+    assert not inbox(api, c)["available"]
+
+
+def test_folder_wait_expires_per_lease_and_refreshes_after_retry(api, team, monkeypatch):
+    a, b, c = team
+    first, second, requester = (start(api, person) for person in team)
+    store = api.app.state.store
+    now = store.clock()
+    monkeypatch.setattr(store, "clock", lambda: now)
+    claim(api, a, first, ["src/a"])
+    now += 60
+    claim(api, b, second, ["src/b"])
+    claim(api, c, requester, ["src"])
+    now += 61
+    data = inbox(api, c)
+    assert not data["available"]
+    assert [item["other_job"] for item in data["conflicts"]] == [second]
+    claim(api, a, first, ["src/new"])
+    # The new lease is included only after an explicit retry.
+    assert [item["other_job"] for item in inbox(api, c)["conflicts"]] == [second]
+    assert not claim(api, c, requester, ["src"])["ok"]
+    assert {item["other_job"] for item in inbox(api, c)["conflicts"]} == {first, second}
+    now += 60
+    assert [item["other_job"] for item in inbox(api, c)["conflicts"]] == [first]
+    now += 61
+    assert [entry["path"] for entry in inbox(api, c)["available"]] == ["src"]
+
+
+def test_accepting_one_file_does_not_cancel_a_wait_for_its_folder(api, team):
+    a, b, c = team
+    first, second, waiter = (start(api, user) for user in team)
+    offered = claim(api, a, first, ["src/a"])["acquired"][0]
+    claim(api, b, second, ["src/b"])
+    assert not claim(api, c, waiter, ["src"])["ok"]
+    offer = (
+        api.post(
+            "/v1/handoffs", headers=auth(a["token"]), json={"to": c["id"], "lease": offered["id"]}
+        )
+        .raise_for_status()
+        .json()
+    )
+    api.post(
+        f"/v1/handoffs/{offer['id']}/accept", headers=auth(c["token"]), json={"checked": True}
+    ).raise_for_status()
+    state = inbox(api, c)
+    assert not state["available"]
+    assert [(entry["other_job"], entry["paths"]) for entry in state["conflicts"]] == [
+        (second, ["src"])
+    ]
+
+
+def test_handoff_racing_a_nested_claim_has_only_one_winner(api, team):
+    sender, recipient, _ = team
+    job = start(api, sender)
+    lease = claim(api, sender, job, ["src"])["acquired"][0]
+    offer = (
+        api.post(
+            "/v1/handoffs",
+            headers=auth(sender["token"]),
+            json={"lease": lease["id"], "to": recipient["id"]},
+        )
+        .raise_for_status()
+        .json()
+    )
+
+    with ThreadPoolExecutor(2) as pool:
+        accept = pool.submit(
+            api.post,
+            f"/v1/handoffs/{offer['id']}/accept",
+            headers=auth(recipient["token"]),
+            json={"checked": True},
+        )
+        nested = pool.submit(claim, api, sender, job, ["src/lib/a.py"])
+        assert (accept.result().status_code, nested.result()["ok"]) in {(409, True), (200, False)}
+    leases = api.get("/v1/state", headers=auth(sender["token"])).raise_for_status().json()["leases"]
+    assert len({item["job"] for item in leases}) == 1
+
+
+def test_folder_wait_survives_a_secondary_release_and_cleans_up_on_finish(api, team):
+    a, b, c = team
+    first, second, waiting = (start(api, user) for user in team)
+    claim(api, a, first, ["src/a"])
+    extra = claim(api, b, second, ["src/b", "src/c"])["acquired"]
+    assert not claim(api, c, waiting, ["src"])["ok"]
+    api.post(
+        f"/v1/jobs/{second}/release", headers=auth(b["token"]), json={"leases": [extra[0]["id"]]}
+    ).raise_for_status()
+    data = inbox(api, c)
+    assert {e["other_job"] for e in data["conflicts"]} == {first, second}
+    assert not data["available"]
+    api.post(f"/v1/jobs/{waiting}/finish", headers=auth(c["token"])).raise_for_status()
+    with api.app.state.store.db() as db:
+        assert db.execute("SELECT count(*) FROM wait_blockers").fetchone()[0] == 0
+        assert not db.execute("PRAGMA foreign_key_check").fetchall()
+    assert not inbox(api, c)["conflicts"]

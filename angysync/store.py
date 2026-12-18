@@ -163,6 +163,14 @@ CREATE TABLE IF NOT EXISTS waits(
  lease TEXT NOT NULL, path TEXT NOT NULL, path_key TEXT NOT NULL, created REAL NOT NULL,
  PRIMARY KEY(requester,path_key)
 );
+-- The first blocking lease stays in waits so existing rows remain valid.
+CREATE TABLE IF NOT EXISTS wait_blockers(
+ requester TEXT NOT NULL, path_key TEXT NOT NULL,
+ lease TEXT NOT NULL REFERENCES leases ON DELETE CASCADE,
+ PRIMARY KEY(requester,path_key,lease),
+ FOREIGN KEY(requester,path_key) REFERENCES waits(requester,path_key) ON DELETE CASCADE
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS by_blocking_lease ON wait_blockers(lease);
 CREATE TABLE IF NOT EXISTS offers(
  id TEXT PRIMARY KEY, lease TEXT NOT NULL REFERENCES leases ON DELETE CASCADE,
  recipient TEXT NOT NULL REFERENCES members, UNIQUE(lease,recipient)

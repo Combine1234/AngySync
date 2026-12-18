@@ -299,6 +299,16 @@ def claim(job_id: str, body: Claim, access: Auth):
                    created=excluded.created WHERE waits.lease<>excluded.lease""",
                 (job_id, current["job"], current["id"], wanted, path_key, s.now),
             )
+            # Keep the exact blockers from this attempt. A new holder is not a
+            # replacement for a released lease until the requester retries.
+            s.db.execute(
+                "DELETE FROM wait_blockers WHERE requester=? AND path_key=?", (job_id, path_key)
+            )
+            if len(others) > 1:
+                s.db.executemany(
+                    "INSERT INTO wait_blockers(requester,path_key,lease) VALUES(?,?,?)",
+                    ((job_id, path_key, item["id"]) for item in others[1:]),
+                )
             blocked.extend(
                 {
                     "path": lease["path"],
@@ -392,18 +402,25 @@ def inbox(access: Auth, job: str | None = None):
         if job:
             s.job(job)
         rows = s.db.execute(
-            """SELECT w.*,a.seq AS rseq,b.seq AS hseq,a.member AS rmem,b.member AS hmem,
-                      r.display AS rname,h.display AS hname,l.id AS live
-               FROM waits w JOIN jobs a ON w.requester=a.id JOIN jobs b ON w.holder=b.id
-               JOIN members r ON a.member=r.id JOIN members h ON b.member=h.id
-               LEFT JOIN leases l ON l.id=w.lease AND l.expires>?
+            """SELECT w.requester,w.path,b.id AS holder,a.seq AS rseq,b.seq AS hseq,
+                      a.member AS rmem,b.member AS hmem,r.display AS rname,h.display AS hname,
+                      l.path AS held_path
+               FROM waits w JOIN jobs a ON w.requester=a.id
+               JOIN members r ON a.member=r.id
+               LEFT JOIN leases l ON l.id IN (
+                   SELECT w.lease UNION ALL SELECT x.lease FROM wait_blockers x
+                   WHERE x.requester=w.requester AND x.path_key=w.path_key
+               ) AND l.expires>?
+               LEFT JOIN jobs b ON b.id=l.job AND b.room=a.room
+               LEFT JOIN members h ON h.id=b.member
                WHERE a.room=? AND (a.member=? OR b.member=?) AND a.ended IS NULL
-               AND a.last_seen>? ORDER BY w.created,w.path_key""",
+               AND a.last_seen>? ORDER BY w.created,w.path_key,b.seq,l.path_key""",
             (s.now, s.room, s.member, s.member, s.now - 3600),
         )
         groups, available = {}, []
         for row in rows:
-            if row["live"] is None:
+            # A single null row means every lease from this attempt ended.
+            if row["holder"] is None:
                 if row["rmem"] == s.member and (not job or job == row["requester"]):
                     available.append(
                         {
@@ -429,10 +446,14 @@ def inbox(access: Auth, job: str | None = None):
                     "other_job": other,
                     "holding": holding,
                     "other": row["rname" if holding else "hname"],
-                    "paths": [],
+                    "paths": {},
                 },
             )
-            event["paths"].append(row["path"])
+            # Several child files can block one folder or share one parent.
+            path = row["held_path"] if holding else row["path"]
+            event["paths"][path] = None
+        for event in groups.values():
+            event["paths"] = list(event["paths"])
         offers = s.db.execute(
             """SELECT o.id,l.path,m.display AS sender,l.expires FROM offers o
                JOIN leases l ON o.lease=l.id JOIN jobs j ON j.id=l.job
@@ -472,16 +493,24 @@ def accept(offer_id: str, body: Accept, access: Auth):
     """A human confirms local file freshness before acquiring a new lease."""
     with access.session(write=True) as s:
         row = s.db.execute(
-            """SELECT l.id,l.path FROM offers o JOIN leases l ON o.lease=l.id
+            """SELECT l.id,l.path,l.path_key FROM offers o JOIN leases l ON o.lease=l.id
                WHERE o.id=? AND o.recipient=? AND l.room=?""",
             (offer_id, s.member, s.room),
         ).fetchone()
         if not row:
             raise HTTPException(404, "Offer expired or not addressed to this member")
+        # A job may own both a folder and its contents. Transferring either
+        # to a new job would split that reservation. Recheck inside this write.
+        if any(item["id"] != row["id"] for item in overlapping(s, row["path_key"])):
+            raise HTTPException(
+                409,
+                "Release overlapping parent or child reservations before accepting this handoff",
+            )
         job = begin(s, Job(title="Handoff: " + row["path"][:220]))
         s.db.execute(
-            "DELETE FROM waits WHERE lease=? AND requester IN (SELECT id FROM jobs WHERE member=?)",
-            (row["id"], s.member),
+            """DELETE FROM waits WHERE lease=? AND requester IN (SELECT id FROM jobs WHERE member=?)
+               AND (path_key=? OR (path_key>? AND path_key<?))""",
+            (row["id"], s.member, row["path_key"], row["path_key"] + "/", row["path_key"] + "0"),
         )
         s.db.execute("DELETE FROM leases WHERE id=?", (row["id"],))
         lease = reserve(s, job["id"], row["path"])
