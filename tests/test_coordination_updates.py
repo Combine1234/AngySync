@@ -318,3 +318,64 @@ def test_update_cursor_flags_a_due_master_goal_without_writing(api, team):
         state = db.execute("SELECT state FROM goal_proposals WHERE id=?", (proposal,)).fetchone()[0]
     assert state == "voting"
     assert brief(api, grant)["goal"]["version"] == 1
+
+
+def test_update_cursor_ignores_renewals_but_detects_expiry_and_replacement(api, team, monkeypatch):
+    owner = team[0]
+    store = api.app.state.store
+    now = store.clock()
+    monkeypatch.setattr(store, "clock", lambda: now)
+    grant = redeem(api, link(api, owner)).raise_for_status().json()
+    headers = auth(grant["token"])
+    job = grant["id"]
+    base = f"/v1/jobs/{job}/"
+
+    def claim():
+        return (
+            api.post(base + "claim", headers=headers, json={"paths": ["src"]})
+            .raise_for_status()
+            .json()["acquired"][0]
+        )
+
+    def poll(cursor=""):
+        return (
+            api.get(base + "updates", params={"cursor": cursor}, headers=headers)
+            .raise_for_status()
+            .json()
+        )
+
+    item = claim()
+    before = poll()
+    for _ in range(4):
+        now += 15
+        result = (
+            api.post(base + "heartbeat", headers=headers, json={"leases": [item["id"]]})
+            .raise_for_status()
+            .json()
+        )
+        assert result["renewed"] == [item["id"]] and result["expires"] > item["expires"]
+        assert not poll(before["cursor"])["changed"]
+    now += 121
+    expired = poll(before["cursor"])
+    assert expired["changed"] and expired["leases"] == 0
+    replacement = claim()
+    assert item["id"] != replacement["id"]
+    assert poll(before["cursor"])["changed"]
+    assert poll(expired["cursor"])["changed"]
+
+
+def test_doctor_uses_paired_root_from_child_directory(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANGYSYNC_HOME", str(tmp_path / "private"))
+    root = tmp_path / "project"
+    child = root / "src" / "nested"
+    child.mkdir(parents=True)
+    path = paired._file(root)
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"server": "https://example.org", "room": "a" * 24}))
+    (root / ".codex").mkdir()
+    (root / ".codex" / "config.toml").write_text('[mcp_servers.angysync]\ncommand = "angysync"\n')
+    assert paired.doctor(child)["project_mcp"]
+    assert paired.doctor(child) == paired.doctor(root)
+    # A nested pairing starts a different project, even without an MCP entry.
+    paired._file(child).write_text(json.dumps({"server": "https://example.org", "room": "b" * 24}))
+    assert not paired.doctor(child)["project_mcp"]

@@ -319,6 +319,10 @@ def updates(job_id: str, access: Auth, cursor: str = Query("", max_length=32)):
         for job in state["jobs"]:
             job.pop("last_seen")
             job.pop("last_sync", None)
+        # A renewal keeps the same lease ID. Expiry, release and replacement
+        # still change the set of live leases returned by workspace_snapshot.
+        for lease in state["leases"]:
+            lease.pop("expires")
         state.pop("now")
         # Include activity outside the inbox window and changes awaiting a full brief read.
         latest = s.db.execute(

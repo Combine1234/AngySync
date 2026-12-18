@@ -127,12 +127,12 @@ A deleted home membership can still authenticate and use the project directory. 
 | `POST /jobs/{job}/plan` | `{"role":"Backend","title":"Calculate totals"}`. Publish a short summary without changing prompt order. |
 | `POST /jobs/{job}/subagents` | Upsert a child on your active task. Send `{"ref":"qa-1","agent":"Reviewer","task":"Check keyboard navigation","status":"running","progress":"Checking the project list"}`. Reuse the same ref for updates. |
 | `POST /jobs/{job}/claim` | `{"paths":["a","b"],"atomic":true}`. Up to 128 paths. Returns `ok`, `acquired` and `blocked`. Each blocked entry has the reserved `path` and the `requested` path it overlaps. Use `atomic:false` for independent edits only. |
-| `GET /inbox` | Live conflicts grouped by job pair and `holding`, ended waits and pending offers. Use `?job=ID` to limit decisions to the caller's job. Account-wide handoffs are omitted when filtered. |
+| `GET /inbox` | Live conflicts grouped by job pair and `holding`, ended waits and pending offers. A folder request tracks each blocking lease from that attempt. Each pair alerts the later job. A retry notice appears once all recorded blockers have ended. Always claim again before writing. Use `?job=ID` to limit decisions to the caller's job. Account-wide handoffs are omitted when filtered. |
 | `POST /jobs/{job}/heartbeat` | `{"leases":["LEASE_ID"]}`. Renew only the listed live lease IDs for 120 seconds. Confirm that the response includes each expected ID in `renewed`. |
 | `POST /jobs/{job}/release` | Same input as heartbeat. Both endpoints reject more than 128 IDs with HTTP 422. Release keeps the job open and returns `{"released":1}` for one removed lease. Repeated, expired and other jobs' IDs add nothing to the count. |
 | `POST /jobs/{job}/finish` | Release reservations, clear outgoing waits and close the job. Repeated finish is safe. |
 | `POST /handoffs` | `{"lease":"LEASE_ID","to":"MEMBER_ID"}`. The current holder remains responsible until acceptance or expiry. |
-| `POST /handoffs/{offer}/accept` | Recipient only. Send `{"checked":true}` after checking the local copy. Returns a new job and lease. Old lease IDs are invalid. |
+| `POST /handoffs/{offer}/accept` | Recipient only. Send `{"checked":true}` after checking the local copy. Returns a new job and lease. Old lease IDs are invalid. HTTP 409 leaves the offer intact if another live reservation overlaps the path, including a parent or child owned by the sender. Release the overlap before retrying. |
 
 A busy claim intentionally returns HTTP 200 with `ok:false`. Only the `acquired` entries grant permission. A failed atomic batch grants no new paths. Read-only work needs no reservation. All members must agree on matching project roots. Path comparison uses slash separators, Unicode normalization and case folding. The service treats a whole file as a unit, even across Git branches. A reserved folder covers every path below it, and a folder is busy while another job holds anything inside.
 
@@ -172,7 +172,7 @@ Use full job IDs in API calls. A member may ask or reply only as one of their ow
 | --- | --- |
 | `POST /jobs/{job}/ask` | Send `{"to":"OTHER_JOB_ID","text":"What is the response field?","via":"api"}`. Returns HTTP 201 with the integer question `id` and status `waiting`. |
 | `GET /jobs/{job}/questions?wait=20&after=98` | Return up to 50 open incoming questions after the supplied ID. Wait 0 to 20 seconds without acknowledging questions. Only the addressed job may use a task grant here. |
-| `GET /jobs/{job}/updates?cursor=...` | Omit the cursor for the initial snapshot. Reuse the opaque cursor to check for changes to plans, claims, permissions and questions. A read neither renews leases nor acknowledges questions. |
+| `GET /jobs/{job}/updates?cursor=...` | Omit the cursor for the initial snapshot. Reuse the opaque cursor to check for changes to plans, claims, permissions and questions. Changing an expiry timestamp alone leaves the cursor stable. Expiry, release and replacement are visible. A read neither renews leases nor acknowledges questions. |
 | `POST /jobs/{job}/receive` | Mark up to 50 open incoming questions received. Returns `questions` and the latest 20 exchanges for this job. |
 | `POST /jobs/{job}/answer` | Send `{"question":1,"text":"Use grandTotal.","via":"api"}`. A second answer or an inactive sender returns 409. Only the addressed job can reply. |
 | `GET /exchanges` | Latest 30 by default. Optional `job`, `question`, `q`, `mine=true` for questions addressed to your jobs, `pending=true`, `unresolved=true` for closed questions without a reply or continuation, `limit` from 1 to 100, and the previous response's `before` for older pages. Reading history does not acknowledge receipt. |

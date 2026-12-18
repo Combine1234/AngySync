@@ -276,7 +276,7 @@ def doctor(root):
         state = "workspace_mismatch"
     else:
         state = "matching_metadata"
-    config = root / ".codex" / "config.toml"
+    config = (found or root) / ".codex" / "config.toml"
     servers = {}
     if config.is_file() and config.resolve() == config:
         servers = tomllib.loads(config.read_text(encoding="utf-8")).get("mcp_servers", {})
