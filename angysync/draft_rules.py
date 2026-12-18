@@ -23,10 +23,16 @@ EXTENSIONS = set(
 """.split()
 )
 PRIVATE = re.compile(
-    r"(?:^|[._-])(?:env|credentials?|secrets?|keystore|tokens?|passwords?|authfile|"
+    r"(?:^|[._-])(?:env|credentials?|secrets?|keystore|authfile|"
     r"id_rsa|id_dsa|id_ed25519|private[-_]?key|service[-_]?account|kubeconfig)(?:$|[._-])",
     re.I,
 )
+# Design tokens and sign-in code are ordinary source. The same names on a data file are not.
+PRIVATE_DATA = re.compile(r"(?:^|[._-])(?:tokens?|passwords?)(?:$|[._-])", re.I)
+DATA = set(
+    ".txt .md .mdx .rst .json .html .htm .yaml .yml .toml .xml .sql .graphql .gql .sh .ps1".split()
+)
+TYPE_DECLARATION = re.compile(r"(?:^|[._-])env(?=\.d\.ts$)", re.I)
 KEY_MATERIAL = re.compile(
     r"(?:sk|rk|pk)_(?:live|test)_[a-z0-9]{8,}|AKIA[A-Z0-9]{16}|"
     r"(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://\S+:\S+@|"
@@ -37,6 +43,14 @@ Outcome = Literal["unknown", "passed", "failed"]
 Revision = Annotated[int, Field(ge=1, le=2**31 - 1)]
 
 
+def private_name(path: PurePosixPath) -> bool:
+    parts = [*path.parts[:-1], TYPE_DECLARATION.sub("", path.name)]
+    return any(
+        PRIVATE.search(part) or (path.suffix.lower() in DATA and PRIVATE_DATA.search(part))
+        for part in parts
+    )
+
+
 def allowed_path(name: str) -> str:
     name = portable(name)
     path = PurePosixPath(name)
@@ -45,7 +59,7 @@ def allowed_path(name: str) -> str:
         or len(path.parts) < 2
         or path.name.startswith(".")
         or path.suffix.lower() not in EXTENSIONS
-        or any(PRIVATE.search(p) for p in path.parts)
+        or private_name(path)
     ):
         raise ValueError("Choose a source file under an approved folder")
     normalize_folders([str(path.parent)])
