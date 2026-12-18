@@ -240,6 +240,20 @@ def report_subagent(job_id: str, body: Subagent, access: Auth):
         return dict(row)
 
 
+def overlapping(s: Session, path_key: str) -> list:
+    """Live leases on this path, a folder above it, or anything below it."""
+    return s.db.execute(
+        """SELECT l.*,j.member,j.title,j.seq,m.display FROM leases l
+           JOIN jobs j ON j.id=l.job JOIN members m ON m.id=j.member
+           WHERE l.room=:room AND l.expires>:now AND (
+               l.path_key=:path
+               OR substr(l.path_key,1,length(:path)+1)=:path||'/'
+               OR substr(:path,1,length(l.path_key)+1)=l.path_key||'/')
+           ORDER BY l.path_key""",
+        {"room": s.room, "now": s.now, "path": path_key},
+    ).fetchall()
+
+
 def reserve(s: Session, job: str, path: str, lease_id: str | None = None) -> dict:
     expires = s.now + LEASE_SECONDS
     path_key = key(path)
@@ -267,31 +281,33 @@ def claim(job_id: str, body: Claim, access: Auth):
             if path_key in seen:
                 continue
             seen.add(path_key)
-            current = s.db.execute(
-                """SELECT l.*, j.member,j.title,j.seq,m.display FROM leases l
-                   JOIN jobs j ON j.id=l.job JOIN members m ON m.id=j.member
-                   WHERE l.room=? AND l.path_key=?""",
-                (s.room, path_key),
-            ).fetchone()
-            if not current or current["job"] == job_id:
-                free[path_key] = (path, current["id"] if current else None)
+            live = overlapping(s, path_key)
+            others = [lease for lease in live if lease["job"] != job_id]
+            if not others:
+                own = next((x["id"] for x in live if x["path_key"] == path_key), None)
+                free[path_key] = (path, own)
                 continue
+            # Wait on the requested path. A folder may have several holders.
+            current = others[0]
+            wanted = current["path"] if current["path_key"] == path_key else path
             s.db.execute(
                 """INSERT INTO waits VALUES(?,?,?,?,?,?)
                    ON CONFLICT(requester,path_key) DO UPDATE SET
                    holder=excluded.holder,lease=excluded.lease,path=excluded.path,
                    created=excluded.created WHERE waits.lease<>excluded.lease""",
-                (job_id, current["job"], current["id"], current["path"], path_key, s.now),
+                (job_id, current["job"], current["id"], wanted, path_key, s.now),
             )
-            blocked.append(
+            blocked.extend(
                 {
-                    "path": current["path"],
-                    "holder": current["display"],
-                    "member": current["member"],
-                    "title": current["title"],
-                    "job": current["job"],
-                    "notify_me": job["seq"] > current["seq"],
+                    "path": lease["path"],
+                    "requested": path,
+                    "holder": lease["display"],
+                    "member": lease["member"],
+                    "title": lease["title"],
+                    "job": lease["job"],
+                    "notify_me": job["seq"] > lease["seq"],
                 }
+                for lease in others
             )
         acquired = []
         if not (body.atomic and blocked):

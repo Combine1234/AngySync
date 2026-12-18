@@ -103,8 +103,7 @@ def check_take(s, row, job):
     paths = json.loads(row["paths"])
     ds.verify_paths(s, job, paths)
     check_bases(s, paths)
-    held = ds.locks(s)
-    if any(p in held and held[p]["job"] != job for p in map(ds.key, paths)):
+    if ds.held_elsewhere(s, job, paths):
         raise HTTPException(409, "Ask the current worker to pause or wait until the lease expires")
     if row["state"] == "editing" and job == row["holder"]:
         raise HTTPException(409, "Use resume to reclaim your current reservations")

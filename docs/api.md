@@ -120,7 +120,7 @@ A deleted home membership can still authenticate and use the project directory. 
 | `POST /jobs` | `{"title":"Build cart","agent":"Codex","ref":"turn-42"}`. Register early. The optional per-member ref is an idempotency key. A fresh human request needs a fresh ref. Returns `id` and workspace-local `seq`. |
 | `POST /jobs/{job}/plan` | `{"role":"Backend","title":"Calculate totals"}`. Publish a short summary without changing prompt order. |
 | `POST /jobs/{job}/subagents` | Upsert a child on your active task. Send `{"ref":"qa-1","agent":"Reviewer","task":"Check keyboard navigation","status":"running","progress":"Checking the project list"}`. Reuse the same ref for updates. |
-| `POST /jobs/{job}/claim` | `{"paths":["a","b"],"atomic":true}`. Up to 128 paths. Returns `ok`, `acquired` and `blocked`. Use `atomic:false` for independent edits only. |
+| `POST /jobs/{job}/claim` | `{"paths":["a","b"],"atomic":true}`. Up to 128 paths. Returns `ok`, `acquired` and `blocked`. Each blocked entry has the reserved `path` and the `requested` path it overlaps. Use `atomic:false` for independent edits only. |
 | `GET /inbox` | Live conflicts grouped by job pair and `holding`, ended waits and pending offers. Use `?job=ID` to limit decisions to the caller's job. Account-wide handoffs are omitted when filtered. |
 | `POST /jobs/{job}/heartbeat` | `{"leases":["LEASE_ID"]}`. Renew only the listed live lease IDs for 120 seconds. Confirm that the response includes each expected ID in `renewed`. |
 | `POST /jobs/{job}/release` | Same input as heartbeat. Both endpoints reject more than 128 IDs with HTTP 422. Release keeps the job open and returns `{"released":1}` for one removed lease. Repeated, expired and other jobs' IDs add nothing to the count. |
@@ -128,7 +128,7 @@ A deleted home membership can still authenticate and use the project directory. 
 | `POST /handoffs` | `{"lease":"LEASE_ID","to":"MEMBER_ID"}`. The current holder remains responsible until acceptance or expiry. |
 | `POST /handoffs/{offer}/accept` | Recipient only. Send `{"checked":true}` after checking the local copy. Returns a new job and lease. Old lease IDs are invalid. |
 
-A busy claim intentionally returns HTTP 200 with `ok:false`. Only the `acquired` entries grant permission. A failed atomic batch grants no new paths. Read-only work needs no reservation. All members must agree on matching project roots. Path comparison uses slash separators, Unicode normalization and case folding. The service treats a whole file as a unit, even across Git branches.
+A busy claim intentionally returns HTTP 200 with `ok:false`. Only the `acquired` entries grant permission. A failed atomic batch grants no new paths. Read-only work needs no reservation. All members must agree on matching project roots. Path comparison uses slash separators, Unicode normalization and case folding. The service treats a whole file as a unit, even across Git branches. A reserved folder covers every path below it, and a folder is busy while another job holds anything inside.
 
 The first committed claim holds the path. The larger registration sequence in the conflicting pair receives the human notification, including when that member already holds the lease. For example, job 42 can claim faster than job 41. Job 41 receives a machine-readable busy result and job 42 sees a decision in the inbox. Job 43, unrelated, sees neither alert. The inbox shows current state.
 
@@ -154,7 +154,7 @@ Upgraded workspaces have a `snapshot` for a task that predates the log. Use the 
 | --- | --- |
 | `POST /agent-links` | Member bearer. Returns a single-use `code`, `expires` and `ttl` (600 seconds). Replaces this member's unused link. |
 | `DELETE /agent-links` | Member bearer. Cancel your outstanding unused link. |
-| `POST /agent-pair` | No bearer. Send `{"code":"…","agent":"Codex"}` and optional `mode`, `device` and `model` labels. Atomically consumes the link, creates one job and returns its `id`, `seq`, `agent`, `expires` and a scoped `token` once. |
+| `POST /agent-pair` | No bearer. Send `{"code":"…","agent":"Codex"}` and optional `mode`, `device` and `model` labels. Add `room` with the workspace ID you expect to get HTTP 409 for a different workspace without using the link. Atomically consumes the link, creates one job and returns its `id`, `seq`, `agent`, `expires` and a scoped `token` once. |
 
 The browser builds a private URL with the code in the fragment. A GET of the setup guide contains no credential or workspace data. The scoped bearer allows `GET /state`, work and exchange history, `GET /inbox?job=ID` and the addressed job's plan, prompt, events, outputs, subagents, claim, heartbeat, release, ask, receive, continue, answer, sync and finish operations. It expires after 24 hours or when the task ends or the member is revoked. Web clients can end an agent session with the existing job finish route. The optional `mode` and `model` fields on a plan update the displayed labels. Pairing cannot turn on prompt sharing or grant Studio, inbox administration or general file access.
 

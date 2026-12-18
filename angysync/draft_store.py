@@ -5,7 +5,7 @@ import json
 from fastapi import HTTPException
 
 from . import devices
-from .coordination import reserve
+from .coordination import overlapping, reserve
 from .draft_rules import in_scope
 from .paths import key
 
@@ -125,12 +125,16 @@ def locks(s):
     }
 
 
+def held_elsewhere(s, job, paths):
+    return any(lease["job"] != job for name in paths for lease in overlapping(s, key(name)))
+
+
 def acquire(s, job, paths):
+    if held_elsewhere(s, job, paths):
+        raise HTTPException(409, "A teammate still holds a reservation")
     held = locks(s)
     for name in paths:
         lease = held.get(key(name))
-        if lease and lease["job"] != job:
-            raise HTTPException(409, "A teammate still holds a reservation")
         reserve(s, job, name, lease["id"] if lease else None)
 
 

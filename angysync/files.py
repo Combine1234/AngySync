@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, Header, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import Field
 
-from .coordination import Relative
+from .coordination import Relative, overlapping
 from .paths import key, portable
 from .room import Body as Model
 from .store import CHUNK_BYTES, UPLOAD_SECONDS, Auth, Session, new_id
@@ -44,11 +44,7 @@ def check_base(s: Session, path_key: str, base: int):
     ).fetchone()[0]
     if latest != base:
         raise HTTPException(409, f"Shared version is now {latest}. Review it before retrying.")
-    if s.db.execute(
-        """SELECT 1 FROM leases l JOIN jobs j ON l.job=j.id
-           WHERE l.room=? AND l.path_key=? AND l.expires>? AND j.member<>?""",
-        (s.room, path_key, s.now, s.member),
-    ).fetchone():
+    if any(lease["member"] != s.member for lease in overlapping(s, path_key)):
         raise HTTPException(409, "Another member has reserved this file")
 
 
