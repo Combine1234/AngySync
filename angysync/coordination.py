@@ -242,15 +242,17 @@ def report_subagent(job_id: str, body: Subagent, access: Auth):
 
 def overlapping(s: Session, path_key: str) -> list:
     """Live leases on this path, a folder above it, or anything below it."""
+    parts = path_key.split("/")
+    above = ["/".join(parts[:n]) for n in range(1, len(parts) + 1)]
+    # Both lookups use the (room,path_key) index. "0" is the character after "/".
     return s.db.execute(
-        """SELECT l.*,j.member,j.title,j.seq,m.display FROM leases l
-           JOIN jobs j ON j.id=l.job JOIN members m ON m.id=j.member
-           WHERE l.room=:room AND l.expires>:now AND (
-               l.path_key=:path
-               OR substr(l.path_key,1,length(:path)+1)=:path||'/'
-               OR substr(:path,1,length(l.path_key)+1)=l.path_key||'/')
-           ORDER BY l.path_key""",
-        {"room": s.room, "now": s.now, "path": path_key},
+        f"""SELECT l.*,j.member,j.title,j.seq,m.display FROM (
+               SELECT * FROM leases WHERE room=? AND path_key IN ({",".join("?" * len(above))})
+               UNION ALL
+               SELECT * FROM leases WHERE room=? AND path_key>? AND path_key<?
+           ) l JOIN jobs j ON j.id=l.job JOIN members m ON m.id=j.member
+           WHERE l.expires>? ORDER BY l.path_key""",
+        (s.room, *above, s.room, path_key + "/", path_key + "0", s.now),
     ).fetchall()
 
 
