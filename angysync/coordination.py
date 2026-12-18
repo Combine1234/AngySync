@@ -400,7 +400,8 @@ def inbox(access: Auth, job: str | None = None):
             )
             if row["hmem" if holding else "rmem"] != s.member or (job and job != mine):
                 continue
-            event_id = f"{mine}.{other}"
+            # The later job can be waiting on one path and holding another.
+            event_id = f"{mine}.{other}.{'holding' if holding else 'waiting'}"
             event = groups.setdefault(
                 event_id,
                 {
@@ -420,7 +421,8 @@ def inbox(access: Auth, job: str | None = None):
             (s.member, s.now),
         )
         return {
-            "conflicts": list(groups.values()),
+            # Show the paths this job needs first, regardless of who asked first.
+            "conflicts": sorted(groups.values(), key=lambda event: event["holding"]),
             "available": available,
             "offers": [] if job else list(map(dict, offers)),
         }

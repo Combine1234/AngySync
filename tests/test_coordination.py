@@ -1,7 +1,12 @@
+import asyncio
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from conftest import auth, claim, inbox, invite, join, start, workspace
+
+from angysync.bridge import make_bridge
+from angysync.chat import notices
+from angysync.client import Binding, Client
 
 
 def test_single_use_and_workspace_isolation(api):
@@ -47,6 +52,98 @@ def test_reversed_order_only_notifies_later_prompt(api, team):
     assert not inbox(api, b)["conflicts"]
     assert inbox(api, a)["available"]
     assert claim(api, a, first, ["src/Total.py"])["acquired"]
+
+
+@pytest.mark.parametrize("reverse", [False, True], ids=["A-then-B", "B-then-A"])
+def test_mutual_wait_reports_each_holder_to_later_job(api, team, monkeypatch, reverse):
+    a, b, c = team
+    first, later = start(api, a), start(api, b)
+    lease_a = claim(api, a, first, ["A.py"])["acquired"][0]["id"]
+    lease_b = claim(api, b, later, ["B.py"])["acquired"][0]["id"]
+    requests = [(a, first, "B.py"), (b, later, "A.py")]
+    if reverse:
+        requests.reverse()
+    # Separate timestamps so the path tie-breaker cannot mask request order.
+    store = api.app.state.store
+    now = store.clock()
+    monkeypatch.setattr(store, "clock", lambda: now)
+    for user, job, path in requests:
+        assert claim(api, user, job, [path])["blocked"]
+        now += 1
+
+    assert not inbox(api, a)["conflicts"]
+    assert not inbox(api, c)["conflicts"]
+    data = inbox(api, b)
+    scoped = api.get("/v1/inbox", params={"job": later}, headers=auth(b["token"]))
+    assert scoped.json() == data
+    conflicts = data["conflicts"]
+    assert [(entry["holding"], entry["paths"]) for entry in conflicts] == [
+        (False, ["A.py"]),
+        (True, ["B.py"]),
+    ]
+    assert len(conflicts) == len({entry["id"] for entry in conflicts}) == 2
+    assert all(e["job"] == later and e["other_job"] == first for e in conflicts)
+    assert list(notices(data)) == [
+        "! Waiting for Mai to release A.py",
+        "! You hold B.py · Mai is waiting",
+        "! Mutual wait · Agree with Mai which file to release first.",
+    ]
+    state = api.get("/v1/state", headers=auth(b["token"])).json()
+    assert {item["id"]: item["job"] for item in state["leases"]} == {
+        lease_a: first,
+        lease_b: later,
+    }
+
+    api.post(
+        f"/v1/jobs/{first}/release", headers=auth(a["token"]), json={"leases": [lease_a]}
+    ).raise_for_status()
+    after = inbox(api, b)
+    assert after["conflicts"] == [entry for entry in conflicts if entry["holding"]]
+    assert [item["path"] for item in after["available"]] == ["A.py"]
+    assert set(notices(after)) == {
+        "→ Prior lease ended · A.py · Verify your copy and claim again.",
+        "! You hold B.py · Mai is waiting",
+    }
+
+
+def test_opposite_waits_with_different_jobs_are_not_a_mutual_wait(api, team):
+    a, b, _ = team
+    first, second, later = start(api, a), start(api, a), start(api, b)
+    claim(api, a, first, ["A.py"])
+    claim(api, b, later, ["B.py"])
+    claim(api, b, later, ["A.py"])
+    claim(api, a, second, ["B.py"])
+    assert set(notices(inbox(api, b))) == {
+        "! Waiting for Mai to release A.py",
+        "! You hold B.py · Mai is waiting",
+    }
+
+
+def test_available_requires_another_claim_even_if_a_third_job_took_the_path(api, team, tmp_path):
+    a, b, c = team
+    first, waiting, third = start(api, a), start(api, b), start(api, c)
+    lease = claim(api, a, first, ["A.py"])["acquired"][0]["id"]
+    assert claim(api, b, waiting, ["A.py"])["blocked"]
+    api.post(
+        f"/v1/jobs/{first}/release", headers=auth(a["token"]), json={"leases": [lease]}
+    ).raise_for_status()
+    assert claim(api, c, third, ["A.py"])["ok"]
+    data = inbox(api, b)
+    assert not data["conflicts"]
+    assert [(item["job"], item["path"]) for item in data["available"]] == [(waiting, "A.py")]
+
+    async def scenario():
+        bridge = make_bridge(Client(Binding(tmp_path, "http://localhost", b["token"]), http=api))
+        tools = {tool.name: tool for tool in await bridge.list_tools()}
+        assert "available" in tools["inbox"].description
+        assert "claim_files" in tools["inbox"].description
+        assert (await bridge.call_tool("inbox", {"job": waiting}))[1] == data
+        result = await bridge.call_tool("claim_files", {"job": waiting, "paths": ["A.py"]})
+        assert not result[1]["acquired"] and result[1]["blocked"][0]["job"] == third
+
+    asyncio.run(scenario())
+    assert not inbox(api, b)["available"]
+    assert inbox(api, c)["conflicts"][0]["holding"]
 
 
 def test_agent_can_describe_hook_job_without_changing_prompt_order(api, team):

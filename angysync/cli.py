@@ -358,7 +358,7 @@ def bind(args, root: Path):
 def watch(client: Client, job: str):
     from .chat import notices
 
-    last = set()
+    last = {}
     next_renewal = 0
     print("Watching this job. Ctrl+C stops renewal. Use finish to release immediately.", flush=True)
     while True:
@@ -367,9 +367,10 @@ def watch(client: Client, job: str):
             for i in range(0, max(1, len(leases)), 128):
                 client.post(f"/jobs/{job}/heartbeat", leases=leases[i : i + 128])
             next_renewal = time.monotonic() + 30
-        active = set(notices(client.get("/inbox", job=job)))
-        for note in active - last:
-            print(note, flush=True)
+        active = dict.fromkeys(notices(client.get("/inbox", job=job)))
+        for note in active:
+            if note not in last:
+                print(note, flush=True)
         last = active
         time.sleep(2)
 

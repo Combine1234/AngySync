@@ -35,13 +35,16 @@ def state_lines(state: dict) -> list[str]:
 
 
 def notices(data: dict):
+    waiting = {(c["job"], c["other_job"]) for c in data["conflicts"] if not c["holding"]}
     for conflict in data["conflicts"]:
-        action = (
-            "You hold the file. An earlier job is waiting"
-            if conflict["holding"]
-            else "Paused. Already reserved"
-        )
-        yield f"! {action} · {conflict['other']} · {', '.join(conflict['paths'])}"
+        other = conflict["other"]
+        paths = ", ".join(conflict["paths"])
+        if conflict["holding"]:
+            yield f"! You hold {paths} · {other} is waiting"
+            if (conflict["job"], conflict["other_job"]) in waiting:
+                yield f"! Mutual wait · Agree with {other} which file to release first."
+        else:
+            yield f"! Waiting for {other} to release {paths}"
     for item in data["offers"]:
         yield f"→ Handoff from {item['sender']} · {item['path']} · {item['id']}"
     for item in data["available"]:
@@ -59,7 +62,7 @@ def chat(client: Client):
     show(HELP)
     done = threading.Event()
     cursor = None
-    previous: set[str] = set()
+    previous: dict[str, None] = {}
     failed = False
 
     def poll():
@@ -74,9 +77,10 @@ def chat(client: Client):
                 show(f"{timestamp}  {msg['display']}{tag} > {msg['text']}")
                 cursor = msg["id"]
             cursor = page["cursor"]
-            active = set(notices(client.get("/inbox")))
-            for note in active - previous:
-                show(note)
+            active = dict.fromkeys(notices(client.get("/inbox")))
+            for note in active:
+                if note not in previous:
+                    show(note)
             previous = active
             failed = False
         except (Problem, ValueError) as exc:
