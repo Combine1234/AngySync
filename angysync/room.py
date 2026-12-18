@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
+from . import presence
 from .paths import public_text
 from .store import (
     BRIDGE_SECONDS,
@@ -166,14 +167,6 @@ def attach_subagents(s: Session, parents: dict[str, dict]):
             parents[child.pop("job")]["subagents"].append(child)
 
 
-def connection_state(now, checked):
-    """Display presence independently from the short window used for plan exchange."""
-    if checked is None:
-        return "unknown"
-    elapsed = now - checked
-    return "online" if elapsed < 45 else "late" if elapsed < 90 else "offline"
-
-
 @router.get("/state")
 def state(access: Auth):
     """Current roster, active plans, live file reservations and storage usage."""
@@ -186,16 +179,23 @@ def state(access: Auth):
         jobs = s.db.execute(
             """SELECT j.id,j.member,j.title,j.agent,j.seq,j.created,j.last_seen,
                       o.source,o.device,o.model,o.mode,coalesce(b.last_sync>?,0) AS bridge,
-                      p.expires AS paired_until,b.last_sync,
+                      b.last_sync,
                       (SELECT e.created FROM flow_events e WHERE e.room=j.room AND e.job=j.id
                        AND e.kind<>'prompt' ORDER BY e.id DESC LIMIT 1) AS last_activity
                FROM jobs j LEFT JOIN job_origins o ON o.job=j.id
                LEFT JOIN agent_bridges b ON b.job=j.id
                LEFT JOIN agent_sessions p ON p.job=j.id
-               WHERE j.room=? AND j.ended IS NULL AND j.last_seen>? ORDER BY j.seq""",
+               JOIN members m ON m.id=j.member AND m.room=j.room
+               WHERE j.room=? AND j.ended IS NULL AND m.revoked IS NULL
+                 AND (j.last_seen>? OR p.job IS NOT NULL OR b.job IS NOT NULL
+                      OR o.source IN ('mcp','codex-hook'))
+               ORDER BY j.seq""",
             (s.now - BRIDGE_SECONDS, s.room, s.now - 3600),
         )
-        tasks = [dict(job, connection=connection_state(s.now, job["last_sync"])) for job in jobs]
+        tasks, quiet = [], []
+        for job in jobs:
+            (tasks if job["last_seen"] > s.now - 3600 else quiet).append(dict(job))
+        presence.decorate(s, tasks + quiet)
         attach_subagents(s, {task["id"]: task for task in tasks})
         leases = s.db.execute(
             """SELECT l.id,l.job,l.path,l.expires,j.member FROM leases l JOIN jobs j ON l.job=j.id
@@ -219,6 +219,7 @@ def state(access: Auth):
             "hosted": s.store.hosted,
             "members": list(map(dict, members)),
             "jobs": tasks,
+            "quiet_jobs": quiet,
             "questions": questions,
             "leases": list(map(dict, leases)),
             "lease_seconds": LEASE_SECONDS,

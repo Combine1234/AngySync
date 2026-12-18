@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, FastAPI, HTTPException, Query
 from pydantic import Field, field_validator
 
+from . import presence
 from .flow_text import WITHHELD, shared_text
 from .room import Body
 from .store import Auth, Session
@@ -196,6 +197,8 @@ def action(job_id: str, body: Action, access: Auth):
             raise HTTPException(404, "Shared file not found")
         s.db.execute("UPDATE jobs SET last_seen=? WHERE id=?", (s.now, job_id))
         uid = record(s, job=job_id, origin="reported", **body.model_dump())
+        if not access.browser:
+            presence.activity(s, job_id, "reported")
         return {"id": uid}
 
 

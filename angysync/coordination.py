@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import AfterValidator, Field, field_validator
 
+from . import file_requests, presence
 from .flow import record
 from .paths import key, portable, public_text
 from .room import Body, Name, attach_subagents
@@ -66,6 +67,7 @@ class Leases(Body):
 class Offer(Body):
     to: str
     lease: str
+    waiting_job: str | None = Field(None, min_length=1, max_length=64)
 
 
 class Accept(Body):
@@ -194,6 +196,8 @@ def plan(job_id: str, body: Plan, access: Auth):
             )
         s.db.execute("UPDATE jobs SET title=?,last_seen=? WHERE id=?", (title, s.now, job_id))
         _record_update(s, job_id, "progress")
+        if not access.browser:
+            presence.activity(s, job_id, "progress")
         return {"id": job_id, "seq": job["seq"], "title": title}
 
 
@@ -261,6 +265,8 @@ def claim(job_id: str, body: Claim, access: Auth):
     with access.session(write=True) as s:
         job = s.job(job_id)
         s.db.execute("UPDATE jobs SET last_seen=? WHERE id=?", (s.now, job_id))
+        if not access.browser:
+            presence.activity(s, job_id, "claim")
         free, blocked, seen = {}, [], set()
         for path in body.paths:
             path_key = key(path)
@@ -268,7 +274,7 @@ def claim(job_id: str, body: Claim, access: Auth):
                 continue
             seen.add(path_key)
             current = s.db.execute(
-                """SELECT l.*, j.member,j.title,j.seq,m.display FROM leases l
+                """SELECT l.*, j.member,j.title,j.seq,j.agent,m.display FROM leases l
                    JOIN jobs j ON j.id=l.job JOIN members m ON m.id=j.member
                    WHERE l.room=? AND l.path_key=?""",
                 (s.room, path_key),
@@ -287,6 +293,9 @@ def claim(job_id: str, body: Claim, access: Auth):
                 {
                     "path": current["path"],
                     "holder": current["display"],
+                    "lease": current["id"],
+                    "seq": current["seq"],
+                    "agent": current["agent"],
                     "member": current["member"],
                     "title": current["title"],
                     "job": current["job"],
@@ -373,60 +382,100 @@ def inbox(access: Auth, job: str | None = None):
     with access.session() as s:
         if job:
             s.job(job)
-        rows = s.db.execute(
-            """SELECT w.*,a.seq AS rseq,b.seq AS hseq,a.member AS rmem,b.member AS hmem,
-                      r.display AS rname,h.display AS hname,l.id AS live
+        return job_inbox(s, job)
+
+
+def job_inbox(s: Session, job: str | None):
+    rows = s.db.execute(
+        """SELECT w.*,a.seq AS rseq,b.seq AS hseq,a.member AS rmem,b.member AS hmem,
+                      r.display AS rname,h.display AS hname,l.id AS live,
+                      a.agent AS requester_agent,b.agent AS holder_agent,
+                      current.job AS current_job,e.id AS question,e.answered
                FROM waits w JOIN jobs a ON w.requester=a.id JOIN jobs b ON w.holder=b.id
                JOIN members r ON a.member=r.id JOIN members h ON b.member=h.id
-               LEFT JOIN leases l ON l.id=w.lease AND l.expires>?
-               WHERE a.room=? AND (a.member=? OR b.member=?) AND a.ended IS NULL
-               AND a.last_seen>? ORDER BY w.created,w.path_key""",
-            (s.now, s.room, s.member, s.member, s.now - 3600),
-        )
-        groups, available = {}, []
-        for row in rows:
-            if row["live"] is None:
-                if row["rmem"] == s.member and (not job or job == row["requester"]):
-                    available.append(
-                        {
-                            "job": row["requester"],
-                            "path": row["path"],
-                            "action": "Check your copy and claim again before writing",
-                        }
-                    )
-                continue
-            holding = row["hseq"] > row["rseq"]
-            mine, other = (
-                (row["holder"], row["requester"]) if holding else (row["requester"], row["holder"])
-            )
-            if row["hmem" if holding else "rmem"] != s.member or (job and job != mine):
-                continue
-            # The later job can be waiting on one path and holding another.
-            event_id = f"{mine}.{other}.{'holding' if holding else 'waiting'}"
-            event = groups.setdefault(
-                event_id,
+               LEFT JOIN leases current ON current.room=a.room AND current.path_key=w.path_key
+                                        AND current.expires>?
+               LEFT JOIN leases l ON l.id=current.id AND l.id=w.lease AND l.job=b.id
+               LEFT JOIN exchanges e ON e.id=(
+                  SELECT q.exchange FROM file_questions q JOIN exchanges x ON x.id=q.exchange
+                  WHERE q.lease=l.id AND x.sender=a.id AND x.recipient=b.id
+                  ORDER BY q.exchange DESC LIMIT 1)
+               LEFT JOIN agent_sessions p ON p.job=a.id
+               WHERE a.room=? AND b.room=a.room AND (a.member=? OR b.member=?) AND a.ended IS NULL
+               AND a.last_seen>? AND (p.job IS NULL OR p.expires>?) ORDER BY w.created,w.path_key""",
+        (s.now, s.room, s.member, s.member, s.now - 3600, s.now),
+    )
+    groups, available, requests = {}, [], []
+    for row in rows:
+        if row["live"] is None:
+            if row["rmem"] == s.member and (not job or job == row["requester"]):
+                available.append(
+                    {
+                        "job": row["requester"],
+                        "holder": row["holder"],
+                        "current_job": row["current_job"],
+                        "path": row["path"],
+                        "action": "Check your copy and claim again before writing",
+                    }
+                )
+            continue
+        if not job or job in (row["requester"], row["holder"]):
+            requests.append(
                 {
-                    "id": event_id,
-                    "job": mine,
-                    "other_job": other,
-                    "holding": holding,
-                    "other": row["rname" if holding else "hname"],
-                    "paths": [],
-                },
+                    "lease": row["lease"],
+                    "path": row["path"],
+                    "requester": row["requester"],
+                    "holder": row["holder"],
+                    "requester_member": row["rmem"],
+                    "holder_member": row["hmem"],
+                    "requester_name": row["rname"],
+                    "holder_name": row["hname"],
+                    "requester_seq": row["rseq"],
+                    "holder_seq": row["hseq"],
+                    "requester_agent": row["requester_agent"],
+                    "holder_agent": row["holder_agent"],
+                    "question": row["question"],
+                    "answered": row["answered"] is not None,
+                }
             )
-            event["paths"].append(row["path"])
-        offers = s.db.execute(
-            """SELECT o.id,l.path,m.display AS sender,l.expires FROM offers o
-               JOIN leases l ON o.lease=l.id JOIN jobs j ON j.id=l.job
-               JOIN members m ON m.id=j.member WHERE o.recipient=? AND l.expires>?""",
-            (s.member, s.now),
+        holding = row["hseq"] > row["rseq"]
+        mine, other = (
+            (row["holder"], row["requester"]) if holding else (row["requester"], row["holder"])
         )
-        return {
-            # Show the paths this job needs first, regardless of who asked first.
-            "conflicts": sorted(groups.values(), key=lambda event: event["holding"]),
-            "available": available,
-            "offers": [] if job else list(map(dict, offers)),
-        }
+        if row["hmem" if holding else "rmem"] != s.member or (job and job != mine):
+            continue
+        # The later job can be waiting on one path and holding another.
+        event_id = f"{mine}.{other}.{'holding' if holding else 'waiting'}"
+        event = groups.setdefault(
+            event_id,
+            {
+                "id": event_id,
+                "job": mine,
+                "other_job": other,
+                "holding": holding,
+                "other": row["rname" if holding else "hname"],
+                "paths": [],
+            },
+        )
+        event["paths"].append(row["path"])
+    offers = s.db.execute(
+        """SELECT o.id,l.path,m.display AS sender,l.expires,t.job AS waiting_job,
+                     l.job AS holder,l.id AS lease FROM offers o
+               JOIN leases l ON o.lease=l.id JOIN jobs j ON j.id=l.job
+               JOIN members m ON m.id=j.member LEFT JOIN offer_targets t ON t.offer=o.id
+               LEFT JOIN jobs w ON w.id=t.job LEFT JOIN agent_sessions p ON p.job=t.job
+               WHERE o.recipient=? AND l.expires>? AND l.room=? AND (t.job IS NULL OR
+                 (w.ended IS NULL AND w.last_seen>? AND (p.job IS NULL OR p.expires>?)
+                   AND EXISTS(SELECT 1 FROM waits WHERE requester=t.job AND lease=l.id)))""",
+        (s.member, s.now, s.room, s.now - 3600, s.now),
+    )
+    return {
+        # Show the paths this job needs first, regardless of who asked first.
+        "conflicts": sorted(groups.values(), key=lambda event: event["holding"]),
+        "file_requests": requests,
+        "available": available,
+        "offers": [] if job else list(map(dict, offers)),
+    }
 
 
 @router.post("/handoffs", status_code=201)
@@ -436,17 +485,14 @@ def offer(body: Offer, access: Auth):
         s.find_member(body.to)
         if body.to == s.member:
             raise HTTPException(422, "Choose a different member")
-        if not s.db.execute(
-            "SELECT 1 FROM leases l JOIN jobs j ON l.job=j.id WHERE l.id=? AND j.member=?",
-            (body.lease, s.member),
-        ).fetchone():
-            raise HTTPException(404, "Lease not found")
-        row = s.db.execute(
-            """INSERT INTO offers VALUES(?,?,?) ON CONFLICT(lease,recipient)
-               DO UPDATE SET recipient=excluded.recipient RETURNING id""",
-            (new_id(), body.lease, body.to),
+        lease = s.db.execute(
+            """SELECT l.* FROM leases l JOIN jobs j ON l.job=j.id
+               WHERE l.id=? AND j.member=? AND l.room=? AND l.expires>?""",
+            (body.lease, s.member, s.room, s.now),
         ).fetchone()
-        return {"id": row["id"]}
+        if not lease:
+            raise HTTPException(404, "Lease not found")
+        return {"id": file_requests.make_offer(s, lease, body.to, body.waiting_job)}
 
 
 @router.post("/handoffs/{offer_id}/accept")
@@ -454,17 +500,24 @@ def accept(offer_id: str, body: Accept, access: Auth):
     """A human confirms local file freshness before acquiring a new lease."""
     with access.session(write=True) as s:
         row = s.db.execute(
-            """SELECT l.id,l.path FROM offers o JOIN leases l ON o.lease=l.id
-               WHERE o.id=? AND o.recipient=? AND l.room=?""",
-            (offer_id, s.member, s.room),
+            """SELECT l.*,t.job AS waiting_job FROM offers o JOIN leases l ON o.lease=l.id
+               LEFT JOIN offer_targets t ON t.offer=o.id
+               WHERE o.id=? AND o.recipient=? AND l.room=? AND l.expires>?""",
+            (offer_id, s.member, s.room, s.now),
         ).fetchone()
         if not row:
             raise HTTPException(404, "Offer expired or not addressed to this member")
-        job = begin(s, Job(title="Handoff: " + row["path"][:220]))
-        s.db.execute(
-            "DELETE FROM waits WHERE lease=? AND requester IN (SELECT id FROM jobs WHERE member=?)",
-            (row["id"], s.member),
-        )
+        target = row["waiting_job"]
+        file_requests.check_offer(s, row, s.member, target)
+        if not target:
+            target = begin(s, Job(title="Handoff: " + row["path"][:220]))["id"]
+            s.db.execute(
+                "DELETE FROM waits WHERE lease=? AND requester IN (SELECT id FROM jobs WHERE member=?)",
+                (row["id"], s.member),
+            )
         s.db.execute("DELETE FROM leases WHERE id=?", (row["id"],))
-        lease = reserve(s, job["id"], row["path"])
-        return {"job": job["id"], "lease": lease}
+        lease = reserve(s, target, row["path"])
+        record(
+            s, "file", "Reservation transferred", job=target, detail=row["path"], origin="workspace"
+        )
+        return {"job": target, "lease": lease}

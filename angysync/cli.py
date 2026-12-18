@@ -139,6 +139,7 @@ def parser() -> argparse.ArgumentParser:
     question = actions.add_parser("ask")
     question.add_argument("to", help="Peer task number or ID")
     question.add_argument("text")
+    question.add_argument("--lease", help="Require this exact blocked reservation and holder")
     reply = actions.add_parser("answer")
     reply.add_argument("question", type=int)
     reply.add_argument("text")
@@ -199,6 +200,7 @@ def parser() -> argparse.ArgumentParser:
     ask.add_argument("job")
     ask.add_argument("to", help="Recipient job ID")
     ask.add_argument("text")
+    ask.add_argument("--lease", help="Require this exact blocked reservation and holder")
     command("receive", "Acknowledge questions and read job replies").add_argument("job")
     answer = command("answer", "Reply to a public question sent to this job")
     answer.add_argument("job")
@@ -480,7 +482,11 @@ def run(args, client: Client, root: Path):
     elif action == "ask":
         output(
             client.post(
-                f"/jobs/{args.job}/ask", to=active_job(client, args.to), text=args.text, via="cli"
+                f"/jobs/{args.job}/ask",
+                to=active_job(client, args.to),
+                text=args.text,
+                via="cli",
+                **({"lease": safe_id(args.lease)} if args.lease is not None else {}),
             )
         )
     elif action == "receive":

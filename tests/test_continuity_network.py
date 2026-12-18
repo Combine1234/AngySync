@@ -91,6 +91,7 @@ async def send(api, a):
         state = await call("workspace_status")
         assert state["paired_job"] == a["job"] and state["brief"]["goal"]["title"] == "Upload demo"
         assert not state["share_prompts"] and not state["leases"]
+        assert next(j for j in state["jobs"] if j["id"] == a["job"])["signal"]["mcp"] == "online"
         for name, data in FILES.items():
             (a["root"] / name).write_bytes(data)
         (a["root"] / "src" / "extra.py").write_text("Unselected")
@@ -166,6 +167,14 @@ def test_network_mcp_to_cli_and_remembered_restart(live, tmp_path, use_git):  # 
                 return item["holder"] == b["job"] and not item["warning"]
 
             wait_until(installed)
+
+            def watcher_online():
+                jobs = api.get("/v1/state", headers=b["member"]).raise_for_status().json()["jobs"]
+                active = next(j for j in jobs if j["id"] == b["job"])
+                assert active["signal"]["mcp"] == "unknown"
+                return active["signal"]["watch"] == "online"
+
+            wait_until(watcher_online)
             assert worker.poll() is None
             for name, data in FILES.items():
                 assert (b["root"] / name).read_bytes() == data

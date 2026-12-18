@@ -2,6 +2,15 @@
 
 [Open AngySync](https://angysync.org/) · [Product updates](https://angysync.org/updates/?lang=en) · [อัปเดตภาษาไทย](https://angysync.org/updates/?lang=th) · [RSS](https://angysync.org/updates/feed.xml)
 
+## 2026-12-18
+
+### Core and connected agents
+
+- Pairing, MCP check-ins, the file watcher and recent agent actions now have separate signals. Open tasks that have gone quiet remain discoverable. Reconnecting preserves the current file owner.
+- Both sides of a blocked claim can see the waiting task, holder and path. Use [a reservation-specific question](docs/connect-agents.md#when-two-tasks-need-the-same-file) to agree on the next step. The server checks the reservation again when you send.
+- A member can offer a reservation directly to the waiting task. Transferring a draft still requires [a verified handoff](docs/continuity.md) on an approved device.
+- Update self-hosted Core and both clients together. Run `angysync agent ask --help` and check for `--lease`, then restart the project MCP client or watcher.
+
 ## 2026-12-17
 
 ### Hosted service
