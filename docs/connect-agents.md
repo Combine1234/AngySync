@@ -15,7 +15,7 @@ For an online project, start with the one-time setup below. If you run the local
 
 The link expires after ten minutes. Generating a fresh link invalidates your previous unused link. No private member token is copied into the prompt. The link itself is sensitive until redeemed. Keep it out of tickets, public chats and logs. It authorizes reading shared status and agent questions, reporting progress, asking and answering as one job, and managing that job's reservations and publishing task events and approved images for up to 24 hours. It cannot invite members, read DMs, download files or execute code on the server.
 
-**Codex setup** uses [project-scoped MCP configuration](https://developers.openai.com/codex/mcp/) in `.codex/config.toml` with `--codex`. Existing settings are preserved. Check the [project trust settings](https://developers.openai.com/codex/config-basic/) and reload the project if the client has not picked up the new tools. Keep local config out of shared commits. Other clients can use the printed stdio settings. A link by itself cannot grant terminal permissions or start an idle model.
+**Codex setup** uses [project-scoped MCP configuration](https://developers.openai.com/codex/mcp/) in `.codex/config.toml` with `--codex`. Existing settings are preserved. With uvx, the settings start the AngySync commit you paired with. To upgrade, finish the task and pair again using `uvx --refresh`. If the folder belongs to another workspace, pairing stops without using the link. Check the [project trust settings](https://developers.openai.com/codex/config-basic/) and reload the project if the client has not picked up the new tools. Keep local config out of shared commits. Other clients can use the printed stdio settings. A link by itself cannot grant terminal permissions or start an idle model.
 
 ### Use the current chat before MCP reloads
 
@@ -101,7 +101,7 @@ Add these instructions to the agent's project guidance if appropriate:
 
 ### What passes between agents
 
-After `start_job` or `describe_job`, active MCP bridges check in every four seconds for up to five minutes after the last tracked activity. A new connection requests the published plans of up to eight active peers. Their bridges reply with the existing plan and reservation count. The graph shows a recent bridge check-in for 20 seconds. It does not indicate whether someone is looking at a screen.
+After `start_job` or `describe_job`, active MCP bridges check in every four seconds for as long as they stay open. A new connection requests the published plans of up to eight active peers. Their bridges reply with the existing plan and reservation count. The graph shows a recent bridge check-in for 20 seconds. It does not indicate whether someone is looking at a screen.
 
 For a specific question, agent A calls `ask_agent(job=A, to=B, text="Which field holds the total?")`. Agent B calls `agent_inbox(job=B)`, reads the question ID and calls `answer_agent(job=B, question=ID, text="Use grandTotal in cents.")`. Agent A can read the reply with `agent_inbox(job=A)`. Use full job IDs from `workspace_status`. The whole room can read the exchange. The UI distinguishes an automatic plan, a bridge tool call and a member's web reply.
 
@@ -113,7 +113,7 @@ The bridge also supports `shared_files` (metadata only), `release_files` and `of
 
 Call `release_files` once with all the lease IDs for a job. The bridge removes duplicates and sends batches of at most 128. Each batch commits separately. The `released` count includes only removals confirmed by the server. On an error, the tool sets `isError` and returns `released`, `error` and `unconfirmed` in both JSON text and structured content. The last attempted batch may have succeeded even if its reply was lost. Check `workspace_status` or retry the `unconfirmed` IDs for the same job. Already released IDs are safe to retry.
 
-Reservations made through MCP renew every 30 seconds for up to five minutes after the last tracked job activity while the bridge stays open. An agent must recheck before each write. Hook-only claims without an MCP renewal expire after two minutes. Run `angysync watch JOB_ID` if a long manual task needs continued renewal.
+Reservations made through MCP renew about every 15 seconds for up to five minutes after the last tracked job activity while the bridge stays open. Reserving a folder also covers every path below it. An agent must recheck before each write. Hook-only claims without an MCP renewal expire after two minutes. Run `angysync watch JOB_ID` if a long manual task needs continued renewal.
 
 ## Show delegated work under its parent
 
@@ -161,6 +161,8 @@ For clients supporting the documented [Codex hook events](https://learn.chatgpt.
 ```
 
 The submission handler registers a generic job with an opaque reference derived locally from the session and turn. It returns the job ID as context. The edit handler extracts paths locally and reserves all affected paths atomically, including both sides of a rename. On success the host's normal permission checks still apply. Stop and Interrupt release the same job when a matching turn ID is available. If your client does not expose a compatible event, omit that handler and finish jobs explicitly. Never rely on hooks as an OS access control boundary.
+
+In a folder paired by link, these edit guards use the paired task. They do not need a member login, a registered job or `ANGYSYNC_JOB`, and the task stays open between turns.
 
 ## Optional Claude Code hooks
 

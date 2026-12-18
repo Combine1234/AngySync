@@ -7,22 +7,117 @@ from .paths import public_text
 # This check is intentionally conservative. Withhold the whole submission rather
 # than trying to keep a possibly sensitive suffix from a multi-line credential.
 _PRIVATE = re.compile(
-    r"(?:angy|join|internal|agent|pair|session|device)_[a-z0-9_-]{24,}"
-    r"|(?:sk-|gh[pousr]_|github_pat_|AIza|xox[baprs]-|AKIA)[a-z0-9_-]{12,}"
-    r"|(?:bearer|basic)\s+\S{8,}|-----BEGIN [^\n]*PRIVATE KEY"
+    # A snake_case identifier such as agent_cannot_publish_a_draft is not a key.
+    r"(?:angy|join|internal|agent|pair|session|device)_"
+    r"(?!(?-i:[a-z]{1,15}(?:_[a-z]{1,15}){2,})(?![a-z0-9_-]))[a-z0-9_-]{24,}"
+    # Words such as task-management-system contain "sk-".
+    r"|(?<![a-z0-9])sk-[a-z0-9_-]{12,}"
+    r"|(?:gh[pousr]_|github_pat_|AIza|xox[baprs]-|AKIA)[a-z0-9_-]{12,}"
+    # Skip a plain word after the scheme, as in "basic functionality".
+    r"|(?:bearer|basic)[ \t]+"
+    r"(?!(?-i:[A-Za-z][a-z]{0,15}(?:['-][a-z]+)*)[.,;:!?)\"'`]*(?:\s|$))[a-z0-9+/=._~-]{8,}"
+    r"|-----BEGIN [^\n]*PRIVATE KEY"
     r"|https?://[^/\s]+:[^/\s]+@"
     r"|(?:sk|rk|pk)_(?:live|test)_[a-z0-9]{8,}"
-    r"|(?<![a-z0-9])(?:password|passwd|passphrase|secret|token|credential|"
-    r"(?:access|private|secret|api)[_-]?key(?:[_-]?id)?)\b[\"']?\s*[:=]\s*\S"
-    r"|\b(?:password|passphrase|secret|api[-_ ]?key|token|authorization|cookie|private[-_ ]?key|รหัสผ่าน)\b.{0,4}[:=]\s*\S"
     r"|eyJ[a-z0-9_-]{10,}\.[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}",
     re.I,
 )
+# Every value assigned to one of these names is private unless _is_code recognizes it.
+_ASSIGNMENT = re.compile(
+    r"(?:(?<![a-z0-9])(?P<name>password|passwd|passphrase|secret|token|credential|"
+    r"(?:access|private|secret|api)[_-]?key(?:[_-]?id)?)\b[\"']?\s*[:=]"
+    r"|\b(?P<label>password|passphrase|secret|api[-_ ]?key|token|authorization|cookie|"
+    r"private[-_ ]?key|รหัสผ่าน)\b.{0,4}[:=])\s*(?=\S)",
+    re.I,
+)
+_BLOCK = re.compile(r"\s*(?:async|case|class|def|elif|except|for|if|while|with)\b")
+_WORD = r"(?:str|int|bytes|bool|string|number|boolean|SecretStr|SecretBytes|None|null|undefined|[Tt]rue|[Ff]alse)"
+_TYPE = re.compile(rf"{_WORD}(?:\s*\|\s*{_WORD})*(?=\s*(?:$|[,;:=)\]}}\n]))")
+_PLACEHOLDER = re.compile(r"\$?\{[A-Za-z_][\w.\[\]'\"()]*\}")
+_IDENTIFIER = r"[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*"
+_CALL = re.compile(rf"(?:(?:await|new)\s+)?{_IDENTIFIER}[(\[]")
+_ATTRIBUTE = re.compile(
+    r"(?:(?:self|this|args|options)\.[A-Za-z_]\w*"
+    r"|[A-Za-z_]\w*(?:\.\w+)*\.\w*(?:password|passphrase|secret|token|credential|key|cookie)\w*)"
+    r"(?![\w-])"
+)
+_NO_LITERAL = re.compile(r"[rbfu]{0,2}([\"'`])(?:(?:Bearer|Basic) )?\1(?!\1)", re.I)
+# Field names, codecs and short labels may appear in an expression. Other text may not.
+_LOOKUP = re.compile(
+    r"\[\s*([\"'])[\w.-]{1,64}\1\s*\]"
+    r"|\b(?:get|getenv|getItem|header|pop)\(\s*([\"'])[\w.-]{1,64}\2"
+    r"|([\"'])(?:[a-z]{0,6}|utf-?8|(?:Bearer|Basic) )\3"
+)
+# A generated password can resemble a call. Source has no word right after a bracket.
+_UNLIKELY = re.compile(r"[)\]]\w|[#$%@^~\\]|[\"'`]")
+_LONGEST = 2000
 WITHHELD = "[Sensitive text withheld]"
 
 
+def _expression(text: str) -> str | None:
+    """One complete expression. An open bracket or quote could hide a literal."""
+    closing = []
+    quote = None
+    skip = False
+    for i, char in enumerate(text[:_LONGEST]):
+        if skip:
+            skip = False
+        elif quote:
+            skip = char == "\\"
+            if char == quote:
+                quote = None
+        elif char in "\"'`":
+            quote = char
+        elif char in "([{":
+            closing.append({"(": ")", "[": "]", "{": "}"}[char])
+        elif char in ")]}":
+            if not closing:
+                return text[:i]
+            if closing.pop() != char:
+                return None
+        elif char in ",;\n" and not closing:
+            return text[:i]
+    return None if closing or quote or len(text) > _LONGEST else text
+
+
+def _is_code(value: str, name: str) -> bool:
+    """Recognize a type, call or reference. Anything unclear stays private."""
+    if _PLACEHOLDER.match(value):
+        return True
+    if name == name.upper():
+        return False  # NAME=value is how environment files hold real credentials.
+    value = value.lstrip("=>").lstrip()
+    if kind := _TYPE.match(value):
+        rest = value[kind.end() :].lstrip(" \t")
+        return not rest.startswith("=") or _is_code(rest[1:].lstrip(), name)
+    known = (
+        _CALL.match(value)
+        or _ATTRIBUTE.match(value)
+        or _NO_LITERAL.match(value)
+        or re.match(re.escape(name) + r"(?=\s*(?:$|[,;)\]}\n]))", value)
+    )
+    expression = _expression(value) if known else None
+    return expression is not None and not _UNLIKELY.search(_LOOKUP.sub("", expression))
+
+
+def _assigns_secret(text: str) -> bool:
+    position = 0
+    while match := _ASSIGNMENT.search(text, position):
+        position = match.end()  # A chained assignment starts inside this value.
+        start = match.start()
+        if "\n" in match[0] and match[0].rstrip().endswith(":"):
+            if _BLOCK.match(text, text.rfind("\n", 0, start) + 1):
+                continue  # The colon opens a block, as in "if token != expected.token:".
+        # Bound each step. A minified file can hold thousands of names on one line.
+        prefix = re.search(r"[\w-]*$", text[max(0, start - 64) : start])[0]
+        value = text[position : position + _LONGEST + 1]
+        if not _is_code(value, prefix + (match["name"] or match["label"])):
+            return True
+    return False
+
+
 def shared_text(text: str, limit: int = 6000) -> str:
-    if _PRIVATE.search(text):
+    if _PRIVATE.search(text) or _assigns_secret(text):
         return WITHHELD
     value = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "  ").strip()
     public_text(value.replace("\n", " "))

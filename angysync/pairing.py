@@ -22,6 +22,8 @@ class Pair(Body):
     mode: Name | None = None
     model: Name | None = None
     device: Name | None = None
+    # The workspace this folder already belongs to, so a wrong link is refused unspent.
+    room: str | None = Field(None, pattern=r"^[a-f0-9]{24}$")
 
 
 @router.get("/connect/{client}", response_class=PlainTextResponse, include_in_schema=False)
@@ -82,12 +84,18 @@ def pair(body: Pair, request: Request):
             raise HTTPException(
                 403, "Link expired, already used or cancelled. Copy a new agent link."
             )
+        if body.room and body.room != member["room"]:
+            raise HTTPException(
+                409,
+                "This link is for a different workspace than this folder. It has not been used. "
+                "Open the matching project folder and try again.",
+            )
         s = Session(db, store, member["room"], member["id"], "agent", now)
         try:
             task = Job(
                 title="Connected · ready for a task",
                 source="cli",
-                **body.model_dump(exclude={"code"}),
+                **body.model_dump(exclude={"code", "room"}),
             )
         except ValueError as exc:
             raise HTTPException(422, "Use a public device nickname and short agent labels") from exc

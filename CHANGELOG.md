@@ -2,6 +2,17 @@
 
 [Open AngySync](https://angysync.org/) · [Product updates](https://angysync.org/updates/?lang=en) · [อัปเดตภาษาไทย](https://angysync.org/updates/?lang=th) · [RSS](https://angysync.org/updates/feed.xml)
 
+## 2026-12-18
+
+### Core and connected agents
+
+- Reserving a folder now covers every path below it. Claims, shared files and drafts all respect the overlap.
+- Pairing a folder that belongs to another workspace no longer uses up the link or leaves an unreachable task.
+- The optional edit guards work in folders paired by link, using the paired task.
+- Codex MCP settings created through uvx start the commit you paired with instead of the latest `main`.
+- `agent watch` renews files claimed by separate commands.
+- Prompt sharing and drafts accept ordinary prose and source that mentions passwords or tokens. Literal credentials are still withheld.
+
 ## 2026-12-17
 
 ### Hosted service
