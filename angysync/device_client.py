@@ -289,6 +289,25 @@ def compare_rooms(data, server, member):
         )
 
 
+def member_record(root):
+    """The nearest member login for this folder, without its token."""
+    record = next((config_path(p) for p in (root, *root.parents) if config_path(p).is_file()), None)
+    if not record:
+        return None
+    saved = json.loads(record.read_text(encoding="utf8"))
+    return server_url(saved["server"]), {"id": saved.get("room"), "name": saved.get("name")}
+
+
+def expected_room(root, server):
+    """Find a mismatch that is already known before spending a one-use link."""
+    saved = member_record(root)
+    if not saved:
+        return None
+    if saved[0] != server or not saved[1]["id"]:
+        compare_rooms({"server": server}, *saved)
+    return safe_id(saved[1]["id"])
+
+
 def check_member_binding(root, data=None, *, cwd=None):
     """A paired agent checks metadata only. It never authenticates as the member."""
     from .paired import _file
@@ -310,14 +329,11 @@ def check_member_binding(root, data=None, *, cwd=None):
                     {"id": saved.get("room"), "name": saved.get("name")},
                 )
             directory = directory.parent
-    record = next((config_path(p) for p in (root, *root.parents) if config_path(p).is_file()), None)
-    if not record:
+    saved = member_record(root)
+    if not saved:
         return
     data = data or json.loads(_file(root).read_text(encoding="utf8"))
-    saved = json.loads(record.read_text(encoding="utf8"))
-    compare_rooms(
-        data, server_url(saved["server"]), {"id": saved.get("room"), "name": saved.get("name")}
-    )
+    compare_rooms(data, *saved)
 
 
 def guard_member_client(client, root):

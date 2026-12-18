@@ -579,8 +579,9 @@ def hook_command(args):
         if not isinstance(event, dict):
             raise ValueError("Invalid event")
         root = args.root or Path(event["cwd"])
-        with closing(Client(binding_for(args, root))) as client:
-            result = handle(client, args.kind, event)
+        client, paired_job = hook_client(args, root)
+        with closing(client):
+            result = handle(client, args.kind, event, paired_job=paired_job)
     except (KeyError, ValueError, Problem, OSError, TypeError, RuntimeError):
         hook = event.get("hook_event_name") if isinstance(event, dict) else None
         if hook in ("SubagentStart", "SubagentStop"):
@@ -597,6 +598,19 @@ def hook_command(args):
             return 2
     print(json.dumps(result))
     return 0
+
+
+def hook_client(args, root):
+    """Prefer the folder's member login, then the task it was paired with."""
+    try:
+        return Client(binding_for(args, root)), None
+    except Problem:
+        from .paired import paired_client
+
+        found = None if args.local else paired_client(root)
+        if found is None:
+            raise
+        return found
 
 
 def binding_for(args, root):

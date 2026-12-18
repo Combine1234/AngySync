@@ -1,6 +1,8 @@
 """Local onboarding for task-scoped agents. Secrets stay outside the user's checkout."""
 
+import contextlib
 import getpass
+import itertools
 import json
 import re
 import shutil
@@ -45,12 +47,36 @@ def _mcp_config(root):
     ):
         return {"command": sys.executable, "args": ["-I", "-m", "angysync", *args]}
     if uvx:
-        return {"command": uvx, "args": ["--from", PACKAGE, "angysync", *args]}
+        # Start the reviewed revision each time, not whatever main contains that day.
+        from .tracking import _cached_package
+
+        return {"command": uvx, "args": ["--from", _cached_package(PACKAGE), "angysync", *args]}
     return {"command": shutil.which("angysync") or "angysync", "args": args}
 
 
+def _codex_entry(config):
+    return "\n[mcp_servers.angysync]\n" + "".join(
+        k + " = " + json.dumps(v, ensure_ascii=False) + "\n" for k, v in config.items()
+    )
+
+
+def _other_revision(existing, config):
+    """Our own uvx entry for this folder, differing only in the AngySync commit."""
+    old, new = existing.get("args"), config.get("args")
+    return (
+        existing.keys() == config.keys()
+        and existing["command"] == config["command"]
+        and isinstance(old, list)
+        and len(old) == len(new) > 1
+        and all(a == b for i, (a, b) in enumerate(zip(old, new, strict=True)) if i != 1)
+        and all(
+            re.fullmatch(re.escape(PACKAGE) + "(?:@[a-f0-9]{40})?", str(x[1])) for x in (old, new)
+        )
+    )
+
+
 def configure_codex(root: Path, config):
-    """Append one entry only when requested. Preserve existing config and never follow links."""
+    """Add or update one entry when requested. Preserve other config and never follow links."""
     folder = root / ".codex"
     target = folder / "config.toml"
     if (
@@ -65,16 +91,18 @@ def configure_codex(root: Path, config):
     text = old.decode("utf-8")
     existing = tomllib.loads(text).get("mcp_servers", {})
     if "angysync" in existing:
-        if existing["angysync"] != config:
+        current = existing["angysync"]
+        if current == config:
+            return
+        if not _other_revision(current, config) or text.count(_codex_entry(current)) != 1:
             raise Problem("Kept your existing angysync MCP entry. Check it before using MCP.")
-        return
-    new = "\n[mcp_servers.angysync]\n" + "".join(
-        k + " = " + json.dumps(v, ensure_ascii=False) + "\n" for k, v in config.items()
-    )
-    tomllib.loads(text + new)
+        updated = text.replace(_codex_entry(current), _codex_entry(config))
+    else:
+        updated = text + _codex_entry(config)
+    tomllib.loads(updated)
     if (target.read_bytes() if target.is_file() else b"") != old:
         raise Problem("Codex configuration changed. No edits made.")
-    private_write(target, text + new, newline="")
+    private_write(target, updated, newline="")
 
 
 def _existing(root, *, offline_start=False):
@@ -84,6 +112,35 @@ def _existing(root, *, offline_start=False):
 
         return resolve_device(root, offline_start=offline_start)
     return Binding(root, server_url(data["server"]), data["token"]), safe_id(data["job"])
+
+
+def _paired_root(root):
+    return next((p for p in (root, *root.parents) if _file(p).is_file()), None)
+
+
+def paired_client(root):
+    """Open the task grant for this folder, for callers without a member login."""
+    from .device_client import check_member_binding, verify_client
+
+    root = root.resolve(strict=True)
+    found = _paired_root(root)
+    if found is None:
+        return None
+    check_member_binding(found, cwd=root)
+    binding, job = _existing(found)
+    client = Client(binding)
+    try:
+        verify_client(client, job, cwd=root)
+    except BaseException:
+        client.close()
+        raise
+    return client, job
+
+
+def track_reservations(client, job, keeper):
+    """Renew files claimed by separate commands while this watcher runs."""
+    leases = client.get("/state")["leases"]
+    keeper.touch(job, [lease["id"] for lease in leases if lease["job"] == job])
 
 
 def pair(root, args):
@@ -105,17 +162,29 @@ def pair(root, args):
                     raise
             else:
                 raise Problem(
-                    "Already paired. Use agent status, or agent finish before pairing again."
+                    "Already paired. Use agent status, or agent finish before pairing again. "
+                    "If finish reports a mismatch, use agent forget and end the task on the website."
                 )
+    from .device_client import check_member_binding, expected_room
+
+    expected = expected_room(root, url)
+    request = {
+        "code": code,
+        "agent": NAMES[name],
+        "device": args.device,
+        "mode": args.mode,
+        "model": args.model,
+    }
     with closing(Client(Binding(root, url, ""))) as client:
-        result = client.post(
-            "/agent-pair",
-            code=code,
-            agent=NAMES[name],
-            device=args.device,
-            mode=args.mode,
-            model=args.model,
-        )
+        try:
+            result = client.post(
+                "/agent-pair", **request, **({"room": expected} if expected else {})
+            )
+        except Problem as err:
+            # A host from before this check rejects the field without using the link.
+            if not expected or not str(err).startswith("HTTP 422: body.room:"):
+                raise
+            result = client.post("/agent-pair", **request)
     job = safe_id(result["id"])
     token = result["token"]
     if not re.fullmatch(r"agent_[a-zA-Z0-9_-]{43}", token):
@@ -123,10 +192,17 @@ def pair(root, args):
     binding = {"server": url, "token": token, "job": job, "client": name}
     if result.get("room"):
         binding.update(room=safe_id(result["room"]), room_name=result.get("room_name"))
+    try:
+        check_member_binding(root, binding)
+    except Problem:
+        # The link is spent, so end its task instead of leaving one nobody can reach.
+        with (
+            contextlib.suppress(Problem),
+            closing(Client(Binding(root, url, token))) as client,
+        ):
+            client.post(f"/jobs/{job}/finish")
+        raise
     private_write(_file(root), json.dumps(binding))
-    from .device_client import check_member_binding
-
-    check_member_binding(root)
     print(
         f"Connected {NAMES[name]} as task #{int(result['seq'])}. Access lasts up to 24 hours or until finished."
     )
@@ -165,7 +241,7 @@ def paired_command(root: Path, args):
 
     if args.action == "pair":
         return pair(root, args)
-    found = next((p for p in (root, *root.parents) if _file(p).is_file()), None)
+    found = _paired_root(root)
     if found is None:
         raise Problem("No paired agent here. Use Connect agent in the workspace first.")
     op = args.operation
@@ -235,9 +311,15 @@ def paired_command(root: Path, args):
                     "Watching the selected draft and connection. Ctrl+C stops this watcher.",
                     flush=True,
                 )
-                while not keeper.stop.wait(4):
-                    if not keeper.running_job(job):
+                for tick in itertools.count():
+                    current = keeper.running_job(job)
+                    if not current:
                         raise Problem("Connection ended. Check agent status before resuming.")
+                    if tick % 5 == 0:
+                        with contextlib.suppress(Problem):
+                            track_reservations(client, current, keeper)
+                    if keeper.stop.wait(4):
+                        break
         client.post(prefix + "heartbeat", leases=[])
         if op in ("activity", "exchanges"):
             return output(history(client, op, args))
