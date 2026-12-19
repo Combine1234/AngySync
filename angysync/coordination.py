@@ -248,15 +248,20 @@ def overlapping(s: Session, path_key: str) -> list:
     """Live leases on this path, a folder above it, or anything below it."""
     parts = path_key.split("/")
     above = ["/".join(parts[:n]) for n in range(1, len(parts) + 1)]
-    # Both lookups use the (room,path_key) index. "0" is the character after "/".
+    # Keep the small ancestor list outermost. With IN, SQLite can scan the entire
+    # room via the expiry index for each requested path. CROSS JOIN keeps these
+    # as exact (room, path_key) probes. The descendant range ends just after "/".
+    parents = ",".join("(?)" for _ in above)
     return s.db.execute(
-        f"""SELECT l.*,j.member,j.title,j.seq,j.agent,m.display FROM (
-               SELECT * FROM leases WHERE room=? AND path_key IN ({",".join("?" * len(above))})
+        f"""WITH parents(path) AS (VALUES {parents})
+           SELECT l.*,j.member,j.title,j.seq,j.agent,m.display FROM (
+               SELECT h.* FROM parents p CROSS JOIN leases h
+                WHERE h.room=? AND h.path_key=p.path
                UNION ALL
                SELECT * FROM leases WHERE room=? AND path_key>? AND path_key<?
            ) l JOIN jobs j ON j.id=l.job JOIN members m ON m.id=j.member
            WHERE l.expires>? ORDER BY l.path_key""",
-        (s.room, *above, s.room, path_key + "/", path_key + "0", s.now),
+        (*above, s.room, s.room, path_key + "/", path_key + "0", s.now),
     ).fetchall()
 
 

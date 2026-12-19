@@ -86,3 +86,31 @@ def test_paired_watch_renews_claims_made_by_other_commands(api, team, tmp_path):
     keeper.touch(job, [])
     track_reservations(client, job, keeper)
     assert keeper.ids[job] == {lease}
+
+
+def test_unrelated_live_leases_do_not_turn_ancestor_probes_into_room_scans(api, team):
+    from types import SimpleNamespace
+
+    from angysync.coordination import overlapping
+
+    user = team[0]
+    job = start(api, user)
+    store = api.app.state.store
+    now = store.clock()
+    with store.db(write=True) as db:
+        db.executemany(
+            "INSERT INTO leases VALUES (?,?,?,?,?,?)",
+            (
+                (f"{i:024x}", user["room"], job, f"other/{i}", f"other/{i}", now + 120)
+                for i in range(2000)
+            ),
+        )
+        s = SimpleNamespace(room=user["room"], db=db, now=now)
+        for path in ("app/views/main.py", "src/" * 12 + "file.py"):
+            # Interrupt at 2,000 VM instructions, well above the cost of keyed probes
+            # and below one full scan of 2,000 unrelated entries. No clock thresholds.
+            db.set_progress_handler(lambda: 1, 2000)
+            try:
+                assert not overlapping(s, path)
+            finally:
+                db.set_progress_handler(None, 0)
