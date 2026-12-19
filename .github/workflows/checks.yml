@@ -30,6 +30,8 @@ jobs:
       - run: uv run --locked ruff check angysync tests scripts
       - run: uv run --locked ruff format --check angysync tests scripts
       - run: uv run --locked pytest -q
+      - name: Verify competing claims, renewal and retry without timing thresholds
+        run: uv run --locked python scripts/benchmark_reservations.py --jobs 2 --rounds 1
       - run: uv build
       - name: Verify public sources and both packages contain only the core
         run: uv run --locked python scripts/check_distribution.py

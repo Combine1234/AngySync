@@ -110,6 +110,9 @@ async def run(root, api):
             ("check_updates", {}),
             ("check_updates", {"cursor": None}),
         ]
+        status = next(tool for tool in tools if tool.name == "workspace_status")
+        if "brief_only" in status.inputSchema["properties"]:
+            calls.append(("workspace_status", {"brief_only": True}))
         for name, args in calls:
             label = name
             if "cursor" in args:
@@ -117,6 +120,8 @@ async def run(root, api):
                 args["cursor"] = (await bridge.call_tool(name, {}))[1]["cursor"]
             if args.get("overview"):
                 label = "overview"
+            if args.get("brief_only"):
+                label = "brief_only"
             await bridge.call_tool(name, args)
             times, counts, structured = [], [], []
             for _ in range(30):

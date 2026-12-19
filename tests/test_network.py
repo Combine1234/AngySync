@@ -192,6 +192,9 @@ def test_cli_room_across_real_processes(live, tmp_path):
     assert not json.loads(command(a, env, "inbox"))["conflicts"]
     assert json.loads(command(b, env, "inbox"))["conflicts"][0]["job"] == second
     command(a, env, "finish", job)
+    retry = json.loads(command(b, env, "claim", second, "src/cart.py"))
+    assert retry["ok"] and retry["acquired"][0]["path"] == "src/cart.py"
+    command(b, env, "finish", second)
     data = secrets.token_bytes(12000)
     (a / "fixture.bin").write_bytes(data)
     file = json.loads(command(a, env, "put", "fixture.bin"))

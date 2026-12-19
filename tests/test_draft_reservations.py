@@ -113,3 +113,21 @@ def test_pre_upgrade_draft_preserves_leases_of_unknown_origin(api, team):
         assert not db.execute("PRAGMA foreign_key_check").fetchall()
     act(api, editor, task, "discard").raise_for_status()
     assert live(api, editor) == original
+
+
+def test_maximum_draft_can_pause_and_resume_as_a_complete_set(api, team):
+    from angysync.draft_rules import MAX_FILES
+
+    editor = device(api, team[0])
+    files = {f"src/module{i}.py": f"n = {i}".encode() for i in range(MAX_FILES)}
+    assert build(api, editor, [*files, "src/extra.py"]).status_code == 422
+    assert not live(api, editor)
+    draft = build(api, editor, list(files)).raise_for_status().json()
+    assert draft["reserved"] == len(files)
+    done = put(api, editor, draft, files).raise_for_status().json()
+    paused = act(api, editor, done, "pause").raise_for_status().json()
+    assert not live(api, editor)
+    active = act(api, editor, paused, "resume").raise_for_status().json()
+    assert active["reserved"] == len(files)
+    act(api, editor, active, "discard").raise_for_status()
+    assert not live(api, editor)

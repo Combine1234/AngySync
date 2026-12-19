@@ -29,13 +29,16 @@ def test_ordinary_inbox_pages_and_only_acknowledges_returned_questions(api, team
         for i in range(55)
     ]
     client = connect(api, paired, tmp_path)
+    bridge = make_bridge(client, paired_job=job)
+    peek = asyncio.run(bridge.call_tool("agent_inbox", {"job": job, "after": 0}))[1]
+    assert peek["questions_after"] == ids[49] and "exchanges" not in peek
+    assert get(api, a, question=ids[0])["exchanges"][0]["received"] is None
     first = read_inbox(client, job)
     assert [q["id"] for q in first["questions"]] == ids[:50]
     assert first["more_questions"] and first["questions_after"] == ids[49]
     assert first["next"] == f"angysync agent receive --after {ids[49]}"
     member_page = read_inbox(connect(api, b, tmp_path), job, member=True)
     assert member_page["next"] == f"angysync receive {job} --after {ids[49]}"
-    bridge = make_bridge(client, paired_job=job)
     args = {"job": job, "after": first["questions_after"]}
     tail = asyncio.run(bridge.call_tool("agent_inbox", args))[1]
     assert [q["id"] for q in tail["questions"]] == ids[50:]
@@ -112,6 +115,44 @@ def test_independent_brief_pages_do_not_move_shared_read_offset(api, team, tmp_p
     bridge = make_bridge(readers[0], paired_job=grants[0]["id"])
     page = asyncio.run(bridge.call_tool("workspace_status", {"after": 0}))[1]["brief"]
     assert page["changes"] == initial["changes"] and page["seen"] == initial["cursor"]
+
+
+def test_brief_only_returns_the_full_goal_and_one_page_in_one_read(
+    api, team, tmp_path, monkeypatch
+):
+    from mcp.server.fastmcp.exceptions import ToolError
+
+    a, b, _ = team
+    p = propose(api, a).json()["id"]
+    decide(api, a, p, "approve").raise_for_status()
+    paired = redeem(api, link(api, a)).json()
+    for i in range(14):
+        start(api, b, title=f"Task {i}")
+    client = connect(api, paired, tmp_path)
+    bridge = make_bridge(client, paired_job=paired["id"])
+    seen = []
+    original = client.get
+
+    def observe(path, **params):
+        seen.append(path)
+        return original(path, **params)
+
+    monkeypatch.setattr(client, "get", observe)
+
+    def read(**args):
+        return asyncio.run(bridge.call_tool("workspace_status", {"brief_only": True, **args}))[1]
+
+    first = read()
+    assert set(first) == {"brief", "paired_job"} and first["paired_job"] == paired["id"]
+    assert first["brief"]["goal"] == brief(api, a)["goal"] and first["brief"]["goal"]
+    assert first["brief"]["more_changes"]
+    cursor = first["brief"]["cursor"]
+    tail = read(after=cursor)["brief"]
+    assert tail["page_after"] == cursor and tail["changes"] and not tail["more_changes"]
+    assert tail["seen"] == first["brief"]["seen"]
+    with pytest.raises(ToolError, match="overview"):
+        read(overview=True)
+    assert seen == ["/brief", "/brief"]
 
 
 def test_cursor_sees_only_visible_offers_and_partial_votes(api, team):

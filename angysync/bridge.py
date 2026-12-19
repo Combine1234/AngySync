@@ -221,14 +221,18 @@ def make_bridge(client: Client, keeper: Keeper | None = None, paired_job: str | 
     )
 
     @server.tool()
-    def workspace_status(overview: bool = False, after: int | None = None) -> dict[str, Any]:
-        """Read the brief. Page changes with after=brief.cursor. Overview returns only a compact roster and goal."""
-        from .device_client import compact_overview, workspace_overview
+    def workspace_status(
+        overview: bool = False, after: int | None = None, brief_only: bool = False
+    ) -> dict[str, Any]:
+        """Read status, brief_only for the complete brief (page with after=brief.cursor), or overview for roster and goal."""
+        from .device_client import compact_overview, read_brief, workspace_overview
 
         if overview:
-            if after is not None:
-                raise Problem("Read the full brief to page changes.")
+            if after is not None or brief_only:
+                raise Problem("Choose either the overview or a brief.")
             state = compact_overview(client)
+        elif brief_only:
+            state = {"brief": read_brief(client, after)}
         else:
             state = workspace_overview(client, after=after)
             state.update(client.get("/exchanges", limit=10))
@@ -362,14 +366,16 @@ def make_bridge(client: Client, keeper: Keeper | None = None, paired_job: str | 
         return result
 
     @server.tool()
-    async def agent_inbox(job: str, wait: int | None = None, after: int = 0) -> dict[str, Any]:
+    async def agent_inbox(
+        job: str, wait: int | None = None, after: int | None = None
+    ) -> dict[str, Any]:
         """Read questions, replies, file requests and released waits. Set wait (0-20s) or after for questions only."""
         import asyncio
 
         target = progress_job(job)
-        if wait is not None or after:
+        if wait is not None or after is not None:
             return await asyncio.to_thread(
-                client.get, f"/jobs/{target}/questions", wait=wait or 0, after=after
+                client.get, f"/jobs/{target}/questions", wait=wait or 0, after=after or 0
             )
         result = await asyncio.to_thread(client.post, f"/jobs/{target}/receive")
         keeper.touch(target, [])
