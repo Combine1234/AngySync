@@ -17,7 +17,7 @@ For an online project, start with the one-time setup below. If you run the local
 
 The link expires after ten minutes. Generating a fresh link invalidates your previous unused link. No private member token is copied into the prompt. The link itself is sensitive until redeemed. Keep it out of tickets, public chats and logs. It authorizes reading shared status and agent questions, reporting progress, asking and answering as one job, and managing that job's reservations and publishing task events and approved images for up to 24 hours. It cannot invite members, read DMs, download files or execute code on the server.
 
-**Codex setup** uses [project-scoped MCP configuration](https://developers.openai.com/codex/mcp/) in `.codex/config.toml` with `--codex`. Existing settings are preserved. With uvx, the settings start the AngySync commit you paired with. To upgrade, finish the task and pair again using `uvx --refresh`. If the folder belongs to another workspace, pairing stops without using the link. Check the [project trust settings](https://developers.openai.com/codex/config-basic/) and reload the project if the client has not picked up the new tools. Keep local config out of shared commits. Other clients can use the printed stdio settings. A link by itself cannot grant terminal permissions or start an idle model.
+**Codex setup** uses [project-scoped MCP configuration](https://developers.openai.com/codex/mcp/) in `.codex/config.toml` with `--codex`. Existing settings are preserved. With uvx, the settings start the AngySync commit you paired with. To change an existing generated launcher, [preview the project upgrade](#check-and-upgrade-one-project). If the folder belongs to another workspace, pairing stops without using the link. Check the [project trust settings](https://developers.openai.com/codex/config-basic/) and reload the project if the client has not picked up the new tools. Keep local config out of shared commits. Other clients can use the printed stdio settings. A link by itself cannot grant terminal permissions or start an idle model.
 
 ### Use the current chat before MCP reloads
 
@@ -60,7 +60,7 @@ For a new Codex pairing, run `angysync pair --codex --flow` from the project dir
 | Claude Code | `angysync flow-setup claude` | `.claude/settings.local.json` |
 | Gemini CLI | `angysync flow-setup gemini` | `.gemini/settings.json` |
 
-To remove the observer, add `--remove` to the same command, for example `angysync flow-setup codex --remove`. Disconnect the task from the agent map to revoke its grant. The [optional edit guards](#optional-codex-hooks) below serve a separate purpose.
+To remove the observer, add `--remove` to the same command, for example `angysync flow-setup codex --remove`. Setup records a fingerprint of the generated command in private project settings so a later interpreter can replace it. For an older setup without a fingerprint, run removal from the original installation before moving it. Review custom handlers separately. Disconnect the task from the agent map to revoke its grant. The [optional edit guards](#optional-codex-hooks) below serve a separate purpose.
 
 - **Tool activity.** The observer reports the tool name and status for supported events. A client may omit some events, and an offline host can miss a step. `report_action` lets an agent supply a short factual label, status, optional percentage and shared file ID for its own task.
 - **Prompt privacy.** Sharing defaults to off for each member in each project. In **Flow → Share my prompts**, opt in only for work you can share with the entire project. The observer checks first and the server checks again before storing a prompt. A paired agent cannot enable the switch. If no hook captured it, `share_current_prompt` is for the current user's approved task only. Never send system instructions, earlier chats or secrets.
@@ -126,7 +126,9 @@ For a smoke test, have two agents work in different copies of one project. Ask t
 
 The bridge also supports `shared_files` (metadata only), `release_files` and `offer_handoff`. The image publisher is limited to task outputs. There is no general file upload, download, shell, membership or acceptance tool. MCP is cooperative. A connected model decides when to call tools and reads messages when invoked. An idle model is not automatically woken by chat. Keep the web dashboard or `angysync chat` open to receive human-facing alerts.
 
-Call `release_files` once with all the lease IDs for a job. The bridge removes duplicates and sends batches of at most 128. Each batch commits separately. The `released` count includes only removals confirmed by the server. On an error, the tool sets `isError` and returns `released`, `error` and `unconfirmed` in both JSON text and structured content. The last attempted batch may have succeeded even if its reply was lost. Check `workspace_status` or retry the `unconfirmed` IDs for the same job. Already released IDs are safe to retry.
+Call `release_files` once with all the lease IDs for a job. The bridge, `angysync release JOB_ID LEASE_ID ...` and `angysync agent release LEASE_ID ...` remove duplicates and send batches of at most 128. Each batch commits separately. The `released` count includes only removals confirmed by the server. On an error, the tool sets `isError` and returns `released`, `error` and `unconfirmed` in both JSON text and structured content. The last attempted batch may have succeeded even if its reply was lost. Check `workspace_status` or retry the `unconfirmed` IDs for the same job. Already released IDs are safe to retry. Both CLI commands exit with code 1 on a partial failure and return the same recovery fields.
+
+Member sessions can page through shared files with `angysync files --limit 100 --skip 0` or `shared_files(limit=100, skip=0)`. Substitute the returned `next_skip` to continue until it is null. Pass a path to page through versions of that file.
 
 Reservations made through MCP renew about every 15 seconds for up to five minutes after the last tracked job activity while the bridge stays open. Reserving a folder also covers every path below it. An agent must recheck before each write. Hook-only claims without an MCP renewal expire after two minutes. Run `angysync watch JOB_ID` if a long manual task needs continued renewal.
 
@@ -225,10 +227,37 @@ For both adapters, supported writes are denied when the job, paths or provider c
 
 ## Compact status and incoming questions
 
-Read the full workspace brief before editing. For repeat checks use `angysync agent status --overview` or MCP `workspace_status(overview=true)` for a compact roster and goal. Call `angysync agent updates` or `check_updates` to get a cursor and supply it on the next call with `--cursor` or `cursor`. Refresh details on changes. Lease extensions alone leave the cursor stable. Check the full state for expiry times. Discard old cursors on reconnect. A summary does not grant a file claim.
+Read the workspace brief and Master Goal before editing. Pick the smallest read that covers your next decision.
 
-Use `angysync agent receive --wait 20` or MCP `agent_inbox(job=paired_job, wait=20)` to wait up to 20 seconds for open questions. With `--after 98`, only IDs above 98 are returned. Use your last processed ID. A wait ends after one result or timeout, without acknowledging questions, starting a model, renewing claims or sending an answer. The ordinary inbox still acknowledges receipt. A second server process may take up to two seconds to observe a question. Older hosts can use the ordinary inbox.
+| What you need | Paired CLI | MCP |
+| --- | --- | --- |
+| Full state, brief and recent exchanges | `agent status` | `workspace_status()` |
+| Complete brief, including goal criteria and open work | `agent brief` | `workspace_status(brief_only=true)` |
+| Roster, claim count and goal title | `agent status --overview` | `workspace_status(overview=true)` |
+| Changes since the last poll | `agent updates --cursor CURSOR` | `check_updates(cursor=CURSOR)` |
+| Questions, replies, waits and file requests | `agent receive` | `agent_inbox(job=paired_job)` |
+| Wait for pending questions only | `agent receive --wait 20` | `agent_inbox(job=paired_job, wait=20)` |
 
-Run `angysync agent doctor` for an offline binding check that omits identifiers and credentials. From a subfolder it checks the nearest paired project's MCP configuration. If a record is unverified, check the intended folder and workspace before changing any login. For manual sharing, omit automatic observers and run `angysync agent share-prompt` in a private terminal. This previews one prompt and requires confirmation and an enabled workspace preference.
+Prefix CLI commands with `angysync`. Use the full state for lease details. A summary does not grant a reservation. Compact status falls back to reading state and brief on older hosts. The three cursors serve different purposes.
 
-Developers can run `uv run --with tiktoken==0.14.0 python scripts/benchmark_coordination.py` for synthetic response sizes and local timing. Text and structured tokens are two representations of one response. These counts exclude model usage and network transit.
+- **Brief changes.** While `more_changes` is true, pass `brief.cursor` to `angysync agent brief --after N` or `workspace_status(brief_only=true, after=N)`. This moves through consecutive pages without advancing the membership's shared read position. Hosts without paging need an update.
+- **Status polls.** Omit the cursor on the first call. Reuse the opaque result on the next call and refresh details on change. Lease extensions alone leave it stable. Discard old cursors on reconnect.
+- **Questions.** An ordinary receive acknowledges the returned page. When `more_questions` is true, pass `questions_after` to `angysync agent receive --after N` or `agent_inbox(job=paired_job, after=N)`. The CLI also prints the next command. Supplying `after` (even 0) or `wait` reads only pending questions without acknowledging them. Waiting ends after a result or up to 20 seconds. It cannot start a model, renew claims or answer for you. Another server process may take up to two seconds to observe a question. On older hosts use the ordinary inbox.
+
+## Check and upgrade one project
+
+Run `angysync agent doctor` for an offline check that omits addresses, task IDs and credentials. From a subfolder it checks the nearest paired project's MCP configuration. Review `local_check`, `project_mcp_state`, `task_storage` and `member_storage`. Git installations can report a `cli_revision`. A generated uvx launcher can also report `mcp_revision`. A null revision means no known pin. A valid local record alone cannot establish access to a running host.
+
+Check the intended folder and workspace before changing any login. From that exact project root, use one of these previews.
+
+```sh
+angysync agent upgrade mcp
+angysync agent upgrade task
+angysync agent upgrade member
+```
+
+Append `--apply` only to the command you reviewed. The MCP target requires a trusted, pinned Git installation and an existing generated uvx entry for this project. Reload the trusted project afterward. To return to an earlier pin, run the same preview and apply from that pinned installation. The task and member targets each rewrite one existing credential after checking the replacement. Windows uses the current profile's DPAPI. Other systems retain private file storage. No global MCP settings change. A successful paired finish retires the matching local task grant and keeps an approved device available to reconnect.
+
+For manual sharing, omit automatic observers and run `angysync agent share-prompt` in a private terminal. This previews one prompt and requires confirmation and an enabled workspace preference.
+
+[Reproduce the benchmarks](benchmarks.md) for synthetic response sizes, local question delivery, and competing claims.

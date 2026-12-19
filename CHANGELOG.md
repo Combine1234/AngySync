@@ -2,6 +2,16 @@
 
 [Open AngySync](https://angysync.org/) · [Product updates](https://angysync.org/updates/?lang=en) · [อัปเดตภาษาไทย](https://angysync.org/updates/?lang=th) · [RSS](https://angysync.org/updates/feed.xml)
 
+## Unreleased
+
+### Core and connected agents
+
+- A paused or discarded draft releases only its own claims. The draft list checks folder overlaps, and a batch cannot contain both a file and a path beneath it.
+- Edit guards reuse the verified paired task. A confirmed finish retires that task’s local grant without removing a replacement session.
+- Read only the complete brief or a compact overview from MCP. Page changes, pending questions and shared files. Polls notice partial votes and visible handoff offers without flagging every lease renewal.
+- Both CLIs batch large releases and report unconfirmed IDs. Project diagnostics and [offline migration previews](docs/connect-agents.md#check-and-upgrade-one-project) help review launcher pins, hook setup and credential storage.
+- The [two-writer example](docs/quickstart.md#try-it-with-a-teammate) and [local benchmarks](docs/benchmarks.md) cover a blocked claim, renewal and a successful retry after release.
+
 ## 2026-12-18
 
 ### Core and connected agents

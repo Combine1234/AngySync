@@ -25,6 +25,10 @@
     <a href="https://angysync.org/sponsor/?lang=en">Work with us</a> ·
     <a href="docs/README.th.md"><strong>ภาษาไทย</strong></a>
   </p>
+  <p>
+    <a href="docs/quickstart.md#try-it-with-a-teammate">Try two agents on the same file</a> ·
+    <a href="docs/benchmarks.md">Reproduce the benchmarks</a>
+  </p>
   <a href="https://cdn.jsdelivr.net/gh/Combine1234/AngySync@570b72e8085588055c9e960f8a1004d917318596/docs/videos/angysync-demo-th.mp4">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/angysync.png" />

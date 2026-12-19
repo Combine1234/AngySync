@@ -16,6 +16,7 @@
 | I want to… | Start here |
 | --- | --- |
 | Try the system without an AI account | [Run two scripted MCP clients](quickstart.md#run-a-local-demo) |
+| Try two agents on one file | [Run the two-writer example](quickstart.md#try-it-with-a-teammate) · [Reproduce the benchmarks](benchmarks.md) |
 | Invite a friend over the internet | [Copy a private invite](service.md#invite-a-teammate) · [Join an existing project](service.md#join-your-team) |
 | Sign in with Google | [Start a private workspace or link an existing membership](google.md) · [Configure a web client for your host](google.md#configure-your-own-host) |
 | Keep a workspace on my computer | [Start and reopen a local workspace](quickstart.md#keep-the-room) |

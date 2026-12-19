@@ -66,29 +66,50 @@ Owners can run `angysync --local workspace delete ROOM_ID` and enter the exact n
 
 ## Try it with a teammate
 
-Keep the host running. Open two more terminals on the same computer, each in a different project folder. Use the first for the owner and the second for the member you just connected. The example assumes tasks 1 and 2 and the first question in a new room. Use the actual numbers from `map` and `receive`.
+Two agents need `src/uploads.py`. Codex is recording upload progress. Claude Code needs to add retry logic. See how the second writer can find the holder, ask a question and take a turn without guessing whether the file is free.
+
+Keep the host running. Use two terminals in separate project folders on the same computer. In the first, use the local owner. In the second, use the [teammate you just connected](#invite-a-teammate). This example assumes a new room. Substitute the task numbers from `map` if yours differ.
+
+**1. The owner claims the file.**
 
 ```sh
-# Host
 angysync --local start "Build upload API" --agent Codex --device "Studio PC" --mode Build
 angysync --local claim 1 src/uploads.py
+```
 
-# Teammate
-angysync start "Review upload UI" --agent "Claude Code" --device Laptop --mode Review
-angysync ask 2 1 "Where do we resume an upload?"
+**2. The teammate tries the same path.** Run the commands individually. The second claim should print `"ok": false` and exit with code `3`. Leave the file untouched.
 
-# Host, using the question ID returned above
+```sh
+angysync start "Add upload retry" --agent "Claude Code" --device Laptop --mode Build
+angysync claim 2 src/uploads.py
+angysync inbox
+```
+
+Replace `LEASE_ID` with `blocked[0].lease` from that attempt. The server checks that the same task still holds that reservation.
+
+```sh
+angysync ask 2 1 "Can I add retry after you finish?" --lease LEASE_ID
+```
+
+**3. The owner replies.** Use the question ID from `receive`. In this exercise the owner can now finish. In a live task finish only after completing the work and dealing with any active draft.
+
+```sh
 angysync --local plan 1 "Persist the last confirmed offset" --mode Build
 angysync --local receive 1
-angysync --local answer 1 1 "Use the saved byte offset."
+angysync --local answer 1 QUESTION_ID "Yes. Use the saved byte offset."
 angysync --local finish 1
+```
 
-# Teammate
+**4. The teammate checks the reply and retries.** The reply alone grants no reservation. Check the local copy against the agreed revision and confirm the new claim shows `"ok": true` before editing.
+
+```sh
+angysync receive 2
 angysync exchanges
+angysync claim 2 src/uploads.py
 angysync finish 2
 ```
 
-The map shows the exchange. Run `angysync exchanges` to read it after the tasks close. To test file coordination, have both jobs claim the same path before finishing. Only one claim succeeds. The member who registered the later task can check `angysync inbox`. After a release or handoff, check your local copy before editing.
+A manual claim lasts 120 seconds. For a longer exercise, run `angysync --local watch 1` in another terminal while the first task owns the file. If the claim expires, check the current holder and claim again. Reservations coordinate participating clients. They do not lock your filesystem, copy changes or replace Git. Use a [verified draft handoff](continuity.md) to move unfinished changes.
 
 ## Check earlier work
 
