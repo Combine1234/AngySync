@@ -124,7 +124,7 @@ def _paired_root(root):
 
 
 def paired_client(root):
-    """Open the task grant for this folder, for callers without a member login."""
+    """Open the nearest verified task grant, including in a member checkout."""
     from .device_client import check_member_binding, verify_client
 
     root = root.resolve(strict=True)
@@ -312,7 +312,7 @@ def paired_command(root: Path, args):
     binding, job = _existing(found, offline_start=op in ("mcp", "watch"))
     prefix = f"/jobs/{job}/"
     with closing(Client(binding)) as client:
-        from .device_client import close_local, remember, verify_client, workspace_overview
+        from .device_client import finish_task, remember, verify_client, workspace_overview
 
         verify_client(client, job, cwd=root)
         if op == "receive" and (args.wait is not None or args.after):
@@ -368,9 +368,7 @@ def paired_command(root: Path, args):
 
             return run_bridge(client, job)
         if op == "finish":
-            output(client.post(prefix + "finish"))
-            close_local(found, job)
-            return
+            return output(finish_task(client, job))
         if op == "watch":
             from .bridge import Keeper
             from .draft_client import watch_drafts

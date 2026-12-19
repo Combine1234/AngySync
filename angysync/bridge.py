@@ -459,7 +459,12 @@ def make_bridge(client: Client, keeper: Keeper | None = None, paired_job: str | 
     @server.tool()
     def finish_job(job: str) -> dict[str, Any]:
         """End this job and release its reservations."""
-        result = client.post(f"/jobs/{safe_id(job)}/finish")
+        if paired_job:
+            from .device_client import finish_task
+
+            result = finish_task(client, progress_job(job))
+        else:
+            result = client.post(f"/jobs/{safe_id(job)}/finish")
         keeper.forget(job)
         return result
 

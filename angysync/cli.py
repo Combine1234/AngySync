@@ -619,16 +619,15 @@ def hook_command(args):
 
 
 def hook_client(args, root):
-    """Prefer the folder's member login, then the task it was paired with."""
-    try:
-        return Client(binding_for(args, root)), None
-    except Problem:
+    """Use the same verified task as project MCP, unless explicitly in local-owner mode."""
+    if not args.local:
         from .paired import paired_client
 
-        found = None if args.local else paired_client(root)
-        if found is None:
-            raise
-        return found
+        found = paired_client(root)
+        if found is not None:
+            return found
+    # Only an absent pairing permits a member fallback. A mismatch must stop the edit.
+    return Client(binding_for(args, root)), None
 
 
 def binding_for(args, root):

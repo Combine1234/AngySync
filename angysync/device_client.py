@@ -208,6 +208,8 @@ def resolve_device(root: Path, http=None, *, offline_start=False, expected=None,
         verify_folder(root, data)
         check_member_binding(root, data, cwd=cwd)
         grant = data["device_grant"]
+        if expected is not None and not data.get("token"):
+            raise Problem("This task was finished. Reopen the project to start a new task.")
         url = server_url(data["server"])
         room = safe_id(data["room"])
         if data.get("token"):
@@ -265,19 +267,34 @@ def resolve_device(root: Path, http=None, *, offline_start=False, expected=None,
         raise Problem("Device not approved, expired or revoked. Check the website and pair again.")
 
 
-def close_local(root, job):
+def finish_task(client, job):
+    """Close only the grant that actually finished, even if the project was re-paired."""
     from .paired import _file
 
-    path = _file(root)
-    with _locked(path):
-        data = unlock(json.loads(path.read_text(encoding="utf-8")))
-        if data["job"] != job:
-            return
-        if "device_grant" in data:
-            data.update(token="", expires=0)
-            private_write(path, json.dumps(protect(data)))
-        else:
-            path.unlink(missing_ok=True)
+    binding = client.binding
+    result = client.post(f"/jobs/{safe_id(job)}/finish")
+    if result.get("finished") != job:
+        raise Problem("Task completion was not confirmed. Check the workspace before retrying.")
+    path = _file(binding.root)
+    try:
+        if path.is_file():
+            with _locked(path):
+                data = unlock(json.loads(path.read_text(encoding="utf-8")))
+                if (
+                    data.get("job") == job
+                    and data.get("server") == binding.server
+                    and data.get("token") == binding.token
+                ):
+                    if data.get("device_grant"):
+                        data.update(token="", expires=0)
+                        private_write(path, json.dumps(protect(data)))
+                    else:
+                        path.unlink(missing_ok=True)
+    except FileNotFoundError:
+        pass  # Another process already removed the record.
+    except (OSError, ValueError, KeyError, TypeError, Problem):
+        result["local_cleanup"] = "Task finished. Check the local pairing with agent doctor."
+    return result
 
 
 def compare_rooms(data, server, member):
