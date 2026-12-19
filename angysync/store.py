@@ -89,6 +89,36 @@ CREATE TABLE IF NOT EXISTS jobs(
  last_seen REAL NOT NULL, ended REAL, UNIQUE(member,ref), UNIQUE(room,seq)
 );
 CREATE INDEX IF NOT EXISTS active_jobs ON jobs(room,ended);
+CREATE TABLE IF NOT EXISTS job_assignments(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT NOT NULL REFERENCES rooms ON DELETE CASCADE,
+ sender TEXT NOT NULL REFERENCES jobs ON DELETE CASCADE,
+ recipient TEXT NOT NULL REFERENCES jobs ON DELETE CASCADE,
+ ref TEXT NOT NULL, task TEXT NOT NULL, status TEXT NOT NULL, note TEXT,
+ created REAL NOT NULL, updated REAL NOT NULL, revision INTEGER NOT NULL DEFAULT 1,
+ UNIQUE(sender,ref), CHECK(sender<>recipient)
+);
+CREATE INDEX IF NOT EXISTS incoming_work ON job_assignments(recipient,status,id);
+CREATE INDEX IF NOT EXISTS room_work ON job_assignments(room,id);
+-- A bounded change marker also sees updates to older work, even in the same clock tick.
+CREATE TABLE IF NOT EXISTS assignment_revisions(
+ room TEXT PRIMARY KEY REFERENCES rooms ON DELETE CASCADE, revision INTEGER NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS assignment_added AFTER INSERT ON job_assignments BEGIN
+ INSERT INTO assignment_revisions VALUES(NEW.room,1)
+ ON CONFLICT(room) DO UPDATE SET revision=revision+1;
+END;
+CREATE TRIGGER IF NOT EXISTS assignment_changed AFTER UPDATE OF revision ON job_assignments BEGIN
+ INSERT INTO assignment_revisions VALUES(NEW.room,1)
+ ON CONFLICT(room) DO UPDATE SET revision=revision+1;
+END;
+CREATE TRIGGER IF NOT EXISTS close_assignments AFTER UPDATE OF ended ON jobs
+ WHEN OLD.ended IS NULL AND NEW.ended IS NOT NULL
+ BEGIN
+   UPDATE job_assignments SET status='stopped',updated=NEW.ended,revision=revision+1
+    WHERE recipient=NEW.id AND status IN ('pending','running','blocked');
+   UPDATE job_assignments SET status='cancelled',updated=NEW.ended,revision=revision+1
+    WHERE sender=NEW.id AND status='pending';
+ END;
 CREATE TABLE IF NOT EXISTS job_subagents(
  job TEXT NOT NULL REFERENCES jobs ON DELETE CASCADE, ref TEXT NOT NULL,
  agent TEXT NOT NULL, task TEXT, status TEXT NOT NULL, progress TEXT,
@@ -433,6 +463,7 @@ class Access:
             "/v1/brief",
             "/v1/overview",
             "/v1/goals",
+            "/v1/assignments",
         }:
             return row
         if self.job == row["paired_job"] and self.route in {
@@ -452,6 +483,8 @@ class Access:
             "/v1/jobs/{job_id}/drafts/{uid}/note",
             "/v1/jobs/{job_id}/outputs",
             "/v1/jobs/{job_id}/subagents",
+            "/v1/jobs/{job_id}/assignments",
+            "/v1/jobs/{job_id}/assignments/{assignment_id}",
             "/v1/jobs/{job_id}/claim",
             "/v1/jobs/{job_id}/heartbeat",
             "/v1/jobs/{job_id}/release",

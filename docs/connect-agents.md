@@ -68,6 +68,10 @@ To remove the observer, add `--remove` to the same command, for example `angysyn
 
 [View the screenshots and limits](studio.md) · [Codex hooks](https://developers.openai.com/codex/hooks/) · [Claude Code hooks](https://code.claude.com/docs/en/hooks) · [Gemini CLI hooks](https://geminicli.com/docs/hooks/reference/)
 
+## Give separate tasks to connected agents
+
+Use [agent assignments](assignments.md) to split a plan, track who accepted each part and collect results. Call `assign_tasks` with one recipient ID and public brief per item. Workers check `agent_inbox`, accept authorized work with `update_assignment`, reserve files and report back. Use `list_assignments` for progress and results. Use `report_subagent` for children that your own coding client launches.
+
 ## Continue work across sessions
 
 | When | MCP tool | Paired CLI equivalent |
@@ -88,6 +92,8 @@ If you run `angysync host` on this machine, use `angysync --local map` and put `
 Set `ANGYSYNC_DEVICE` to a public nickname such as `Studio PC` in the client's environment. `ANGYSYNC_MODEL` and `ANGYSYNC_MODE` are optional defaults. The CLI also accepts `start --device … --model … --mode …`. Omit these labels if you prefer. Keep private hostnames, addresses, source paths and credentials out of public plans.
 
 ## MCP over stdio
+
+For [automatic project connection](auto-connect.md), run `angysync mcp` in the working project. The bridge opens known memberships and asks before adding a new project. Choose **Private** to keep work local. Use the pinned configuration below for a specific folder.
 
 In a client that accepts a JSON server map, merge this entry into its existing configuration. Replace the example absolute path. For Windows use forward slashes or escaped backslashes. Use the full path to the executable if the GUI does not inherit your PATH.
 

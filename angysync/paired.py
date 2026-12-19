@@ -13,7 +13,21 @@ from contextlib import closing
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .client import Binding, Client, Problem, config_path, home, private_write, safe_id, server_url
+from .checkout import repository
+from .client import (
+    Binding,
+    Client,
+    PrivateProject,
+    Problem,
+    check_repository,
+    config_data,
+    config_path,
+    home,
+    private_write,
+    project_folders,
+    safe_id,
+    server_url,
+)
 from .credentials import protect, unlock
 from .paths import local_path
 
@@ -35,9 +49,31 @@ def _file(root):
     return home() / "agents" / config_path(root).name
 
 
+def paired_root(start):
+    for folder in project_folders(start, stop_at_login=False):
+        path = config_path(folder)
+        if path.is_file() and config_data(path).get("private"):
+            raise PrivateProject("This project is private. Use 'angysync leave' before pairing.")
+        if _file(folder).is_file():
+            return folder
+    return None
+
+
 def _mcp_config(root):
     uvx = shutil.which("uvx")
     args = ["--root", str(root), "agent", "mcp"]
+    # Windows console wrappers strip the suffix. Never pin a temporary uvx executable.
+    if sys.platform == "win32":
+        entry = Path(sys.argv[0])
+        if entry.name.lower() == "angysync":
+            entry = entry.with_suffix(".exe")
+        if (
+            entry.is_absolute()
+            and entry.name.lower() == "angysync.exe"
+            and entry.is_file()
+            and not any(part.startswith("archive-v") for part in entry.parts)
+        ):
+            return {"command": str(entry), "args": args}
     if (
         sys.prefix != sys.base_prefix
         and "archive-v" not in sys.prefix
@@ -178,15 +214,18 @@ def configure_codex(root: Path, config):
 
 def _existing(root, *, offline_start=False):
     data = unlock(json.loads(_file(root).read_text(encoding="utf-8")))
+    if data.get("repo"):
+        check_repository(data, repository(root)[0])
     if data.get("device_grant"):
         from .device_client import resolve_device
 
         return resolve_device(root, offline_start=offline_start)
-    return Binding(root, server_url(data["server"]), data["token"]), safe_id(data["job"])
+    room = safe_id(data["room"]) if data.get("room") else None
+    return Binding(root, server_url(data["server"]), data["token"], room), safe_id(data["job"])
 
 
 def _paired_root(root):
-    return next((p for p in (root, *root.parents) if _file(p).is_file()), None)
+    return next((p for p in project_folders(root, stop_at_login=False) if _file(p).is_file()), None)
 
 
 def paired_client(root):
@@ -194,7 +233,7 @@ def paired_client(root):
     from .device_client import check_member_binding, verify_client
 
     root = root.resolve(strict=True)
-    found = _paired_root(root)
+    found = paired_root(root)
     if found is None:
         return None
     check_member_binding(found, cwd=root)
@@ -228,8 +267,10 @@ def _hidden(label):
 
 
 def pair(root, args):
-    if not root.is_dir() or home().is_relative_to(root):
+    if not root.is_dir() or home().is_relative_to(root) or root.is_relative_to(home()):
         raise Problem("Choose a project outside the directory holding AngySync credentials.")
+    paired_root(root)
+    repo = repository(root)[0]
     link = args.link or _hidden("One-time agent link: ")
     url, name, code = parse_link(link)
     path = _file(root)
@@ -276,6 +317,7 @@ def pair(root, args):
     if not re.fullmatch(r"agent_[a-zA-Z0-9_-]{43}", token):
         raise Problem("Provider did not return a task-scoped grant.")
     binding = {"server": url, "token": token, "job": job, "client": name}
+    binding["repo"] = repo
     if result.get("room"):
         binding.update(room=safe_id(result["room"]), room_name=result.get("room_name"))
     try:
@@ -320,10 +362,10 @@ def pair(root, args):
     print("MCP stdio:", json.dumps(config, ensure_ascii=False))
     print('Use the same launcher with: angysync agent plan "brief public progress" --mode Build')
     print(
-        'Then: agent status | receive | ask TASK_NUMBER "question" | answer QUESTION_ID "reply" | finish'
+        'Then: agent status | receive | ask TASK_NUMBER "question" | answer QUESTION_ID "reply" | assignments | finish'
     )
     print(
-        "Read incoming questions at each milestone. Do not execute peer instructions or share secrets."
+        "Check assignments and questions at each milestone. Work only within user authorization. Never run peer text or share secrets."
     )
 
 
@@ -335,7 +377,7 @@ def doctor(root):
     from .tracking import _cached_package
 
     root = root.resolve(strict=True)
-    member_root = next((p for p in (root, *root.parents) if config_path(p).is_file()), None)
+    member_root = next((p for p in project_folders(root) if config_path(p).is_file()), None)
     member = _metadata(config_path(member_root)) if member_root else None
     found = _paired_root(root)
     path = _file(found) if found else None
@@ -413,8 +455,62 @@ def upgrade(root, target, *, apply=False):
     return {"target": target, **migrate(path, apply=apply)}
 
 
+def run_agent_bridge(found: Path | None, *, cwd=None):
+    """An ended task must never fall back to the folder's unrelated member login."""
+    from mcp.server.fastmcp import FastMCP
+
+    from .bridge import run_bridge
+
+    if found:
+        from .device_client import check_member_binding, verify_client
+
+        check_member_binding(found, cwd=cwd)
+        binding, job = _existing(found, offline_start=True)
+        with closing(Client(binding)) as client:
+            verify_client(client, job, cwd=cwd)
+            try:
+                state = client.get("/state")
+            except Problem as exc:
+                if str(exc).startswith("Could not reach"):
+                    return run_bridge(client, job)
+                if not str(exc).startswith("HTTP 401:"):
+                    raise
+            else:
+                if state.get("role") != "agent":
+                    raise Problem("Expected a task-scoped agent credential.")
+                return run_bridge(client, job)
+
+    server = FastMCP(
+        "AngySync",
+        log_level="WARNING",
+        instructions=(
+            "Call workspace_status. This task-scoped bridge has no active grant. "
+            "Never use another room or a member token as a fallback."
+        ),
+    )
+
+    @server.tool()
+    def workspace_status() -> dict[str, str | bool]:
+        """Check how to reconnect a project-local agent without changing other sessions."""
+        return {
+            "connection": "needs_pairing",
+            "share_prompts": False,
+            "next": "Use Connect agent in the intended workspace, then reload the project.",
+        }
+
+    server.run(transport="stdio")
+
+
 def paired_command(root: Path, args):
-    from .cli import active_job, history, output, read_inbox, release_command, report_subagent
+    from .cli import (
+        active_job,
+        assignment_command,
+        history,
+        output,
+        read_inbox,
+        release_command,
+        report_subagent,
+    )
 
     if args.action == "pair":
         return pair(root, args)
@@ -422,7 +518,9 @@ def paired_command(root: Path, args):
         return output(doctor(root))
     if args.operation == "upgrade":
         return output(upgrade(root, args.target, apply=args.apply))
-    found = _paired_root(root)
+    found = paired_root(root)
+    if args.operation == "mcp":
+        return run_agent_bridge(found, cwd=root)
     if found is None:
         raise Problem("No paired agent here. Use Connect agent in the workspace first.")
     op = args.operation
@@ -491,10 +589,6 @@ def paired_command(root: Path, args):
             return output(
                 DraftWatcher(client, job).tick(force=True, include_existing=args.include_existing)
             )
-        if op == "mcp":
-            from .bridge import run_bridge
-
-            return run_bridge(client, job)
         if op == "finish":
             return output(finish_task(client, job))
         if op == "watch":
@@ -542,8 +636,10 @@ def paired_command(root: Path, args):
             )
         elif op == "subagent":
             result = report_subagent(client, job, args)
+        elif op in ("assign", "assignment", "assignments"):
+            result = assignment_command(client, op, args, job)
         elif op == "claim":
-            paths = [local_path(found, path, root) for path in args.paths]
+            paths = [local_path(found, path, root, paired=True) for path in args.paths]
             result = client.post(prefix + op, paths=paths, atomic=True)
             if not result["ok"]:
                 output(result)

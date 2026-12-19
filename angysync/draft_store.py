@@ -104,19 +104,36 @@ def verify_paths(s, job, paths):
         raise HTTPException(403, "Approve the required source folders on this device first")
 
 
+def _legacy_assignments(s):
+    # Some providers already store string IDs in their optional assignment table.
+    fields = {r[1] for r in s.db.execute("PRAGMA table_info(assignments)")}
+    return {"id", "room", "sender", "recipient", "ref", "task", "status", "revision"} <= fields
+
+
 def assignment_matches(s, uid, revision, recipient=None):
     if not uid:
         return True
-    if not s.db.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='assignments'"
-    ).fetchone():
-        return False
-    return bool(
-        s.db.execute(
-            """SELECT 1 FROM assignments WHERE room=? AND id=? AND revision=?
-        AND (? IS NULL OR recipient=?) AND status NOT IN ('completed','failed','stopped','cancelled')""",
-            (s.room, uid, revision, recipient, recipient),
-        ).fetchone()
+    # Only the canonical decimal spelling can identify a native assignment.
+    # SQLite would otherwise also match e.g. "01" and "1e0" and defeat draft uniqueness.
+    rows = s.db.execute(
+        """SELECT recipient,revision,status FROM job_assignments
+           WHERE room=? AND id=? AND CAST(id AS TEXT)=?""",
+        (s.room, uid, uid),
+    ).fetchall()
+    if _legacy_assignments(s):
+        rows.extend(
+            s.db.execute(
+                """SELECT recipient,revision,status FROM assignments
+               WHERE room=? AND id=? AND CAST(id AS TEXT)=? LIMIT 2""",
+                (s.room, uid, uid),
+            )
+        )
+    # A collision between services needs review, never an implicit reassignment.
+    return (
+        len(rows) == 1
+        and rows[0]["revision"] == revision
+        and (recipient is None or rows[0]["recipient"] == recipient)
+        and rows[0]["status"] in ("running", "blocked")
     )
 
 
@@ -255,19 +272,24 @@ def summaries(s):
 
 
 def assignments(s):
-    # This checkout also runs without the optional assignment service.
-    fields = {r[1] for r in s.db.execute("PRAGMA table_info(assignments)")}
-    if not {"id", "room", "sender", "recipient", "ref", "task", "status", "revision"} <= fields:
-        return []
-    return [
-        dict(r)
-        for r in s.db.execute(
-            """SELECT id,room,sender,recipient,ref,task,status,revision FROM assignments
-        WHERE room=? AND status NOT IN ('completed','failed','cancelled','stopped')
-        ORDER BY revision DESC,id LIMIT 100""",
+    rows = list(
+        s.db.execute(
+            """SELECT id,room,sender,recipient,ref,task,status,revision FROM job_assignments
+           WHERE room=? AND status IN ('pending','running','blocked')
+           ORDER BY updated DESC,id DESC LIMIT 100""",
             (s.room,),
         )
-    ]
+    )
+    if len(rows) < 100 and _legacy_assignments(s):
+        rows.extend(
+            s.db.execute(
+                """SELECT id,room,sender,recipient,ref,task,status,revision FROM assignments
+               WHERE room=? AND status IN ('pending','running','blocked')
+               ORDER BY revision DESC,id LIMIT ?""",
+                (s.room, 100 - len(rows)),
+            )
+        )
+    return list(map(dict, rows))
 
 
 def published(s):

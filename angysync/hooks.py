@@ -160,7 +160,7 @@ def handle(client: Client, kind: str, event: dict, *, paired_job: str | None = N
         else:
             names = [event["tool_input"]["file_path"]]
         cwd = Path(event["cwd"]).resolve(strict=True)
-        paths = [local_path(client.binding.root, n, cwd) for n in names]
+        paths = [local_path(client.binding.root, n, cwd, paired=bool(paired_job)) for n in names]
         result = client.post(f"/jobs/{job}/claim", paths=paths, atomic=True)
         if not result["ok"]:
             return decision(

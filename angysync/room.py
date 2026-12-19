@@ -170,8 +170,10 @@ def attach_subagents(s: Session, parents: dict[str, dict]):
 @router.get("/state")
 def state(access: Auth):
     """Current roster, active plans, live file reservations and storage usage."""
+    from .assignments import current_assignments
+
     with access.session() as s:
-        return workspace_snapshot(s)
+        return {**workspace_snapshot(s), "assignments": current_assignments(s)}
 
 
 def pending_count(s: Session):

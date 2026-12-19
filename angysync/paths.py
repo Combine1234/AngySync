@@ -45,12 +45,32 @@ def key(value: str) -> str:
     return unicodedata.normalize("NFC", portable(value).casefold())
 
 
-def local_path(root: Path, name: str, cwd: Path | None = None) -> str:
+def check_project_path(base: Path, directory: Path, *, paired: bool = False):
+    """A verified task may span matching logins, never a separate checkout or task."""
+    from .client import config_path, project_folders
+    from .device_client import check_member_binding
+    from .paired import _file
+
+    for folder in project_folders(directory, stop_at_login=False):
+        if folder == base:
+            return
+        if _file(folder).is_file():
+            break
+        if config_path(folder).is_file():
+            if not paired or not _file(base).is_file():
+                break
+            check_member_binding(base, cwd=folder)
+    raise ValueError("Path belongs to a separate project")
+
+
+def local_path(root: Path, name: str, cwd: Path | None = None, *, paired: bool = False) -> str:
     """Map a local write to a workspace path, including not-yet-created files."""
+
     if not name:
         raise ValueError("Missing file name")
     base = root.resolve(strict=True)
     target = ((cwd or base) / name).resolve(strict=False)
     if not target.is_relative_to(base):
         raise ValueError("Path leaves the bound workspace")
+    check_project_path(base, target if target.is_dir() else target.parent, paired=paired)
     return portable(target.relative_to(base).as_posix())

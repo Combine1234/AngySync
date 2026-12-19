@@ -9,7 +9,16 @@ import stat
 from functools import cache
 from pathlib import Path
 
-from .client import Binding, Client, Problem, config_path, private_write, safe_id, server_url
+from .client import (
+    Binding,
+    Client,
+    Problem,
+    config_path,
+    private_write,
+    project_folders,
+    safe_id,
+    server_url,
+)
 from .credentials import protect, unlock
 from .devices import normalize_folders
 from .store import digest, issue
@@ -309,10 +318,12 @@ def compare_rooms(data, server, member):
 
 def member_record(root):
     """The nearest member login for this folder, without its token."""
-    record = next((config_path(p) for p in (root, *root.parents) if config_path(p).is_file()), None)
+    record = next((config_path(p) for p in project_folders(root) if config_path(p).is_file()), None)
     if not record:
         return None
     saved = json.loads(record.read_text(encoding="utf8"))
+    if not isinstance(saved, dict) or not saved.get("server") or saved.get("private"):
+        raise Problem("Workspace mismatch. Check the member login and project privacy.")
     return server_url(saved["server"]), {"id": saved.get("room"), "name": saved.get("name")}
 
 
@@ -341,6 +352,8 @@ def check_member_binding(root, data=None, *, cwd=None):
             if record.is_file():
                 data = data or json.loads(_file(root).read_text(encoding="utf8"))
                 saved = json.loads(record.read_text(encoding="utf8"))
+                if not isinstance(saved, dict) or not saved.get("server") or saved.get("private"):
+                    raise Problem("Workspace mismatch. Check the member login and project privacy.")
                 compare_rooms(
                     data,
                     server_url(saved["server"]),
@@ -362,7 +375,9 @@ def guard_member_client(client, root):
 
     def verify():
         nonlocal room
-        found = next((p for p in (root, *root.parents) if _file(p).is_file()), None)
+        found = next(
+            (p for p in project_folders(root, stop_at_login=False) if _file(p).is_file()), None
+        )
         if not found:
             return
         data = json.loads(_file(found).read_text(encoding="utf8"))

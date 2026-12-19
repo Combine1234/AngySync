@@ -147,6 +147,20 @@ def test_pair_cli(live, tmp_path):  # noqa: F811
         assert work["updates"][0]["mode"] == "Build"
         command(root, env, "agent", "claim", "api.py")
         peer = owner.post("/jobs", title="UI", agent="Gemini")
+        assigned = json.loads(
+            command(root, env, "agent", "assign", str(peer["seq"]), "Test sign-in", "--ref", "qa")
+        )
+        task = assigned["assignments"][0]
+        assert task["recipient"] == peer["id"] and task["sender"] == status["paired_job"]
+        assert json.loads(command(root, env, "agent", "assignments", "--active"))[
+            "assignments"
+        ] == [task]
+        cancelled = json.loads(
+            command(
+                root, env, "agent", "assignment", str(task["id"]), "cancelled", "--revision", "1"
+            )
+        )
+        assert cancelled["status"] == "cancelled"
         lease = owner.post("/jobs/" + peer["id"] + "/claim", paths=["other.py"])["acquired"][0]
         denied = json.loads(command(root, env, "agent", "claim", "other.py", code=3))
         assert denied["blocked"][0]["lease"] == lease["id"]
@@ -173,3 +187,34 @@ def test_pair_cli(live, tmp_path):  # noqa: F811
     finally:
         owner.close()
         admin.close()
+
+
+def test_project_agent_bridge_after_finish_has_no_member_tools(monkeypatch):
+    from mcp.server.fastmcp import FastMCP
+
+    from angysync.paired import run_agent_bridge
+
+    def inspect(server, transport):
+        assert transport == "stdio"
+        assert [tool.name for tool in asyncio.run(server.list_tools())] == ["workspace_status"]
+        state = asyncio.run(server.call_tool("workspace_status", {}))[1]
+        assert state["connection"] == "needs_pairing" and not state["share_prompts"]
+
+    monkeypatch.setattr(FastMCP, "run", inspect)
+    run_agent_bridge(None)
+
+
+def test_windows_console_wrapper_uses_the_installed_executable(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from angysync import paired
+
+    launcher = tmp_path / "angysync.exe"
+    launcher.touch()
+    monkeypatch.setattr(
+        paired, "sys", SimpleNamespace(platform="win32", argv=[str(launcher.with_suffix(""))])
+    )
+    assert paired._mcp_config(tmp_path) == {
+        "command": str(launcher),
+        "args": ["--root", str(tmp_path), "agent", "mcp"],
+    }

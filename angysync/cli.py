@@ -14,6 +14,7 @@ from .client import (
     DEFAULT_URL,
     Binding,
     Client,
+    PrivateProject,
     Problem,
     config_path,
     job_origin,
@@ -201,9 +202,21 @@ def parser() -> argparse.ArgumentParser:
         ("chat", "Open the live room in this terminal"),
         ("inbox", "Read your private conflicts and handoff offers"),
         ("uploads", "List your incomplete uploads"),
-        ("mcp", "Run the MCP server over stdio"),
     ]:
         command(name, desc)
+    mcp = command("mcp", "Run the member MCP bridge with automatic project detection")
+    mcp.add_argument(
+        "--client-root",
+        action="store_true",
+        help="Allow a trusted client without MCP roots to identify its working folder once",
+    )
+    auto = command("auto", "Open a matching workspace or choose Add / Private for this project")
+    for cmd in (auto, mcp):
+        cmd.add_argument("--account", type=Path, help="Already connected folder for project lookup")
+    choice = auto.add_mutually_exclusive_group()
+    choice.add_argument("--add", action="store_true", help="Approve creating a missing project")
+    choice.add_argument("--private", action="store_true", help="Keep this project local")
+    choice.add_argument("--room", help="Select an existing membership by workspace ID")
     command("revoke", "Revoke a member (owner)").add_argument("member")
     say = command("say", "Send one message")
     say.add_argument("text")
@@ -235,6 +248,34 @@ def parser() -> argparse.ArgumentParser:
     update.add_argument("--mode")
     update.add_argument("--model")
     for as_agent in (False, True):
+        for name, description in [
+            ("assign", "Propose a short public task to another connected agent"),
+            ("assignments", "Read assignments and public results"),
+            ("assignment", "Accept, update, decline, complete or cancel an assignment"),
+        ]:
+            cmd = (
+                actions.add_parser(name, help=description)
+                if as_agent
+                else command(name, description)
+            )
+            if name == "assignments":
+                cmd.add_argument("--job", help="Task ID or number, including a finished task")
+                cmd.add_argument("--before", type=int)
+                cmd.add_argument("--active", action="store_true")
+                continue
+            if not as_agent:
+                cmd.add_argument("job")
+            if name == "assign":
+                cmd.add_argument("to", help="Active worker task number or ID")
+                cmd.add_argument("task", help="Short public assignment")
+                cmd.add_argument("--ref", required=True, help="Stable unique reference for retries")
+            else:
+                cmd.add_argument("assignment", help="Assignment ID returned by receive")
+                cmd.add_argument(
+                    "status", choices=("running", "blocked", "completed", "declined", "cancelled")
+                )
+                cmd.add_argument("--note", help="Short public progress, blocker or result")
+                cmd.add_argument("--revision", type=int, help="Expected current revision")
         detail = "Report a delegated task or update it by its public ref"
         child = (
             actions.add_parser("subagent", help=detail) if as_agent else command("subagent", detail)
@@ -365,13 +406,16 @@ def bind(args, root: Path):
         elif args.action == "join":
             result = client.post("/join", invite=code, display=args.display)
         else:
+            if secret.startswith("agent_"):
+                raise Problem("Use a one-time agent link with 'angysync pair' for task access.")
             directory = client.get("/projects")
             account = directory.get("account") or directory["projects"][0]
-            active_home = next((p for p in directory["projects"] if p["id"] == account["id"]), None)
-            # An account may still list and restore projects with its home in the trash.
+            entries = [*directory["projects"], *directory.get("deleted", [])]
+            primary = next((p for p in entries if p["id"] == account["id"]), None)
+            # A trashed home project can still be restored through the account.
             result = {
-                "name": active_home["name"] if active_home else account["display"],
-                "room": active_home["room"] if active_home else None,
+                "name": primary["name"] if primary else account["display"],
+                "room": primary["room"] if primary else None,
                 "token": secret,
             }
     save_binding(Binding(root, server, result["token"]), room=result["room"], name=result["name"])
@@ -386,11 +430,21 @@ def watch(client: Client, job: str):
     from .chat import notices
 
     last = {}
+    known = {}
     next_renewal = 0
     print("Watching this job. Ctrl+C stops renewal. Use finish to release immediately.", flush=True)
     while True:
         if time.monotonic() >= next_renewal:
-            leases = [item["id"] for item in client.get("/state")["leases"] if item["job"] == job]
+            state = client.get("/state")
+            for row in state.get("assignments", []):
+                if (
+                    job not in (row["recipient"], row["sender"])
+                    or known.get(row["id"]) == row["revision"]
+                ):
+                    continue
+                known[row["id"]] = row["revision"]
+                print(f"Assignment #{row['id']} · {row['status']} · {row['task']}", flush=True)
+            leases = [item["id"] for item in state["leases"] if item["job"] == job]
             for i in range(0, max(1, len(leases)), 128):
                 client.post(f"/jobs/{job}/heartbeat", leases=leases[i : i + 128])
             next_renewal = time.monotonic() + 30
@@ -422,7 +476,9 @@ def read_inbox(client, job, *, after=None, wait=None, member=False):
     if wait is not None or after is not None:
         result = client.get(prefix + "questions", wait=wait or 0, after=after or 0)
     else:
-        result = client.post(prefix + "receive")
+        from .assignment_client import receive
+
+        result = receive(client, job)
     cursor = result.get("questions_after")
     if result.get("more_questions") and type(cursor) is int and cursor > 0:
         command = f"receive {job}" if member else "agent receive"
@@ -437,6 +493,19 @@ def history(client: Client, action: str, args):
     else:
         params["view"] = args.view
     return client.get("/" + action, **params)
+
+
+def assignment_command(client: Client, action, args, job=None):
+    from .assignment_client import read_assignments, send_tasks, update_assignment
+
+    if action == "assignments":
+        return read_assignments(client, args.job or job, args.active, args.before)
+    if action == "assign":
+        item = {"to": active_job(client, args.to), "task": args.task, "ref": args.ref}
+        return send_tasks(client, job, [item], "cli")
+    return update_assignment(
+        client, job, args.assignment, args.status, args.note, args.revision, "cli"
+    )
 
 
 def report_subagent(client: Client, job: str, args):
@@ -466,6 +535,8 @@ def run(args, client: Client, root: Path):
         return
     if action in ("activity", "exchanges"):
         return output(history(client, action, args))
+    if action == "assignments":
+        return output(assignment_command(client, action, args))
     if getattr(args, "job", None):
         args.job = active_job(client, args.job)
     if action == "map":
@@ -535,6 +606,8 @@ def run(args, client: Client, root: Path):
         )
     elif action == "receive":
         output(read_inbox(client, safe_id(args.job), after=args.after, member=True))
+    elif action in ("assign", "assignment"):
+        output(assignment_command(client, action, args, args.job))
     elif action == "answer":
         output(
             client.post(
@@ -631,7 +704,13 @@ def hook_command(args):
         root = args.root or Path(event["cwd"])
         client, paired_job = hook_client(args, root)
         with closing(client):
+            if args.root:
+                from .paths import check_project_path
+
+                check_project_path(root.resolve(), Path(event["cwd"]), paired=bool(paired_job))
             result = handle(client, args.kind, event, paired_job=paired_job)
+    except PrivateProject:
+        result = {}
     except (KeyError, ValueError, Problem, OSError, TypeError, RuntimeError):
         hook = event.get("hook_event_name") if isinstance(event, dict) else None
         if hook in ("SubagentStart", "SubagentStop"):
@@ -676,6 +755,7 @@ def main(argv=None):
         sys.stdout.reconfigure(encoding="utf-8")
     try:
         if args.local and args.action in (
+            "auto",
             "pair",
             "agent",
             "leave",
@@ -720,13 +800,39 @@ def main(argv=None):
         if args.action in ("init", "join", "connect"):
             bind(args, root)
             return 0
-        binding = binding_for(args, root)
+        if args.action == "auto":
+            from .auto import auto_command
+
+            output(auto_command(root, args))
+            return 0
+        if args.action == "mcp" and not args.local:
+            from .auto_mcp import AutoClient
+            from .bridge import run_bridge
+            from .paired import paired_root, run_agent_bridge
+
+            if args.root and args.client_root:
+                raise Problem("Select either --root or --client-root.")
+            if args.root:
+                try:
+                    grant = paired_root(root)
+                except PrivateProject:
+                    grant = None
+                if grant:
+                    return run_agent_bridge(grant, cwd=root)
+            with closing(
+                AutoClient(root if args.root else None, args.account, client_root=args.client_root)
+            ) as client:
+                run_bridge(client)
+            return 0
+        if args.action == "mcp" and (args.account or args.client_root):
+            raise Problem("--local is pinned and cannot use --account or --client-root.")
         if args.action == "leave":
-            if root != binding.root:
+            if not config_path(root).is_file():
                 raise Problem("Run leave at the root of the bound project")
             config_path(root).unlink()
-            print("Local login removed. The token is still valid until revoked by the owner.")
+            print("Folder setting removed. Any server credentials remain valid until revoked.")
             return 0
+        binding = binding_for(args, root)
         with closing(Client(binding)) as client:
             from .device_client import guard_member_client
 

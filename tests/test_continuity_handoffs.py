@@ -118,3 +118,48 @@ def test_assignments_are_bound_to_the_room_and_selected_revision(api, team):
     assert restored["batch"] == old["batch"] and not restored["assignment"]
     act(api, b, restored, "take").raise_for_status()
     assert accept(api, b, restored).is_success
+
+
+def test_native_assignment_must_be_accepted_and_remain_at_the_selected_revision(api, team):
+    from test_assignments import send, task, update
+    from test_continuity_drafts import build, device
+
+    planner, worker, other = [device(api, m) for m in team]
+
+    def poll(cursor=""):
+        return (
+            api.get(
+                f"/v1/jobs/{worker['job']}/updates",
+                headers=worker["agent"],
+                params={"cursor": cursor},
+            )
+            .raise_for_status()
+            .json()
+        )
+
+    store = api.app.state.store
+    now = store.clock()
+    store.clock = lambda: now
+    before = poll()["cursor"]
+    plan = send(api, team[0], planner["job"], task(worker["job"])).raise_for_status().json()
+    work = plan["assignments"][0]
+    uid = work["id"]
+    pending = poll(before)
+    assert pending["changed"] and not poll(pending["cursor"])["changed"]
+    assert build(api, worker, assignment=uid, assignment_revision=1).status_code == 409
+    update(api, team[1], worker["job"], uid, "running", revision=1).raise_for_status()
+    running = poll(pending["cursor"])
+    assert running["changed"]
+    selected = api.get("/v1/brief", headers=worker["agent"]).json()["assignments"][0]
+    assert selected["id"] == uid and selected["revision"] == 2
+    assert build(api, other, assignment=uid, assignment_revision=2).status_code == 409
+    for alias in (f"0{uid}", f"{uid}e0", f"{uid}.0"):
+        assert build(api, worker, assignment=alias, assignment_revision=2).status_code == 409
+    draft = build(api, worker, assignment=uid, assignment_revision=2).raise_for_status().json()
+    assert draft["assignment"] == str(uid)
+    assert not draft["assignment_changed"]
+    update(api, team[0], planner["job"], uid, "cancelled", revision=2).raise_for_status()
+    assert poll(running["cursor"])["changed"]
+    latest = api.get("/v1/brief", headers=worker["agent"]).json()
+    assert not latest["assignments"] and latest["drafts"][0]["assignment_changed"]
+    act(api, worker, draft, "discard").raise_for_status()

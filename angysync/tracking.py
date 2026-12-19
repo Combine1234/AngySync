@@ -291,15 +291,15 @@ def setup_flow(root: Path, kind: str, *, remove=False):
 def flow_hook(root: Path | None, kind: str):
     """No-op if this project has no active paired grant or the service is unavailable."""
     from .client import Binding, server_url
-    from .paired import _file
+    from .paired import _file, paired_root
 
     feedback = {}
     try:
         event = json.loads(sys.stdin.buffer.read(2 * 1024**2))
         cwd = Path(event["cwd"]).resolve(strict=True)
         where = (root or cwd).resolve(strict=True)
-        found = next((p for p in [where, *where.parents] if _file(p).is_file()), None)
-        if found and cwd.is_relative_to(found):
+        found = paired_root(where)
+        if found and paired_root(cwd) == found:
             data = unlock(json.loads(_file(found).read_bytes()))
             if data.get("flow") == kind:
                 from .device_client import (

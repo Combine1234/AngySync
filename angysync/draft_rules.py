@@ -96,9 +96,17 @@ class DraftStart(Body):
     file_request: FileRequest | None = None
     title: str = Field(min_length=1, max_length=160)
     paths: list[str] = Field(min_length=1, max_length=MAX_FILES)
-    assignment: str | None = Field(None, max_length=64)
+    assignment: str | None = Field(None, min_length=1, max_length=64)
     assignment_revision: int | None = Field(None, ge=0, le=2**31 - 1)
     _title = field_validator("title")(clean)
+
+    @field_validator("assignment", mode="before")
+    @classmethod
+    def assignment_id(cls, value):
+        # The assignments API returns integers. Drafts also support older string IDs.
+        if type(value) is int and 0 < value < 2**63:
+            return str(value)
+        return value
 
     @field_validator("paths")
     @classmethod

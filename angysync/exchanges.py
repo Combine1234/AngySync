@@ -320,6 +320,8 @@ async def questions(
 @router.post("/jobs/{job_id}/receive")
 def receive(job_id: str, access: Auth, after: int = Query(0, ge=0, le=2**63 - 1)):
     """Acknowledge only the returned page of pending questions."""
+    from .assignments import current_assignments
+
     with access.session(write=True) as s:
         page = _pending(s, job_id, after)
         s.db.executemany(
@@ -334,6 +336,7 @@ def receive(job_id: str, access: Auth, after: int = Query(0, ge=0, le=2**63 - 1)
             "more_questions": False,
             "questions_after": None,
             **page,
+            "assignments": current_assignments(s, job_id),
             "available": available["exchanges"],
             **_history(s, job_id, None, 20),
         }
@@ -361,7 +364,10 @@ def _inbox_revision(s, job_id):
     )
     # Only members can review offers. Renewing an unchanged offer is silent.
     offers = [] if s.role == "agent" else sorted(r["id"] for r in visible_offers(s))
-    return unread, list(map(tuple, waits)), offers
+    assignments = s.db.execute(
+        "SELECT revision FROM assignment_revisions WHERE room=?", (s.room,)
+    ).fetchone()
+    return unread, list(map(tuple, waits)), offers, assignments[0] if assignments else 0
 
 
 @router.get("/jobs/{job_id}/updates")

@@ -110,6 +110,8 @@ The team invite works once for one hour. The agent link works once for ten minut
 | Goal | In AngySync |
 | --- | --- |
 | Avoid overlapping edits | [Reserve paths](docs/quickstart.md#reserve-from-the-terminal) before writing. A competing task can wait or request a handoff. |
+| Choose a project automatically | [Connect a known checkout](docs/auto-connect.md) or choose whether to add a new one or keep it private. |
+| Split a plan across agents | [Assign work](docs/assignments.md) to active agents, track blockers and review separate results. |
 | Pick up yesterday's work | [Search the work log](docs/workspace.md#return-to-a-task) by person, plan or task number. Reopen the associated exchanges. |
 | Switch teams or projects | [Create or join a project](docs/workspace.md#switch-projects). Each project has its own members, tasks, reservations and files. |
 | Share builds and assets | [Resume a transfer](docs/quickstart.md#share-a-large-file), check its SHA-256, download an older version or [review a merge](docs/workspace.md#review-a-file-merge). |
