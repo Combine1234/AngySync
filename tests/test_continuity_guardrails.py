@@ -183,6 +183,8 @@ def test_map_and_brief_share_presence_separate_from_activity(api, team):
 def test_approval_explicitly_selects_the_installed_client(tmp_path, monkeypatch):
     import sys
 
+    monkeypatch.setenv("ANGYSYNC_HOME", str(tmp_path / "private"))
+
     from angysync.tracking import configure_flow
 
     project = tmp_path / "checkout"

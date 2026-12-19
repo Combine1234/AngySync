@@ -12,7 +12,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any, Literal
 
-from .client import Client, Problem, private_write, safe_id
+from .client import Client, Problem, config_path, private_write, safe_id
 from .credentials import unlock
 from .flow_text import WITHHELD, prompt_text, shared_text
 from .paths import portable
@@ -207,6 +207,14 @@ def configure_flow(root: Path, kind: str, *, remove=False):
     elif shutil.which("uvx") and ("archive-v" in sys.prefix or not shutil.which("angysync")):
         launcher = f"uvx --offline --from {_cached_package(PACKAGE)} {command}"
 
+    # Remember exactly the interpreter command we installed. A similar user
+    # command pointing at some other Python must survive upgrades and removal.
+    receipt = config_path(root).with_suffix(f".{kind}.flow")
+    previous = receipt.read_bytes() if receipt.is_file() else b""
+
+    def fingerprint(cmd):
+        return hashlib.sha256(cmd.encode("utf-8")).hexdigest().encode("ascii")
+
     def handler(cmd):
         return {"hooks": [{"type": "command", "command": cmd}]}
 
@@ -222,7 +230,11 @@ def configure_flow(root: Path, kind: str, *, remove=False):
         return (
             isinstance(cmd, str)
             and item == handler(cmd)
-            and (cmd in (command, launcher) or cached.fullmatch(cmd) is not None)
+            and (
+                cmd in (command, launcher)
+                or cached.fullmatch(cmd) is not None
+                or fingerprint(cmd) == previous
+            )
         )
 
     changed = False
@@ -243,11 +255,14 @@ def configure_flow(root: Path, kind: str, *, remove=False):
             if next_handlers != handlers:
                 hooks[name] = next_handlers
                 changed = True
-    if not changed:
-        return rel
-    if (path.read_bytes() if path.is_file() else b"") != old or path.resolve() != path:
-        raise Problem("Flow settings changed. No edits made.")
-    private_write(path, json.dumps(config, indent=2, ensure_ascii=False) + "\n")
+    if changed:
+        if (path.read_bytes() if path.is_file() else b"") != old or path.resolve() != path:
+            raise Problem("Flow settings changed. No edits made.")
+        private_write(path, json.dumps(config, indent=2, ensure_ascii=False) + "\n")
+    if remove:
+        receipt.unlink(missing_ok=True)
+    elif fingerprint(launcher) != previous:
+        private_write(receipt, fingerprint(launcher).decode("ascii"))
     return rel
 
 

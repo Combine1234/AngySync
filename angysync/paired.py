@@ -67,11 +67,14 @@ def _codex_entry(config):
 
 def _other_revision(existing, config):
     """Our own uvx entry for this folder, differing only in the AngySync commit."""
+    if not isinstance(existing, dict) or not isinstance(config, dict):
+        return False
     old, new = existing.get("args"), config.get("args")
     return (
         existing.keys() == config.keys()
-        and existing["command"] == config["command"]
+        and existing.get("command") == config.get("command")
         and isinstance(old, list)
+        and isinstance(new, list)
         and len(old) == len(new) > 1
         and all(a == b for i, (a, b) in enumerate(zip(old, new, strict=True)) if i != 1)
         and all(
@@ -80,8 +83,63 @@ def _other_revision(existing, config):
     )
 
 
+def _launcher(entry):
+    if not isinstance(entry, dict):
+        return "invalid"
+    command, args = entry.get("command"), entry.get("args", [])
+    if (
+        not isinstance(command, str)
+        or not command.strip()
+        or "\0" in command
+        or not isinstance(args, list)
+        or not all(isinstance(arg, str) and "\0" not in arg for arg in args)
+        or not isinstance(entry.get("enabled", True), bool)
+    ):
+        return "invalid"
+    return "valid" if entry.get("enabled", True) else "disabled"
+
+
+def _codex_servers(text):
+    try:
+        servers = tomllib.loads(text).get("mcp_servers", {})
+    except ValueError:
+        raise Problem("Invalid Codex configuration. Existing settings kept.") from None
+    if not isinstance(servers, dict):
+        raise Problem("Invalid MCP server table. Existing settings kept.")
+    return servers
+
+
+def _project_mcp(root):
+    target = root / ".codex" / "config.toml"
+    try:
+        if target.is_symlink() or target.parent.is_symlink() or target.resolve() != target:
+            return "invalid", None
+        if not target.exists():
+            return "absent", None
+        servers = _codex_servers(target.read_text("utf-8-sig"))
+    except (Problem, OSError, ValueError, RuntimeError):
+        return "invalid", None
+    if "angysync" not in servers:
+        return "absent", None
+    entry = servers["angysync"]
+    state = _launcher(entry)
+    if state == "invalid":
+        return state, None
+    args = entry.get("args", [])
+    revision = None
+    if len(args) > 1 and args[0] == "--from":
+        match = re.fullmatch(re.escape(PACKAGE) + r"@([a-f0-9]{40})", args[1])
+        if match:
+            revision = match[1]
+        elif args[1] == PACKAGE:
+            revision = "unpinned"
+    return state, revision
+
+
 def configure_codex(root: Path, config):
     """Add or update one entry when requested. Preserve other config and never follow links."""
+    if _launcher(config) != "valid":
+        raise Problem("Invalid project launcher. Existing settings kept.")
     folder = root / ".codex"
     target = folder / "config.toml"
     if (
@@ -93,10 +151,12 @@ def configure_codex(root: Path, config):
         raise Problem("Skipping linked Codex configuration. Use the printed MCP settings.")
     folder.mkdir(mode=0o700, exist_ok=True)
     old = target.read_bytes() if target.is_file() else b""
-    text = old.decode("utf-8")
-    existing = tomllib.loads(text).get("mcp_servers", {})
+    text = old.decode("utf-8-sig")
+    existing = _codex_servers(text)
     if "angysync" in existing:
         current = existing["angysync"]
+        if _launcher(current) != "valid":
+            raise Problem("Kept your invalid or disabled angysync MCP entry. Review it first.")
         if current == config:
             return
         if not _other_revision(current, config) or text.count(_codex_entry(current)) != 1:
@@ -104,7 +164,10 @@ def configure_codex(root: Path, config):
         updated = text.replace(_codex_entry(current), _codex_entry(config))
     else:
         updated = text + _codex_entry(config)
-    tomllib.loads(updated)
+    if _codex_servers(updated).get("angysync") != config:
+        raise Problem("Could not verify Codex settings. Existing configuration kept.")
+    if old.startswith(b"\xef\xbb\xbf"):
+        updated = "\ufeff" + updated
     if (target.read_bytes() if target.is_file() else b"") != old:
         raise Problem("Codex configuration changed. No edits made.")
     private_write(target, updated, newline="")
@@ -257,16 +320,18 @@ def pair(root, args):
 def doctor(root):
     """Report local metadata only. Never reveal addresses, identifiers, paths or tokens."""
     from . import __version__
-    from .device_client import member_record
+    from .credentials import binding_format
+    from .tracking import _cached_package
 
-    record = member_record(root)
-    member = {"server": record[0], "room": record[1]["id"]} if record else None
+    root = root.resolve(strict=True)
+    member_root = next((p for p in (root, *root.parents) if config_path(p).is_file()), None)
+    member = _metadata(config_path(member_root)) if member_root else None
     found = _paired_root(root)
     path = _file(found) if found else None
-    task = json.loads(path.read_text(encoding="utf-8")) if path else None
+    task = _metadata(path) if path else None
     if member is not None and (not member.get("room") or not member.get("server")):
         state = "unverified_cli"
-    elif task is None:
+    elif task is None or binding_format(task) == "device_only":
         state = "no_task"
     elif not task.get("room") or not task.get("server"):
         state = "unverified_task"
@@ -276,17 +341,57 @@ def doctor(root):
         state = "workspace_mismatch"
     else:
         state = "matching_metadata"
-    config = (found or root) / ".codex" / "config.toml"
-    servers = {}
-    if config.is_file() and config.resolve() == config:
-        servers = tomllib.loads(config.read_text(encoding="utf-8")).get("mcp_servers", {})
+    config_state, revision = _project_mcp(found or member_root or root)
     return {
         "cli_version": __version__,
+        "cli_revision": _cached_package(PACKAGE).partition("@")[2] or None,
         "local_check": state,
         "online_verified": False,
-        "task_present": task is not None,
-        "project_mcp": "angysync" in servers,
+        "task_present": binding_format(task) in ("file", "windows_dpapi"),
+        "member_storage": binding_format(member),
+        "task_storage": binding_format(task),
+        "project_mcp": config_state == "valid",
+        "project_mcp_state": config_state,
+        "mcp_revision": revision,
     }
+
+
+def _metadata(path):
+    try:
+        data = json.loads(path.read_text("utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def upgrade(root, target, *, apply=False):
+    """Explicit, offline and limited to the exact project root."""
+    from .credentials import migrate
+
+    if target == "mcp":
+        state, previous = _project_mcp(root)
+        if state != "valid" or not previous or not _file(root).is_file():
+            raise Problem("Run at the paired root with an existing AngySync uvx configuration.")
+        config = _mcp_config(root)
+        args = config.get("args", [])
+        if (
+            len(args) < 2
+            or args[0] != "--from"
+            or not re.fullmatch(re.escape(PACKAGE) + r"@[a-f0-9]{40}", args[1])
+        ):
+            raise Problem("Use a pinned AngySync Git installation to update a uvx launcher.")
+        if apply:
+            configure_codex(root, config)
+        return {
+            "target": target,
+            "previous": previous,
+            "revision": args[1].split("@")[-1],
+            "applied": apply,
+        }
+    if target not in {"member", "task"}:
+        raise Problem("Choose the member or task credential for this folder.")
+    path = _file(root) if target == "task" else config_path(root)
+    return {"target": target, **migrate(path, apply=apply)}
 
 
 def paired_command(root: Path, args):
@@ -296,6 +401,8 @@ def paired_command(root: Path, args):
         return pair(root, args)
     if args.operation == "doctor":
         return output(doctor(root))
+    if args.operation == "upgrade":
+        return output(upgrade(root, args.target, apply=args.apply))
     found = _paired_root(root)
     if found is None:
         raise Problem("No paired agent here. Use Connect agent in the workspace first.")

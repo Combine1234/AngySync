@@ -111,6 +111,11 @@ def parser() -> argparse.ArgumentParser:
     )
     actions.add_parser("share-prompt", help="Preview and confirm a single public prompt locally")
     actions.add_parser("doctor", help="Check local project bindings without contacting a server")
+    upgrade = actions.add_parser(
+        "upgrade", help="Preview a project launcher or credential migration"
+    )
+    upgrade.add_argument("target", choices=("task", "member", "mcp"))
+    upgrade.add_argument("--apply", action="store_true", help="Update only this folder and target")
     remember = actions.add_parser(
         "remember", help="Request approval for a device and selected folders"
     )

@@ -22,6 +22,11 @@ from angysync.tracking import (
 )
 
 
+@pytest.fixture(autouse=True)
+def local_settings(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANGYSYNC_HOME", str(tmp_path / "private"))
+
+
 def connected(api, owner, root):
     data = redeem(api, link(api, owner)).raise_for_status().json()
     return Client(Binding(root, "http://testserver", data["token"]), http=api), data["id"]
