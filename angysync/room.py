@@ -174,7 +174,17 @@ def state(access: Auth):
         return workspace_snapshot(s)
 
 
-def workspace_snapshot(s: Session):
+def pending_count(s: Session):
+    return s.db.execute(
+        """SELECT count(*) FROM exchanges e
+           JOIN jobs a ON a.id=e.sender JOIN jobs b ON b.id=e.recipient
+           WHERE e.room=? AND b.member=? AND e.answered IS NULL AND e.kind='question'
+           AND a.ended IS NULL AND b.ended IS NULL AND a.last_seen>? AND b.last_seen>?""",
+        (s.room, s.member, s.now - 3600, s.now - 3600),
+    ).fetchone()[0]
+
+
+def workspace_snapshot(s: Session, *, include_leases=True):
     room = s.db.execute("SELECT id,name FROM rooms WHERE id=?", (s.room,)).fetchone()
     members = s.db.execute(
         "SELECT id,display,role FROM members WHERE room=? AND revoked IS NULL ORDER BY rowid",
@@ -201,18 +211,15 @@ def workspace_snapshot(s: Session):
         (tasks if job["last_seen"] > s.now - 3600 else quiet).append(dict(job))
     presence.decorate(s, tasks + quiet)
     attach_subagents(s, {task["id"]: task for task in tasks})
-    leases = s.db.execute(
-        """SELECT l.id,l.job,l.path,l.expires,j.member FROM leases l JOIN jobs j ON l.job=j.id
+    leases = (
+        []
+        if not include_leases
+        else s.db.execute(
+            """SELECT l.id,l.job,l.path,l.expires,j.member FROM leases l JOIN jobs j ON l.job=j.id
            WHERE l.room=? AND l.expires>? ORDER BY l.path_key""",
-        (s.room, s.now),
+            (s.room, s.now),
+        )
     )
-    questions = s.db.execute(
-        """SELECT count(*) FROM exchanges e
-           JOIN jobs a ON a.id=e.sender JOIN jobs b ON b.id=e.recipient
-           WHERE e.room=? AND b.member=? AND e.answered IS NULL AND e.kind='question'
-           AND a.ended IS NULL AND b.ended IS NULL AND a.last_seen>? AND b.last_seen>?""",
-        (s.room, s.member, s.now - 3600, s.now - 3600),
-    ).fetchone()[0]
     return {
         "room": dict(room),
         "demo_agents": s.store.demo_agents,
@@ -224,7 +231,7 @@ def workspace_snapshot(s: Session):
         "members": list(map(dict, members)),
         "jobs": tasks,
         "quiet_jobs": quiet,
-        "questions": questions,
+        "questions": pending_count(s),
         "leases": list(map(dict, leases)),
         "lease_seconds": LEASE_SECONDS,
         "storage": s.store.usage(s.db, s.room),

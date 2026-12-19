@@ -104,7 +104,7 @@ def parser() -> argparse.ArgumentParser:
         actions.add_parser(name)
     receive = actions.add_parser("receive")
     receive.add_argument("--wait", type=int, help="Peek at incoming questions for 0 to 20 seconds")
-    receive.add_argument("--after", type=int, default=0, help="Skip question IDs already seen")
+    receive.add_argument("--after", type=int, help="Peek at questions after this ID")
     actions.add_parser("updates", help="Check for changes without reading questions").add_argument(
         "--cursor", default=""
     )
@@ -127,7 +127,11 @@ def parser() -> argparse.ArgumentParser:
     actions.add_parser(
         "forget", help="Forget this binding locally after revoking it on the website"
     )
-    actions.add_parser("brief", help="Read the workspace goal, decisions, activity and open work")
+    actions.add_parser(
+        "brief", help="Read the workspace goal, decisions, activity and open work"
+    ).add_argument(
+        "--after", type=int, help="Read changes after this brief cursor without marking them seen"
+    )
     sync = actions.add_parser(
         "sync", help="Sync the selected draft or verify a requested handoff now"
     )
@@ -212,7 +216,9 @@ def parser() -> argparse.ArgumentParser:
     ask.add_argument("to", help="Recipient job ID")
     ask.add_argument("text")
     ask.add_argument("--lease", help="Require this exact blocked reservation and holder")
-    command("receive", "Acknowledge questions and read job replies").add_argument("job")
+    member_receive = command("receive", "Acknowledge questions and read job replies")
+    member_receive.add_argument("job")
+    member_receive.add_argument("--after", type=int, help="Peek at pending questions after this ID")
     answer = command("answer", "Reply to a public question sent to this job")
     answer.add_argument("job")
     answer.add_argument("question", type=int)
@@ -398,6 +404,19 @@ def active_job(client: Client, value: str) -> str:
     return safe_id(value)
 
 
+def read_inbox(client, job, *, after=None, wait=None, member=False):
+    prefix = f"/jobs/{safe_id(job)}/"
+    if wait is not None or after is not None:
+        result = client.get(prefix + "questions", wait=wait or 0, after=after or 0)
+    else:
+        result = client.post(prefix + "receive")
+    cursor = result.get("questions_after")
+    if result.get("more_questions") and type(cursor) is int and cursor > 0:
+        command = f"receive {job}" if member else "agent receive"
+        result["next"] = f"angysync {command} --after {cursor}"
+    return result
+
+
 def history(client: Client, action: str, args):
     params = {"job": args.job, "before": args.before, "q": args.search}
     if action == "exchanges":
@@ -502,7 +521,7 @@ def run(args, client: Client, root: Path):
             )
         )
     elif action == "receive":
-        output(client.post(f"/jobs/{safe_id(args.job)}/receive"))
+        output(read_inbox(client, safe_id(args.job), after=args.after, member=True))
     elif action == "answer":
         output(
             client.post(

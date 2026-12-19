@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import Field
 
 from . import file_requests, presence
-from .coordination import job_inbox
+from .coordination import job_inbox, visible_offers
 from .room import Body, Line, workspace_snapshot
 from .store import BRIDGE_SECONDS, Auth, Session
 
@@ -269,15 +269,22 @@ def continue_question(job_id: str, body: Continuation, access: Auth):
     }
 
 
+QUESTION_PAGE = 50
+
+
 def _pending(s, job_id, after=0):
     _active(s, job_id)
-    return s.db.execute(
+    rows = s.db.execute(
         """SELECT e.id,e.sender,e.question,j.agent,j.seq,m.display
            FROM exchanges e JOIN jobs j ON j.id=e.sender JOIN members m ON m.id=j.member
            WHERE e.recipient=? AND e.room=? AND e.kind='question' AND e.answered IS NULL
-             AND j.ended IS NULL AND j.last_seen>? AND e.id>? ORDER BY e.id LIMIT 50""",
-        (job_id, s.room, s.now - 3600, after),
+             AND j.ended IS NULL AND j.last_seen>? AND e.id>? ORDER BY e.id LIMIT ?""",
+        (job_id, s.room, s.now - 3600, after, QUESTION_PAGE + 1),
     ).fetchall()
+    page = {"questions": [dict(row) for row in rows[:QUESTION_PAGE]]}
+    if len(rows) > QUESTION_PAGE:
+        page.update(more_questions=True, questions_after=rows[QUESTION_PAGE - 1]["id"])
+    return page
 
 
 @router.get("/jobs/{job_id}/questions")
@@ -291,17 +298,17 @@ async def questions(
 
     def read():
         with access.session() as s:
-            return list(map(dict, _pending(s, job_id, after)))
+            return _pending(s, job_id, after)
 
     loop = asyncio.get_running_loop()
     deadline = loop.time() + wait
     with access.store.listen_questions(job_id) as signal:
         while True:
             signal.clear()
-            rows = await asyncio.to_thread(read)
+            page = await asyncio.to_thread(read)
             remaining = deadline - loop.time()
-            if rows or remaining <= 0:
-                return {"questions": rows}
+            if page["questions"] or remaining <= 0:
+                return page
             # No transaction or worker thread stays open while waiting. Recheck revocations
             # and writes made by a different server process even without a local signal.
             try:
@@ -311,58 +318,88 @@ async def questions(
 
 
 @router.post("/jobs/{job_id}/receive")
-def receive(job_id: str, access: Auth):
-    """Acknowledge incoming open questions and read the job's most recent exchanges."""
+def receive(job_id: str, access: Auth, after: int = Query(0, ge=0, le=2**63 - 1)):
+    """Acknowledge only the returned page of pending questions."""
     with access.session(write=True) as s:
-        return _inbox(s, job_id, acknowledge=True)
-
-
-def _inbox(s: Session, job_id: str, *, acknowledge: bool):
-    rows = _pending(s, job_id)
-    if acknowledge:
+        page = _pending(s, job_id, after)
         s.db.executemany(
             "UPDATE exchanges SET received=? WHERE id=? AND received IS NULL",
-            [(s.now, row["id"]) for row in rows],
+            [(s.now, row["id"]) for row in page["questions"]],
         )
-    available = _history(s, None, None, 10, available_for=job_id)
-    files = job_inbox(s, job_id)
-    return {
-        "file_requests": files["file_requests"],
-        "released_waits": files["available"],
-        "questions": list(map(dict, rows)),
-        "available": available["exchanges"],
-        **_history(s, job_id, None, 20),
-    }
+        available = _history(s, None, None, 10, available_for=job_id)
+        files = job_inbox(s, job_id)
+        return {
+            "file_requests": files["file_requests"],
+            "released_waits": files["available"],
+            "more_questions": False,
+            "questions_after": None,
+            **page,
+            "available": available["exchanges"],
+            **_history(s, job_id, None, 20),
+        }
+
+
+def _inbox_revision(s, job_id):
+    # Asks and replies appear in Flow. A read receipt or a new blocked
+    # attempt may change the inbox without adding an event or a reservation.
+    unread = s.db.execute(
+        """SELECT count(*) FROM exchanges WHERE room=? AND received IS NULL
+           AND (sender=? OR recipient=?)""",
+        (s.room, job_id, job_id),
+    ).fetchone()[0]
+    waits = s.db.execute(
+        """SELECT w.requester,w.path_key,w.lease,
+                  (SELECT count(*) FROM wait_blockers x WHERE x.requester=w.requester AND x.path_key=w.path_key)
+           FROM waits w JOIN jobs j ON j.id=w.requester
+           LEFT JOIN agent_sessions p ON p.job=j.id
+           WHERE j.room=? AND j.ended IS NULL AND j.last_seen>? AND (p.job IS NULL OR p.expires>?)
+             AND (w.requester=? OR w.holder=? OR EXISTS (
+                 SELECT 1 FROM wait_blockers x JOIN leases l ON x.lease=l.id
+                 WHERE x.requester=w.requester AND x.path_key=w.path_key AND l.job=?))
+           ORDER BY w.requester,w.path_key""",
+        (s.room, s.now - 3600, s.now, job_id, job_id, job_id),
+    )
+    # Only members can review offers. Renewing an unchanged offer is silent.
+    offers = [] if s.role == "agent" else sorted(r["id"] for r in visible_offers(s))
+    return unread, list(map(tuple, waits)), offers
 
 
 @router.get("/jobs/{job_id}/updates")
 def updates(job_id: str, access: Auth, cursor: str = Query("", max_length=32)):
     """Read a consistent snapshot without acknowledging questions or advancing a shared offset."""
     with access.session() as s:
-        inbox = _inbox(s, job_id, acknowledge=False)
-        state = workspace_snapshot(s)
-        for job in state["jobs"]:
+        _active(s, job_id)
+        inbox = _inbox_revision(s, job_id)
+        state = workspace_snapshot(s, include_leases=False)
+        for job in state["jobs"] + state["quiet_jobs"]:
             job.pop("last_seen")
             job.pop("last_sync", None)
-        # A renewal keeps the same lease ID. Expiry, release and replacement
-        # still change the set of live leases returned by workspace_snapshot.
-        for lease in state["leases"]:
-            lease.pop("expires")
+            # Keep online/late/offline transitions, not each regular check-in.
+            for key in ("mcp_at", "watch_at", "legacy_at", "work_at"):
+                job["signal"].pop(key, None)
         state.pop("now")
+        lease_count, latest_lease = s.db.execute(
+            """SELECT count(*),(SELECT latest FROM lease_revisions WHERE room=?)
+               FROM leases WHERE room=? AND expires>?""",
+            (s.room, s.room, s.now),
+        ).fetchone()
         # Include activity outside the inbox window and changes awaiting a full brief read.
         latest = s.db.execute(
             """SELECT max(id) FROM flow_events WHERE room=?
                AND kind IN ('task','exchange','review','file','test')""",
             (s.room,),
         ).fetchone()[0]
-        # The brief settles expired ballots. Signal the deadline without writing here.
-        vote_due = s.db.execute(
-            """SELECT EXISTS(SELECT 1 FROM goal_proposals
-               WHERE room=? AND state='voting' AND deadline<=?)""",
-            (s.room, s.now),
-        ).fetchone()[0]
+        # The brief settles ballots. Detect partial votes and deadlines without writing.
+        votes = s.db.execute(
+            """SELECT p.id,p.deadline<=?,count(v.choice) FROM goal_proposals p
+               LEFT JOIN goal_votes v ON v.proposal=p.id
+               WHERE p.room=? AND p.state='voting' GROUP BY p.id ORDER BY p.id""",
+            (s.now, s.room),
+        )
         payload = json.dumps(
-            [job_id, state, inbox, latest, vote_due], sort_keys=True, separators=(",", ":")
+            [job_id, state, inbox, latest, list(map(tuple, votes)), lease_count, latest_lease],
+            sort_keys=True,
+            separators=(",", ":"),
         )
         revision = hashlib.sha256(payload.encode()).hexdigest()[:32]
         if revision == cursor:
@@ -372,7 +409,7 @@ def updates(job_id: str, access: Auth, cursor: str = Query("", max_length=32)):
             "cursor": revision,
             "share_prompts": state["share_prompts"],
             "jobs": len(state["jobs"]),
-            "leases": len(state["leases"]),
+            "leases": lease_count,
             "questions": state["questions"],
         }
 

@@ -420,12 +420,33 @@ def reconnect(client, job):
     return fresh
 
 
-def workspace_overview(client):
+def compact_overview(client):
+    """Older hosts have no compact endpoint. Keep their original read path."""
+    try:
+        return client.get("/overview")
+    except Problem as exc:
+        if not str(exc).startswith(("HTTP 403:", "HTTP 404:", "HTTP 405:")):
+            raise
+    from .bridge import overview_state
+
+    return overview_state(workspace_overview(client))
+
+
+def read_brief(client, after=None):
+    if after is None:
+        return client.get("/brief")
+    page = client.get("/brief", after=after)
+    if page.get("page_after") != after:
+        raise Problem("This host cannot page the brief. Update the provider before continuing.")
+    return page
+
+
+def workspace_overview(client, *, after=None):
     state = client.get("/state")
     try:
-        brief = client.get("/brief")
+        brief = read_brief(client, after)
     except Problem as exc:
-        if str(exc).startswith(("HTTP 403:", "HTTP 404:", "HTTP 405:")):
+        if after is None and str(exc).startswith(("HTTP 403:", "HTTP 404:", "HTTP 405:")):
             return state
         raise
     if brief["room"]["id"] != state["room"]["id"]:

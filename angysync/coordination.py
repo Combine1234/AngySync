@@ -497,7 +497,17 @@ def job_inbox(s: Session, job: str | None):
         event["paths"][path] = None
     for event in groups.values():
         event["paths"] = list(event["paths"])
-    offers = s.db.execute(
+    return {
+        # Show the paths this job needs first, regardless of who asked first.
+        "conflicts": sorted(groups.values(), key=lambda event: event["holding"]),
+        "file_requests": requests,
+        "available": available,
+        "offers": [] if job else list(map(dict, visible_offers(s))),
+    }
+
+
+def visible_offers(s: Session):
+    return s.db.execute(
         """SELECT o.id,l.path,m.display AS sender,l.expires,t.job AS waiting_job,
                      l.job AS holder,l.id AS lease FROM offers o
                JOIN leases l ON o.lease=l.id JOIN jobs j ON j.id=l.job
@@ -509,13 +519,6 @@ def job_inbox(s: Session, job: str | None):
                        OR EXISTS(SELECT 1 FROM wait_blockers WHERE requester=t.job AND lease=l.id))))""",
         (s.member, s.now, s.room, s.now - 3600, s.now),
     )
-    return {
-        # Show the paths this job needs first, regardless of who asked first.
-        "conflicts": sorted(groups.values(), key=lambda event: event["holding"]),
-        "file_requests": requests,
-        "available": available,
-        "offers": [] if job else list(map(dict, offers)),
-    }
 
 
 @router.post("/handoffs", status_code=201)

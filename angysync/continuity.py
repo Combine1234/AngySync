@@ -1,10 +1,10 @@
 """One public workspace brief for the web dashboard and paired clients."""
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Query
 from pydantic import Field
 
 from . import devices, draft_batch, draft_store, drafts, file_requests, goals, presence
-from .room import Body
+from .room import Body, pending_count
 from .store import Auth
 
 router = APIRouter(prefix="/v1", tags=["Workspace brief"])
@@ -26,9 +26,12 @@ def install(app: FastAPI):
     app.include_router(router)
 
 
-def unread(s):
+def unread(s, after=None):
     seen = s.db.execute("SELECT through FROM brief_reads WHERE member=?", (s.member,)).fetchone()
-    after = seen[0] if seen else 0
+    seen = seen[0] if seen else 0
+    position = {} if after is None else {"page_after": after}
+    if after is None:
+        after = seen
     visible = """SELECT e.id,e.job,e.kind,e.label,e.status,e.created,e.file_id,m.display
         FROM flow_events e JOIN members m ON m.id=e.member
         WHERE e.room=? AND e.id>? AND e.kind IN ('task','file','review','test','exchange')"""
@@ -42,7 +45,8 @@ def unread(s):
             s.db.execute(visible + " ORDER BY e.id DESC LIMIT 1", (s.room, after)).fetchone()
         )
     return dict(
-        seen=after,
+        **position,
+        seen=seen,
         changes=page,
         more_changes=more,
         latest_change=latest,
@@ -65,8 +69,40 @@ def mark_seen(body: Seen, access: Auth):
         return {"ok": True}
 
 
+@router.get("/overview")
+def overview(access: Auth):
+    """Read only the compact fields needed by a status check."""
+    with access.session(write=True) as s:
+        goals.settle(s)
+        goal = s.db.execute(
+            """SELECT version,title FROM goal_proposals WHERE room=? AND state='approved'
+               ORDER BY version DESC LIMIT 1""",
+            (s.room,),
+        ).fetchone()
+        jobs = s.db.execute(
+            """SELECT j.id,j.seq,j.agent,j.title FROM jobs j JOIN members m ON j.member=m.id
+               WHERE j.room=? AND m.room=j.room AND m.revoked IS NULL
+               AND j.ended IS NULL AND j.last_seen>? ORDER BY j.seq""",
+            (s.room, s.now - 3600),
+        )
+        return {
+            "room": dict(
+                s.db.execute("SELECT id,name FROM rooms WHERE id=?", (s.room,)).fetchone()
+            ),
+            "me": s.member,
+            "role": s.role,
+            "share_prompts": s.shares_prompts(),
+            "questions": pending_count(s),
+            "leases": s.db.execute(
+                "SELECT count(*) FROM leases WHERE room=? AND expires>?", (s.room, s.now)
+            ).fetchone()[0],
+            "goal": dict(goal) if goal else None,
+            "jobs": list(map(dict, jobs)),
+        }
+
+
 @router.get("/brief")
-def brief(access: Auth):
+def brief(access: Auth, after: int | None = Query(None, ge=0, le=2**63 - 1)):
     # Finalize expired ballots inside the same transaction used to read the goal.
     with access.session(write=True) as s:
         current = goals.overview(s)
@@ -83,7 +119,9 @@ def brief(access: Auth):
                     LEFT JOIN agent_bridges b ON j.id=b.job
                     LEFT JOIN job_origins o ON o.job=j.id WHERE j.room=? AND """
         active = rows(
-            fields + "j.ended IS NULL AND m.revoked IS NULL ORDER BY j.last_seen DESC LIMIT 50"
+            fields
+            + "j.ended IS NULL AND m.revoked IS NULL AND j.last_seen>? ORDER BY j.last_seen DESC LIMIT 50",
+            s.now - 3600,
         )
         presence.decorate(s, active)
         finished = rows(fields + "j.ended IS NOT NULL ORDER BY j.ended DESC LIMIT 5")
@@ -91,7 +129,10 @@ def brief(access: Auth):
             """SELECT e.id,e.question,e.sender,e.recipient,e.created FROM exchanges e
                JOIN jobs j ON j.id=e.recipient JOIN jobs a ON a.id=e.sender
                WHERE e.room=? AND e.kind='question' AND e.answered IS NULL
-               AND j.ended IS NULL AND a.ended IS NULL ORDER BY e.id DESC LIMIT 10"""
+               AND j.ended IS NULL AND a.ended IS NULL AND j.last_seen>? AND a.last_seen>?
+               ORDER BY e.id DESC LIMIT 10""",
+            s.now - 3600,
+            s.now - 3600,
         )
         reserved = rows(
             """SELECT l.job,l.path,l.expires FROM leases l WHERE l.room=? AND l.expires>?
@@ -112,5 +153,5 @@ def brief(access: Auth):
             "finished": finished,
             "questions": questions,
             "reserved": reserved,
-            **unread(s),
+            **unread(s, after),
         }

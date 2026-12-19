@@ -227,14 +227,16 @@ def make_bridge(client: Client, keeper: Keeper | None = None, paired_job: str | 
     )
 
     @server.tool()
-    def workspace_status(overview: bool = False) -> dict[str, Any]:
-        """Read the full brief before edits. Use overview for a compact roster and goal."""
-        from .device_client import workspace_overview
+    def workspace_status(overview: bool = False, after: int | None = None) -> dict[str, Any]:
+        """Read the brief. Page changes with after=brief.cursor. Overview returns only a compact roster and goal."""
+        from .device_client import compact_overview, workspace_overview
 
-        state = workspace_overview(client)
         if overview:
-            state = overview_state(state)
+            if after is not None:
+                raise Problem("Read the full brief to page changes.")
+            state = compact_overview(client)
         else:
+            state = workspace_overview(client, after=after)
             state.update(client.get("/exchanges", limit=10))
         if paired_job:
             state["paired_job"] = getattr(client, "paired_job", paired_job)

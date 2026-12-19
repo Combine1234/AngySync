@@ -158,6 +158,16 @@ CREATE TABLE IF NOT EXISTS leases(
  path TEXT NOT NULL, path_key TEXT NOT NULL, expires REAL NOT NULL, UNIQUE(room,path_key)
 );
 CREATE INDEX IF NOT EXISTS by_job ON leases(job);
+CREATE INDEX IF NOT EXISTS by_room_expiry ON leases(room,expires);
+-- Lease IDs and paths are immutable. The latest insertion plus the live count
+-- catches replacements, releases and time-based expiry without hashing every path.
+CREATE TABLE IF NOT EXISTS lease_revisions(
+ room TEXT PRIMARY KEY REFERENCES rooms ON DELETE CASCADE, latest TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS lease_revision AFTER INSERT ON leases BEGIN
+ INSERT INTO lease_revisions(room,latest) VALUES(NEW.room,NEW.id)
+ ON CONFLICT(room) DO UPDATE SET latest=excluded.latest;
+END;
 CREATE TABLE IF NOT EXISTS waits(
  requester TEXT NOT NULL REFERENCES jobs, holder TEXT NOT NULL REFERENCES jobs,
  lease TEXT NOT NULL, path TEXT NOT NULL, path_key TEXT NOT NULL, created REAL NOT NULL,
@@ -421,6 +431,7 @@ class Access:
             "/v1/exchanges/activity",
             "/v1/activity",
             "/v1/brief",
+            "/v1/overview",
             "/v1/goals",
         }:
             return row

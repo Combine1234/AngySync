@@ -290,7 +290,7 @@ def doctor(root):
 
 
 def paired_command(root: Path, args):
-    from .cli import active_job, history, output, report_subagent
+    from .cli import active_job, history, output, read_inbox, report_subagent
 
     if args.action == "pair":
         return pair(root, args)
@@ -315,8 +315,8 @@ def paired_command(root: Path, args):
         from .device_client import finish_task, remember, verify_client, workspace_overview
 
         verify_client(client, job, cwd=root)
-        if op == "receive" and (args.wait is not None or args.after):
-            return output(client.get(prefix + "questions", wait=args.wait or 0, after=args.after))
+        if op == "receive" and (args.wait is not None or args.after is not None):
+            return output(read_inbox(client, job, wait=args.wait, after=args.after))
         if op == "updates":
             return output(client.get(prefix + "updates", cursor=args.cursor))
         if op == "share-prompt":
@@ -352,7 +352,9 @@ def paired_command(root: Path, args):
                 )
             return output(remember(client, job, args.device, folders))
         if op == "brief":
-            return output(client.get("/brief"))
+            from .device_client import read_brief
+
+            return output(read_brief(client, args.after))
         if op == "compare":
             from .draft_client import compare_local
 
@@ -396,9 +398,9 @@ def paired_command(root: Path, args):
             return output(history(client, op, args))
         if op == "status":
             if args.overview:
-                from .bridge import overview_state
+                from .device_client import compact_overview
 
-                return output({"paired_job": job, **overview_state(workspace_overview(client))})
+                return output({"paired_job": job, **compact_overview(client)})
             return output(
                 {
                     "paired_job": job,
@@ -440,5 +442,5 @@ def paired_command(root: Path, args):
         elif op == "answer":
             result = client.post(prefix + op, question=args.question, text=args.text, via="cli")
         else:
-            result = client.post(prefix + "receive")
+            result = read_inbox(client, job)
         output(result)
