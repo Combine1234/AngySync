@@ -20,6 +20,9 @@ from angysync.flow_text import WITHHELD, shared_text
         "password: str | None = None",
         "password: SecretStr = Field(min_length=15, max_length=256)",
         "token = get_token()",
+        'token = issue("session")',
+        "if token := request.cookies.get(session_cookie(request)):",
+        'print("Private demo token:", user["token"], flush=True)',
         "token = client.binding.token",
         'token = os.environ["ANGYSYNC_TOKEN"]',
         'token = response.json()["token"]',
@@ -39,6 +42,13 @@ def test_ordinary_prose_and_code_can_be_shared(text):
 @pytest.mark.parametrize(
     "text",
     [
+        "my login is example123",
+        "Our API key is a-synthetic-value",
+        "รหัสผ่านของผมคือ ตัวอย่าง123",
+        "token={TOKEN}example",
+        "password=get_value()!123",
+        'print("Private demo token:", "synthetic-value")',
+        'token = issue("session", "synthetic-value")',
         "password: hunter2",
         "password: abc.def.ghi",
         'password: str = "hunter2"',

@@ -8,6 +8,10 @@ from .paths import public_text
 # than trying to keep a possibly sensitive suffix from a multi-line credential.
 _PRIVATE = re.compile(
     r"^\s*\[private\]|(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqps?)://[^\s]+@"
+    # Common first-person disclosures do not always use a colon or equals sign.
+    r"|\b(?:my|our)[ \t]+(?:login|password|passphrase|api[ _-]?key|access[ _-]?token)"
+    r"[ \t]+(?:is|was)[ \t]+\S"
+    r"|รหัสผ่าน(?:ของฉัน|ของผม|ของเรา)?[ \t]*คือ[ \t]*\S"
     # A snake_case identifier such as agent_cannot_publish_a_draft is not a key.
     r"|(?:angy|join|internal|agent|pair|session|device)_"
     r"(?!(?-i:[a-z]{1,15}(?:_[a-z]{1,15}){2,})(?![a-z0-9_-]))[a-z0-9_-]{24,}"
@@ -48,6 +52,7 @@ _LOOKUP = re.compile(
     r"\[\s*([\"'])[\w.-]{1,64}\1\s*\]"
     r"|\b(?:get|getenv|getItem|header|pop)\(\s*([\"'])[\w.-]{1,64}\2"
     r"|([\"'])(?:[a-z]{0,6}|utf-?8|(?:Bearer|Basic) )\3"
+    r"|\bissue\(([\"'])(?:session|internal)\4\)"
 )
 # A generated password can resemble a call. Source has no word right after a bracket.
 _UNLIKELY = re.compile(r"[)\]]\w|[#$%@^~\\]|[\"'`]")
@@ -83,8 +88,9 @@ def _expression(text: str) -> str | None:
 
 def _is_code(value: str, name: str) -> bool:
     """Recognize a type, call or reference. Anything unclear stays private."""
-    if _PLACEHOLDER.match(value):
-        return True
+    if placeholder := _PLACEHOLDER.match(value):
+        rest = value[placeholder.end() :]
+        return not rest or rest[0].isspace() or rest[0] in "'\",;)]}"
     if name == name.upper():
         return False  # NAME=value is how environment files hold real credentials.
     value = value.lstrip("=>").lstrip()
@@ -98,7 +104,11 @@ def _is_code(value: str, name: str) -> bool:
         or re.match(re.escape(name) + r"(?=\s*(?:$|[,;)\]}\n]))", value)
     )
     expression = _expression(value) if known else None
-    return expression is not None and not _UNLIKELY.search(_LOOKUP.sub("", expression))
+    if not expression or _UNLIKELY.search(_LOOKUP.sub("", expression)):
+        return False
+    # Calls and lookups must consume the value. A suffix after a closed
+    # bracket can be arbitrary credential text rather than source.
+    return not _CALL.match(value) or expression.rstrip().endswith((")", "]"))
 
 
 def _assigns_secret(text: str) -> bool:
@@ -112,7 +122,18 @@ def _assigns_secret(text: str) -> bool:
         # Bound each step. A minified file can hold thousands of names on one line.
         prefix = re.search(r"[\w-]*$", text[max(0, start - 64) : start])[0]
         value = text[position : position + _LONGEST + 1]
-        if not _is_code(value, prefix + (match["name"] or match["label"])):
+        name = prefix + (match["name"] or match["label"])
+        if value.startswith("=") and _BLOCK.match(text, text.rfind("\n", 0, start) + 1):
+            # A Python assignment expression can end a condition with a colon.
+            value = value.partition("\n")[0].rstrip().removesuffix(":")
+        # A printed label followed by a field lookup contains no literal value.
+        # Keep withholding a label followed by a quoted credential.
+        if match[0].rstrip().endswith(":") and re.match(
+            rf"""["'],[ \t]*{_IDENTIFIER}\[(["']){re.escape(name)}\1\](?:\s*[,)]|$)""",
+            value,
+        ):
+            continue
+        if not _is_code(value, name):
             return True
     return False
 
