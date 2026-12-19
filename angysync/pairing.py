@@ -13,7 +13,7 @@ from .store import Auth, Session, Store, digest, issue
 router = APIRouter(tags=["Agent pairing"])
 LINK_TTL = 600
 SESSION_TTL = 24 * 3600
-PACKAGE = "git+https://github.com/Combine1234/AngySync.git@20343dcf11927e8ea5625a53334c9897a9fa7ce2"
+PACKAGE = "git+https://github.com/Combine1234/AngySync.git@77bb96462fbbf1433ca12a1a7f612efa290016ff"
 
 
 class Pair(Body):

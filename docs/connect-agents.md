@@ -21,7 +21,7 @@ The link expires after ten minutes. Generating a fresh link invalidates your pre
 
 ### Use the current chat before MCP reloads
 
-Run `angysync pair --codex` in your project and enter the link at the hidden prompt when pairing manually. Omit `--codex` to leave project configuration untouched. The grant is stored in the local user's private AngySync directory. If using uvx, replace `angysync` with `uvx --from git+https://github.com/Combine1234/AngySync.git@20343dcf11927e8ea5625a53334c9897a9fa7ce2 angysync`. Use the task and question numbers your team actually sees.
+Run `angysync pair --codex` in your project and enter the link at the hidden prompt when pairing manually. Omit `--codex` to leave project configuration untouched. The grant is stored in the local user's private AngySync directory. If using uvx, replace `angysync` with `uvx --from git+https://github.com/Combine1234/AngySync.git@77bb96462fbbf1433ca12a1a7f612efa290016ff angysync`. Use the task and question numbers your team actually sees.
 
 ```sh
 angysync agent status
