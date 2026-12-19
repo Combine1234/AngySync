@@ -47,7 +47,6 @@ def create(body: DraftStart, access: Auth):
         free_job(s, body.job)
         verify_assignment(s, body)
         file_requests.check_draft(s, body.file_request, body.job, body.paths)
-        ds.acquire(s, body.job, body.paths)
         bases = {}
         for path in body.paths:
             base = current(s, path)
@@ -75,6 +74,7 @@ def create(body: DraftStart, access: Auth):
                 s.now,
             ),
         )
+        ds.acquire(s, uid, body.job, body.paths)
         record(s, "file", "Draft selected", detail="\n".join(body.paths)[:4000], job=body.job)
         return ds.describe(s, ds.task(s, uid))
 
@@ -148,7 +148,7 @@ def accept(job_id: Id, uid: Id, body: Checkpoint, access: Auth):
         if not offer or offer["id"] != uid or row["batch"] != body.batch:
             raise HTTPException(403, "Ask a member to select this handoff")
         check_take(s, row, job_id)
-        ds.acquire(s, job_id, json.loads(row["paths"]))
+        ds.acquire(s, uid, job_id, json.loads(row["paths"]))
         ds.prune(s, uid, json.loads(row["files"]))
         s.db.execute(
             """UPDATE workspace_drafts SET state='editing',holder=?,revision=revision+1,
@@ -279,7 +279,7 @@ def manage(
             ds.verify_paths(s, body.job, paths)
             check_bases(s, paths)
             free_job(s, body.job, uid)
-            ds.acquire(s, body.job, paths)
+            ds.acquire(s, uid, body.job, paths)
             state = "editing"
         else:
             if action == "discard":
@@ -297,6 +297,12 @@ def manage(
                     if body.file_request:
                         file_requests.check_draft(s, body.file_request, body.job, paths)
                         ds.require_locks(s, row)
+                        # This member explicitly reviewed the waiting job and this
+                        # exact lease. Ordinary pauses keep all independent claims.
+                        s.db.execute(
+                            "DELETE FROM leases WHERE room=? AND job=? AND id=?",
+                            (s.room, body.job, body.file_request.lease),
+                        )
                     state = "paused"
             ds.release(s, row)
         s.db.execute(

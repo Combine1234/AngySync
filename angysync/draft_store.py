@@ -22,6 +22,13 @@ CREATE TABLE IF NOT EXISTS workspace_drafts(
  reported_by TEXT,test_batch TEXT,reported_at REAL
 );
 CREATE INDEX IF NOT EXISTS draft_by_room ON workspace_drafts(room,state,updated);
+-- An existing reservation may be used by a draft without becoming its property.
+-- Expiration, release or job cleanup removes the exact association automatically.
+CREATE TABLE IF NOT EXISTS draft_leases(
+ draft TEXT NOT NULL REFERENCES workspace_drafts ON DELETE CASCADE,
+ lease TEXT NOT NULL UNIQUE REFERENCES leases ON DELETE CASCADE,
+ PRIMARY KEY(draft, lease)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS draft_refs(
  draft TEXT NOT NULL REFERENCES workspace_drafts ON DELETE CASCADE,
  room TEXT NOT NULL,sha TEXT NOT NULL,PRIMARY KEY(draft,sha),
@@ -129,20 +136,25 @@ def held_elsewhere(s, job, paths):
     return any(lease["job"] != job for name in paths for lease in overlapping(s, key(name)))
 
 
-def acquire(s, job, paths):
+def acquire(s, uid, job, paths):
     if held_elsewhere(s, job, paths):
         raise HTTPException(409, "A teammate still holds a reservation")
     held = locks(s)
     for name in paths:
         lease = held.get(key(name))
-        reserve(s, job, name, lease["id"] if lease else None)
+        result = reserve(s, job, name, lease["id"] if lease else None)
+        if lease is None:
+            s.db.execute("INSERT INTO draft_leases VALUES(?,?)", (uid, result["id"]))
 
 
 def release(s, row):
-    s.db.executemany(
-        "DELETE FROM leases WHERE room=? AND job=? AND path_key=?",
-        [(s.room, row["holder"], key(path)) for path in json.loads(row["paths"])],
-    )
+    """Never infer ownership from paths, including for drafts from older databases."""
+    if row["state"] == "editing":
+        s.db.execute(
+            """DELETE FROM leases WHERE room=? AND job=?
+               AND id IN (SELECT lease FROM draft_leases WHERE draft=?)""",
+            (s.room, row["holder"], row["id"]),
+        )
 
 
 def require_locks(s, row):
@@ -210,9 +222,7 @@ def describe(s, row, held=None):
     item["reserved"] = sum(
         key(p) in held and held[key(p)]["job"] == item["holder"] for p in item["paths"]
     )
-    item["blocked"] = any(
-        key(p) in held and held[key(p)]["job"] != item["holder"] for p in item["paths"]
-    )
+    item["blocked"] = held_elsewhere(s, item["holder"], item["paths"])
     request = s.db.execute(
         """SELECT t.job,t.expires,t.warning FROM draft_takes t JOIN jobs j ON j.id=t.job
         WHERE t.draft=? AND t.revision=? AND t.expires>? AND j.member=? AND j.ended IS NULL""",

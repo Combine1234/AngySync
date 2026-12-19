@@ -104,8 +104,15 @@ class DraftStart(Body):
     @classmethod
     def unique(cls, items):
         paths = [allowed_path(p) for p in items]
-        if len(set(map(key, paths))) != len(paths):
+        keys = set(map(key, paths))
+        if len(keys) != len(paths):
             raise ValueError("Duplicate path")
+        for name in keys:
+            parent = name.rpartition("/")[0]
+            while parent:
+                if parent in keys:
+                    raise ValueError("A draft file cannot also be a parent directory")
+                parent = parent.rpartition("/")[0]
         return paths
 
 

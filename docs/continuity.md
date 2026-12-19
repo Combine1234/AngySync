@@ -54,6 +54,14 @@ All paths in this table start with `/v1`. Keep the member session separate from 
 
 If the goal changed, explicitly acknowledge the change with `reviewed` set to true. A failed test requires a separate `confirm_failed` acknowledgment. A new batch resets the recorded test result. These fields record a person's decision. Never set them automatically on a retry.
 
+## Reservations during draft review
+
+A draft can reuse a reservation that its job already holds. Pausing or discarding the draft releases only the reservations the draft created. Releasing and claiming the same path again gives it a new ID. Discarding an older draft leaves that new ID alone. Older databases cannot prove which reservations a draft created. Those reservations stay with the job until explicitly released, expired or finished.
+
+To hand over a pre-existing claim, a member can pause with a reviewed `file_request` containing the exact `lease` and `requester`. The provider rechecks that request and releases just that additional lease. Check the inbox before taking over. Publishing ends the job and releases all its reservations.
+
+A draft cannot list both a file and a path below that file. The brief checks parent folders and children for conflicts using the same rules as resume.
+
 ## Check each connection
 
 A redeemed link creates a task. Run `angysync agent status` in the same project and find its `signal`. A watcher can sync selected drafts. A separate MCP check-in confirms the bridge process. Only explicit progress, file requests and tool reports indicate recent activity. A model may still be idle.
