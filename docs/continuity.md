@@ -54,6 +54,12 @@ All paths in this table start with `/v1`. Keep the member session separate from 
 
 If the goal changed, explicitly acknowledge the change with `reviewed` set to true. A failed test requires a separate `confirm_failed` acknowledgment. A new batch resets the recorded test result. These fields record a person's decision. Never set them automatically on a retry.
 
+## Check each connection
+
+A redeemed link creates a task. Run `angysync agent status` in the same project and find its `signal`. A watcher can sync selected drafts. A separate MCP check-in confirms the bridge process. Only explicit progress, file requests and tool reports indicate recent activity. A model may still be idle.
+
+For a combined device signal from an older client, refresh once with `uvx --refresh --from git+https://github.com/Combine1234/AngySync.git angysync agent ask --help`. Check for `--lease` and restart the project’s existing MCP process or watcher. Check the workspace and task number before resuming.
+
 ## Recovery checks
 
 - The watcher sends only selected UTF-8 source files under approved folders. The limits are 100 files per batch and 2 MiB per file. Review existing local edits before using `angysync agent sync --include-existing`. Keep credentials and personal data outside shared folders.

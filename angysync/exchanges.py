@@ -8,6 +8,8 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import Field
 
+from . import file_requests, presence
+from .coordination import job_inbox
 from .room import Body, Line, workspace_snapshot
 from .store import BRIDGE_SECONDS, Auth, Session
 
@@ -15,8 +17,13 @@ router = APIRouter(prefix="/v1", tags=["Agent exchanges"])
 Channel = Literal["mcp", "cli", "web", "api"]
 
 
+class CheckIn(Body):
+    channel: Literal["mcp", "watch"] | None = None
+
+
 class Question(Body):
     to: str = Field(min_length=1, max_length=64)
+    lease: str | None = Field(None, min_length=1, max_length=64)
     text: Line
     via: Channel = "api"
 
@@ -172,6 +179,8 @@ def ask(job_id: str, body: Question, access: Auth):
         _active(s, job_id)
         if job_id == body.to:
             raise HTTPException(422, "Choose another job")
+        if body.lease:
+            file_requests.review_question(s, body.lease, job_id, body.to)
         if not s.db.execute(
             "SELECT 1 FROM jobs WHERE id=? AND room=? AND ended IS NULL AND last_seen>?",
             (body.to, s.room, s.now - 3600),
@@ -182,6 +191,10 @@ def ask(job_id: str, body: Question, access: Auth):
                VALUES(?,?,?,'question',?,?,?)""",
             (s.room, job_id, body.to, body.via, body.text, s.now),
         )
+        if body.lease:
+            s.db.execute("INSERT INTO file_questions VALUES(?,?)", (cur.lastrowid, body.lease))
+        if not access.browser and presence.activity(s, job_id, "asked", body.via):
+            s.db.execute("INSERT INTO agent_questions(exchange) VALUES(?)", (cur.lastrowid,))
         question_id = cur.lastrowid
     access.store.notify_questions(body.to)
     return {"id": question_id, "status": "waiting"}
@@ -239,6 +252,15 @@ def continue_question(job_id: str, body: Continuation, access: Auth):
             "INSERT INTO exchange_followups(previous,next,actor) VALUES(?,?,?)",
             (body.question, new, job_id),
         )
+        if body.to is None:
+            # A receiver picking up a question cannot turn a web sender into an agent.
+            s.db.execute(
+                """INSERT INTO agent_questions(exchange)
+                         SELECT ? FROM agent_questions WHERE exchange=?""",
+                (new, body.question),
+            )
+        elif not access.browser and presence.activity(s, job_id, "asked", body.via):
+            s.db.execute("INSERT INTO agent_questions(exchange) VALUES(?)", (new,))
     access.store.notify_questions(recipient)
     return {
         "id": new,
@@ -303,7 +325,10 @@ def _inbox(s: Session, job_id: str, *, acknowledge: bool):
             [(s.now, row["id"]) for row in rows],
         )
     available = _history(s, None, None, 10, available_for=job_id)
+    files = job_inbox(s, job_id)
     return {
+        "file_requests": files["file_requests"],
+        "released_waits": files["available"],
         "questions": list(map(dict, rows)),
         "available": available["exchanges"],
         **_history(s, job_id, None, 20),
@@ -377,15 +402,36 @@ def answer(job_id: str, body: Answer, access: Auth):
                WHERE id=?""",
             (s.now, body.text, body.via, s.now, body.question),
         )
+        if (
+            not access.browser
+            and row["kind"] == "question"
+            and presence.activity(s, job_id, "answered", body.via)
+        ):
+            s.db.execute(
+                "UPDATE agent_questions SET agent_reply=1 WHERE exchange=?", (body.question,)
+            )
         return {"id": body.question, "status": "answered"}
 
 
 @router.post("/jobs/{job_id}/sync")
-def sync(job_id: str, access: Auth):
+def sync(job_id: str, access: Auth, body: CheckIn | None = None):
     """Check in a local bridge and collect typed requests for its published plan only."""
     with access.session(write=True) as s:
         job = _active(s, job_id)
-        if s.role == "agent":
+        channel = body and body.channel
+        if channel and (
+            access.browser
+            or (
+                s.role != "agent"
+                and s.db.execute("SELECT 1 FROM agent_sessions WHERE job=?", (job_id,)).fetchone()
+            )
+        ):
+            raise HTTPException(403, "Use the task's client to report transport status.")
+        if channel:
+            presence.signal(s, job_id, channel)
+        if channel == "watch":
+            return {"requests": [], "reserved": 0, "plan": job["title"]}
+        if s.role == "agent" and channel == "mcp":
             s.db.execute("UPDATE job_origins SET source='mcp' WHERE job=?", (job_id,))
         last = s.db.execute("SELECT last_sync FROM agent_bridges WHERE job=?", (job_id,)).fetchone()
         cutoff = s.now - BRIDGE_SECONDS

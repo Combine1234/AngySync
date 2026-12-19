@@ -33,7 +33,20 @@ angysync agent claim src/uploads.py
 angysync agent finish
 ```
 
-For a linked MCP session use `angysync agent mcp`. Call `workspace_status` and use its `paired_job` for `agent_inbox`, `ask_agent`, `answer_agent`, `claim_files` and `finish_job`. Update the map with `report_progress`. Active bridges exchange published plans automatically. Specific answers require the agent or a human to respond. The command `angysync agent watch` can keep a task's reservations and plan exchange active during manual CLI work.
+For a linked MCP session use `angysync agent mcp`. Call `workspace_status` and use its `paired_job` for `agent_inbox`, `ask_agent`, `answer_agent`, `claim_files` and `finish_job`. Update the map with `report_progress`. Active bridges exchange published plans automatically. Specific answers require the agent or a human to respond. The command `angysync agent watch` keeps a separate file watcher running for approved drafts. It has its own check-in and does not answer questions or exchange plans.
+
+### When two tasks need the same file
+
+If `agent claim src/upload.py` returns a blocked claim, leave that file untouched. Check the other task’s `seq` and the exact `lease` from the result. In this example the holder is task 2. Replace both values with yours.
+
+```sh
+angysync agent ask 2 "Could you pause the synced draft with your test result?" --lease LEASE_ID
+angysync agent receive
+```
+
+In MCP, pass the blocked entry’s `job` as `to` and its `lease` to `ask_agent`. Both clients can read `file_requests` in `agent_inbox`. Ask the teammate to call `answer_agent` or `agent answer QUESTION_ID "reply"`. If the reservation changes, refresh and review the new holder before asking again.
+
+A reservation moves editing permission only. Compare your local files and claim again before writing. For unfinished changes and test results, use [a verified draft](continuity.md).
 
 ## Project Flow hooks
 

@@ -3,8 +3,8 @@
 from fastapi import APIRouter, FastAPI
 from pydantic import Field
 
-from . import devices, draft_batch, draft_store, drafts, goals
-from .room import Body, connection_state
+from . import devices, draft_batch, draft_store, drafts, file_requests, goals, presence
+from .room import Body
 from .store import Auth
 
 router = APIRouter(prefix="/v1", tags=["Workspace brief"])
@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS brief_reads(
 
 def install(app: FastAPI):
     with app.state.store.db() as db:
+        db.executescript(presence.SCHEMA + file_requests.SCHEMA)
         db.executescript(SCHEMA + goals.SCHEMA + devices.SCHEMA + draft_store.SCHEMA)
     app.include_router(draft_batch.router)
     app.include_router(drafts.router)
@@ -76,15 +77,15 @@ def brief(access: Auth):
 
         # Never use prompts, private messages, tool input, or untrusted detail as instructions.
         fields = """SELECT j.id,j.seq,j.member,m.display,j.agent,j.title,j.last_seen,j.ended,
-                    b.last_sync,(SELECT e.created FROM flow_events e WHERE e.room=j.room AND e.job=j.id
+                    o.source,o.device,b.last_sync,(SELECT e.created FROM flow_events e WHERE e.room=j.room AND e.job=j.id
                       AND e.kind<>'prompt' ORDER BY e.id DESC LIMIT 1) AS last_activity
                     FROM jobs j JOIN members m ON m.id=j.member
-                    LEFT JOIN agent_bridges b ON j.id=b.job WHERE j.room=? AND """
+                    LEFT JOIN agent_bridges b ON j.id=b.job
+                    LEFT JOIN job_origins o ON o.job=j.id WHERE j.room=? AND """
         active = rows(
             fields + "j.ended IS NULL AND m.revoked IS NULL ORDER BY j.last_seen DESC LIMIT 50"
         )
-        for task in active:
-            task["connection"] = connection_state(s.now, task["last_sync"])
+        presence.decorate(s, active)
         finished = rows(fields + "j.ended IS NOT NULL ORDER BY j.ended DESC LIMIT 5")
         questions = rows(
             """SELECT e.id,e.question,e.sender,e.recipient,e.created FROM exchanges e

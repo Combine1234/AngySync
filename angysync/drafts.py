@@ -9,7 +9,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 
 from . import draft_store as ds
-from . import goals
+from . import file_requests, goals
 from .devices import Id
 from .draft_batch import payload
 from .draft_rules import MAX_BYTES, Action, Checkpoint, DraftStart
@@ -46,6 +46,7 @@ def create(body: DraftStart, access: Auth):
         ds.verify_paths(s, body.job, body.paths)
         free_job(s, body.job)
         verify_assignment(s, body)
+        file_requests.check_draft(s, body.file_request, body.job, body.paths)
         ds.acquire(s, body.job, body.paths)
         bases = {}
         for path in body.paths:
@@ -293,6 +294,9 @@ def manage(
                     state = "published"
                 else:
                     check_ready(row)
+                    if body.file_request:
+                        file_requests.check_draft(s, body.file_request, body.job, paths)
+                        ds.require_locks(s, row)
                     state = "paused"
             ds.release(s, row)
         s.db.execute(

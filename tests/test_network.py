@@ -295,12 +295,21 @@ def test_two_independent_mcp_bridges(live, tmp_path):
             [intro] = snapshot["exchanges"]
             assert intro["kind"] == "plan" and intro["reply_via"] == "bridge"
             assert all(t in intro["question"] + intro["answer"] for t in ("Build UI", "Design API"))
-            sent = await invoke(one, "ask_agent", job=j1, to=j2, text="What is the identifier?")
+            assert all(j["signal"]["mcp"] == "online" for j in snapshot["jobs"])
+            held = await invoke(two, "claim_files", job=j2, paths=["src/schema.py"])
+            blocked = await invoke(one, "claim_files", job=j1, paths=["src/schema.py"])
+            lease = blocked["blocked"][0]["lease"]
+            assert lease == held["acquired"][0]["id"]
+            sent = await invoke(
+                one, "ask_agent", job=j1, to=j2, text="What is the identifier?", lease=lease
+            )
             incoming = await invoke(two, "agent_inbox", job=j2)
             assert incoming["questions"][0]["id"] == sent["id"]
+            assert incoming["file_requests"][0]["question"] == sent["id"]
             await invoke(two, "answer_agent", job=j2, question=sent["id"], text="project_id")
             results = await invoke(one, "agent_inbox", job=j1)
             assert results["exchanges"][0]["answer"] == "project_id"
+            assert results["file_requests"][0]["answered"]
             assert (await invoke(one, "room_messages"))["messages"] == []
             await invoke(one, "finish_job", job=j1)
             await invoke(two, "finish_job", job=j2)

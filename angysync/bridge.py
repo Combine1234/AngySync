@@ -6,7 +6,7 @@ import random
 import threading
 import time
 from collections.abc import Iterable, Iterator
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from .client import Client, Problem, job_origin, safe_id
 from .coordination import MAX_LEASES_PER_REQUEST, SubagentStatus
@@ -52,8 +52,9 @@ def _lease_batches(ids: list[str]) -> Iterator[tuple[int, list[str]]]:
 class Keeper:
     """Renew touched leases while the MCP client is active, with a bounded idle window."""
 
-    def __init__(self, client: Client):
+    def __init__(self, client: Client, *, channel: Literal["mcp", "watch"] = "mcp"):
         self.client = client
+        self.channel = channel
         self.guard = threading.Lock()
         self.ids: dict[str, set[str]] = {}
         self.active: dict[str, float] = {}
@@ -108,7 +109,9 @@ class Keeper:
 
     def sync_plan(self, job: str):
         """Answer only typed plan requests, using this job's already-public snapshot."""
-        data = self.client.post(f"/jobs/{job}/sync")
+        data = self.client.post(f"/jobs/{job}/sync", channel=self.channel)
+        if self.channel == "watch":
+            return
         reserved = data["reserved"]
         noun = "file" if reserved == 1 else "files"
         for question in data["requests"]:
@@ -352,15 +355,19 @@ def make_bridge(client: Client, keeper: Keeper | None = None, paired_job: str | 
         return result
 
     @server.tool()
-    def ask_agent(job: str, to: str, text: str) -> dict[str, Any]:
-        """Ask another active job a public question. Use its job ID from workspace_status."""
-        result = client.post(f"/jobs/{safe_id(job)}/ask", to=safe_id(to), text=text, via="mcp")
+    def ask_agent(job: str, to: str, text: str, lease: str | None = None) -> dict[str, Any]:
+        """Ask another job a public question. For a blocked claim, pass its job as to and
+        its lease to verify the same holder. On a change, recheck inbox before asking again."""
+        extra = {"lease": safe_id(lease)} if lease is not None else {}
+        result = client.post(
+            f"/jobs/{safe_id(job)}/ask", to=safe_id(to), text=text, via="mcp", **extra
+        )
         keeper.touch(job, [])
         return result
 
     @server.tool()
     async def agent_inbox(job: str, wait: int | None = None, after: int = 0) -> dict[str, Any]:
-        """Read the inbox. Set wait (0 to 20 seconds) for questions only, after a seen ID."""
+        """Read questions, replies, file requests and released waits. Set wait (0-20s) or after for questions only."""
         import asyncio
 
         target = progress_job(job)
@@ -389,7 +396,8 @@ def make_bridge(client: Client, keeper: Keeper | None = None, paired_job: str | 
 
     @server.tool()
     def claim_files(job: str, paths: list[str], atomic: bool = True) -> dict[str, Any]:
-        """Reserve workspace-relative paths. Only acquired paths may be edited. Retry before writes."""
+        """Reserve workspace-relative paths. Only acquired paths may be edited. For a blocked
+        file use ask_agent with its job and lease, or work elsewhere. Retry before writes."""
         job = safe_id(job)
         relative = [local_path(client.binding.root, p) for p in paths]
         read_before_work()

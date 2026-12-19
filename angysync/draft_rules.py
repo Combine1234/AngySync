@@ -86,8 +86,14 @@ def checksum(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+class FileRequest(Body):
+    lease: Id
+    requester: Id
+
+
 class DraftStart(Body):
     job: Id
+    file_request: FileRequest | None = None
     title: str = Field(min_length=1, max_length=160)
     paths: list[str] = Field(min_length=1, max_length=MAX_FILES)
     assignment: str | None = Field(None, max_length=64)
@@ -123,6 +129,7 @@ class Checkpoint(Body):
 
 class Action(Body):
     job: Id
+    file_request: FileRequest | None = None
     revision: Revision
     goal: int | None = Field(None, ge=0)
     reviewed: bool = False

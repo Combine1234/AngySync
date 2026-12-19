@@ -147,9 +147,16 @@ def test_pair_cli(live, tmp_path):  # noqa: F811
         assert work["updates"][0]["mode"] == "Build"
         command(root, env, "agent", "claim", "api.py")
         peer = owner.post("/jobs", title="UI", agent="Gemini")
-        sent = json.loads(command(root, env, "agent", "ask", str(peer["seq"]), "Ready?"))
+        lease = owner.post("/jobs/" + peer["id"] + "/claim", paths=["other.py"])["acquired"][0]
+        denied = json.loads(command(root, env, "agent", "claim", "other.py", code=3))
+        assert denied["blocked"][0]["lease"] == lease["id"]
+        sent = json.loads(
+            command(root, env, "agent", "ask", str(peer["seq"]), "Ready?", "--lease", lease["id"])
+        )
         owner.post("/jobs/" + peer["id"] + "/answer", question=sent["id"], text="Yes")
-        assert "Yes" in command(root, env, "agent", "receive")
+        result = json.loads(command(root, env, "agent", "receive"))
+        assert result["exchanges"][0]["answer"] == "Yes" and result["file_requests"][0]["answered"]
+        owner.post("/jobs/" + peer["id"] + "/release", leases=[lease["id"]])
         assert "Ready?" in command(root, env, "agent", "exchanges", "--search", "Yes")
         pending = owner.post("/jobs/" + peer["id"] + "/ask", to=status["paired_job"], text="Next?")
         command(root, env, "agent", "finish")

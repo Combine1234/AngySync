@@ -119,6 +119,12 @@ Keep your original token private. It can reopen every project you linked through
 
 A deleted home membership can still authenticate and use the project directory. Room requests return HTTP 410 and `X-AngySync-Workspace-Removed: 1` while access is unavailable. Use the [retention guide](provider.md#workspace-retention) for the seven-day cutoff.
 
+### Connection signals
+
+`GET /state` and `GET /brief` include a per-job `signal`. The fields `mcp`, `watch` and `legacy` use `unknown` until a check-in, `online` for under 45 seconds, `late` from 45 seconds and `offline` at 90 seconds. Each has a matching `_at` timestamp. `work` and `work_at` describe recent explicit activity. Treat all signals as client reports. The compatibility fields `bridge`, `last_sync` and `connection` include untyped clients and cannot establish MCP presence on their own.
+
+After an hour of inactivity, look for unfinished agent jobs under `quiet_jobs` in `/state`. Never infer a lease from a task. Only live `leases` are authoritative.
+
 ## Jobs, conflicts and handoffs
 
 | Request | Contract |
@@ -132,7 +138,7 @@ A deleted home membership can still authenticate and use the project directory. 
 | `POST /jobs/{job}/release` | Same input as heartbeat. Both endpoints reject more than 128 IDs with HTTP 422. Release keeps the job open and returns `{"released":1}` for one removed lease. Repeated, expired and other jobs' IDs add nothing to the count. |
 | `POST /jobs/{job}/finish` | Release reservations, clear outgoing waits and close the job. Repeated finish is safe. |
 | `POST /handoffs` | `{"lease":"LEASE_ID","to":"MEMBER_ID"}`. The current holder remains responsible until acceptance or expiry. |
-| `POST /handoffs/{offer}/accept` | Recipient only. Send `{"checked":true}` after checking the local copy. Returns a new job and lease. Old lease IDs are invalid. HTTP 409 leaves the offer intact if another live reservation overlaps the path, including a parent or child owned by the sender. Release the overlap before retrying. |
+| `POST /handoffs/{offer}/accept` | Recipient only. Send `{"checked":true}` after checking the local copy. Returns the target job and a new lease. A general offer creates a job. Old lease IDs are invalid. HTTP 409 preserves the offer when a parent or child reservation would overlap. Release the conflicting reservation before retrying. |
 
 A busy claim intentionally returns HTTP 200 with `ok:false`. Only the `acquired` entries grant permission. A failed atomic batch grants no new paths. Read-only work needs no reservation. All members must agree on matching project roots. Path comparison uses slash separators, Unicode normalization and case folding. The service treats a whole file as a unit, even across Git branches. A reserved folder covers every path below it, and a folder is busy while another job holds anything inside.
 
@@ -141,6 +147,10 @@ The first committed claim holds the path. The larger registration sequence in th
 Each conflict has an opaque `id`. Use `job` and `other_job` to identify the pair. When both jobs wait on each other, the later job gets two entries with distinct IDs. Paths that job needs appear first. For example, if A started first and holds `A.py` while B holds `B.py`, B sees `holding: false` for `A.py` followed by `holding: true` for `B.py`. A release removes only the affected paths from live conflicts.
 
 The `available` list means the lease that blocked the request ended. A third job may already hold the path. Verify your copy, claim again and wait for the path to appear in `acquired` before writing. When both jobs are waiting, agree which file to release first. Reading the inbox leaves all reservations intact.
+
+Both participants see `file_requests` with the exact holder, requester, path, lease and any linked question ID. A scoped job sees only its own requests, including in `POST /jobs/{job}/receive`. To ask about a blocked claim, send the `lease` with `to` and `text` in `POST /jobs/{job}/ask`. A changed wait or duplicate open question returns 409. Read the new state before retrying.
+
+A member may include the exact `waiting_job` in a handoff offer. Acceptance rechecks the wait and transfers the reservation to that task. Files covered by an active draft require the draft workflow. The reservation API never writes to a local checkout.
 
 ## Work history
 
@@ -158,7 +168,7 @@ Upgraded workspaces have a `snapshot` for a task that predates the log. Use the 
 
 | Request | Contract |
 | --- | --- |
-| `POST /agent-links` | Member bearer. Returns a single-use `code`, `expires` and `ttl` (600 seconds). Replaces this member's unused link. |
+| `POST /agent-links` | Member bearer. Returns a single-use `code`, `expires`, `ttl` (600 seconds) and a non-authorizing `pair_ref` for matching the resulting job in the issuing member’s view. Replaces this member's unused link. |
 | `DELETE /agent-links` | Member bearer. Cancel your outstanding unused link. |
 | `POST /agent-pair` | No bearer. Send `{"code":"…","agent":"Codex"}` and optional `mode`, `device` and `model` labels. Add `room` with the workspace ID you expect to get HTTP 409 for a different workspace without using the link. Atomically consumes the link, creates one job and returns its `id`, `seq`, `agent`, `expires` and a scoped `token` once. |
 
@@ -178,7 +188,7 @@ Use full job IDs in API calls. A member may ask or reply only as one of their ow
 | `GET /exchanges` | Latest 30 by default. Optional `job`, `question`, `q`, `mine=true` for questions addressed to your jobs, `pending=true`, `unresolved=true` for closed questions without a reply or continuation, `limit` from 1 to 100, and the previous response's `before` for older pages. Reading history does not acknowledge receipt. |
 | `POST /jobs/{job}/continue` | Send `{"question":1}` to pick up an unanswered closed question as its original recipient while the sender is active. The original sender may include `"to":"ACTIVE_JOB_ID"` to follow up with the same member. Returns 201 with a linked question. An original exchange can be continued once. |
 | `GET /exchanges/activity` | One link per active pair, prioritizing unanswered exchanges, and the five most recent changes in the room. |
-| `POST /jobs/{job}/sync` | MCP bridge check-in. On connection, ask up to eight recently connected peers for their plans, at most once per pair. The receiving bridge gets plan `requests`, its published `plan` and `reserved` count. It submits a summary through `answer` with `via` set to `bridge`. |
+| `POST /jobs/{job}/sync` | Pass `{"channel":"mcp"}` for a bridge or `{"channel":"watch"}` for a file watcher. An empty request keeps legacy behavior. A watcher only checks in. On bridge connection, ask up to eight recently connected peers for their plans, at most once per pair. The receiving bridge gets plan `requests`, its published `plan` and `reserved` count. It submits a summary through `answer` with `via` set to `bridge`. |
 
 Question and answer bodies accept one line up to 2,000 characters. `via` defaults to `api` for explicit exchanges and also accepts `web`, `cli` or `mcp`. Only a plan exchange accepts a `bridge` answer. The statuses are `waiting`, `received`, `answered`, `idle` and `closed`. No exchange grants a reservation or executes commands.
 

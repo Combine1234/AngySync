@@ -27,6 +27,24 @@ def _short(text, width):
     return "".join(result) + "…"
 
 
+def _signal(job, now):
+    signals = job.get("signal", {})
+    if job.get("paired_until") and job["paired_until"] <= now:
+        return "access expired"
+    labels = []
+    for key, label in (("mcp", "MCP"), ("watch", "watcher"), ("legacy", "device")):
+        status = signals.get(key, "unknown")
+        if status != "unknown":
+            labels.append(f"{label} {status}")
+    if signals.get("working"):
+        labels.append("activity reported")
+    if not signals and job.get("bridge"):
+        labels.append("device signal")
+    if not labels and job.get("paired_until"):
+        labels.append("paired, waiting for client")
+    return " · ".join(labels)
+
+
 def render(state, exchanges, files, width=100):
     rows = []
     heading = "bold #91b3ff"
@@ -56,14 +74,24 @@ def render(state, exchanges, files, width=100):
             indent = "     " if last else "  │  "
             device = job.get("device") or "Device not shared"
             labels = " · ".join(str(job[k]) for k in ("source", "model", "mode") if job.get(k))
-            online = " · MCP online" if job.get("bridge") else ""
-            line(f"{branch}{device} → {job['agent']}{online}", "bold #79dcba" if online else light)
+            status = _signal(job, state.get("now", 0))
+            line(
+                f"{branch}{device} → {job['agent']}",
+                "bold #79dcba" if job.get("signal", {}).get("ready") else light,
+            )
+            if status:
+                line(indent + status, muted)
             if labels:
                 line(indent + labels, muted)
             line(f"{indent}↳ #{job['seq']}  {job['title']}", light)
             for lease in state["leases"]:
                 if lease["job"] == job["id"]:
                     line(indent + "  " + lease["path"], muted)
+    if state.get("quiet_jobs"):
+        line("Disconnected · check the original client before resuming", muted)
+        for j in state["quiet_jobs"]:
+            user = next((m["display"] for m in members if m["id"] == j["member"]), "?")
+            line(f"  #{j['seq']} {user} / {j['agent']} · " + _signal(j, state.get("now", 0)), muted)
     line()
     line("⇄ Agent exchanges", "bold #c8a4ff")
     if not exchanges:

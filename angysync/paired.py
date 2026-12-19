@@ -222,7 +222,7 @@ def pair(root, args):
             client.post(f"/jobs/{job}/finish")
         raise
     print(
-        f"Connected {NAMES[name]} as task #{int(result['seq'])}. Access lasts up to 24 hours or until finished."
+        f"Paired {NAMES[name]} as task #{int(result['seq'])}. Access lasts up to 24 hours or until finished."
     )
     config = _mcp_config(root)
     if args.codex:
@@ -375,7 +375,7 @@ def paired_command(root: Path, args):
             from .bridge import Keeper
             from .draft_client import watch_drafts
 
-            keeper = Keeper(client)
+            keeper = Keeper(client, channel="watch")
             keeper.touch(job, [])
             from .bridge import keep_alive
 
@@ -426,7 +426,11 @@ def paired_command(root: Path, args):
             result = client.post(prefix + op, leases=args.leases)
         elif op == "ask":
             result = client.post(
-                prefix + "ask", to=active_job(client, args.to), text=args.text, via="cli"
+                prefix + "ask",
+                to=active_job(client, args.to),
+                text=args.text,
+                via="cli",
+                **({"lease": safe_id(args.lease)} if args.lease is not None else {}),
             )
         elif op == "continue":
             result = client.post(
