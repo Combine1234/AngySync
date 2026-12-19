@@ -11,7 +11,8 @@ _PRIVATE = re.compile(
     # Common first-person disclosures do not always use a colon or equals sign.
     r"|\b(?:my|our)[ \t]+(?:login|password|passphrase|api[ _-]?key|access[ _-]?token)"
     r"[ \t]+(?:is|was)[ \t]+\S"
-    r"|รหัสผ่าน(?:ของฉัน|ของผม|ของเรา)?[ \t]*คือ[ \t]*\S"
+    r"|รหัสผ่าน"
+    r"(?:ของฉัน|ของผม|ของเรา)?[ \t]*คือ[ \t]*\S"
     # A snake_case identifier such as agent_cannot_publish_a_draft is not a key.
     r"|(?:angy|join|internal|agent|pair|session|device)_"
     r"(?!(?-i:[a-z]{1,15}(?:_[a-z]{1,15}){2,})(?![a-z0-9_-]))[a-z0-9_-]{24,}"
@@ -21,7 +22,7 @@ _PRIVATE = re.compile(
     # Skip a plain word after the scheme, as in "basic functionality".
     r"|(?:bearer|basic)[ \t]+"
     r"(?!(?-i:[A-Za-z][a-z]{0,15}(?:['-][a-z]+)*)[.,;:!?)\"'`]*(?:\s|$))[a-z0-9+/=._~-]{8,}"
-    r"|-----BEGIN [^\n]*PRIVATE KEY"
+    r"|-{5}BEGIN [^\n]*PRIVATE KEY"
     r"|https?://[^/\s]+:[^/\s]+@"
     r"|(?:sk|rk|pk)_(?:live|test)_[a-z0-9]{8,}"
     r"|eyJ[a-z0-9_-]{10,}\.[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}",
@@ -111,18 +112,51 @@ def _is_code(value: str, name: str) -> bool:
     return not _CALL.match(value) or expression.rstrip().endswith((")", "]"))
 
 
-def _assigns_secret(text: str) -> bool:
+# Only for source drafts. Consume an entire credential input expression with no
+# fallback value, or a schema validator containing a constrained character class.
+_INPUT = re.compile(
+    r"""(?P<wrap>\(\s*)?(?:os\.(?:environ\.get|getenv)\((["'])[A-Z][A-Z0-9_]{0,63}\2\)\s+or\s+)?"""
+    r"""getpass\.getpass\((["'])[A-Za-z -]{1,48}:[ ]?\3\)(?:\.strip\(\))?"""
+    r"""(?(wrap)\s*\))[ \t]*(?=\r?\n|$)"""
+)
+_VALIDATOR = re.compile(
+    r"""(?:str[ \t]*=[ \t]*)?(?:re\.compile\(|Field\(pattern=)r(["'])\^?"""
+    r"""(?:(?:[a-z]{1,12}|\(\?:[a-z]{1,12}(?:\|[a-z]{1,12}){1,15}\))_)?"""
+    r"""\[[A-Za-z0-9_-]{2,32}\]\{[1-9][0-9]{0,3}\}\$?\1\)[ \t]*(?=\r?\n|$)"""
+)
+
+
+def _source_reference(text, match, value):
+    if source := _INPUT.match(value) or _VALIDATOR.match(value):
+        return source.end()
+    before = text[match.start() - 1 : match.start()]
+    if before in ('"', "'") and match[0].rstrip().endswith(before + ":"):
+        # A mapping containing a bare variable, never a quoted value.
+        if ref := re.match(r"(?:secret|password|token|credential),[ \t]*(?=[}\r\n]|$)", value):
+            return ref.end()
+    if before in ("#", "?", "&") and match[0].endswith("="):
+        # An empty URL parameter concatenated with a field reference.
+        ref = re.match(rf"""["'][ \t]*\+[ \t]*({_IDENTIFIER})(?=[),;\r\n]|$)""", value)
+        if ref and ref[1].endswith(".token"):
+            return ref.end()
+    return 0
+
+
+def _assigns_secret(text: str, *, source=False) -> bool:
     position = 0
     while match := _ASSIGNMENT.search(text, position):
         position = match.end()  # A chained assignment starts inside this value.
         start = match.start()
         if "\n" in match[0] and match[0].rstrip().endswith(":"):
             if _BLOCK.match(text, text.rfind("\n", 0, start) + 1):
-                continue  # The colon opens a block, as in "if token != expected.token:".
+                continue  # A block header is followed by a statement, not a literal.
         # Bound each step. A minified file can hold thousands of names on one line.
         prefix = re.search(r"[\w-]*$", text[max(0, start - 64) : start])[0]
         value = text[position : position + _LONGEST + 1]
         name = prefix + (match["name"] or match["label"])
+        if source and (length := _source_reference(text, match, value)):
+            position += length
+            continue
         if value.startswith("=") and _BLOCK.match(text, text.rfind("\n", 0, start) + 1):
             # A Python assignment expression can end a condition with a colon.
             value = value.partition("\n")[0].rstrip().removesuffix(":")
@@ -138,8 +172,8 @@ def _assigns_secret(text: str) -> bool:
     return False
 
 
-def shared_text(text: str, limit: int = 6000) -> str:
-    if _PRIVATE.search(text) or _assigns_secret(text):
+def shared_text(text: str, limit: int = 6000, *, source=False) -> str:
+    if _PRIVATE.search(text) or _assigns_secret(text, source=source):
         return WITHHELD
     value = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "  ").strip()
     public_text(value.replace("\n", " "))

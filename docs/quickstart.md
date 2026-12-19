@@ -91,12 +91,12 @@ Replace `LEASE_ID` with `blocked[0].lease` from that attempt. The server checks 
 angysync ask 2 1 "Can I add retry after you finish?" --lease LEASE_ID
 ```
 
-**3. The owner replies.** Use the question ID from `receive`. In this exercise the owner can now finish. In a live task finish only after completing the work and dealing with any active draft.
+**3. The owner replies.** Replace the second `1` in the answer command with the question ID from `receive`. In this exercise the owner can now finish. In a live task finish only after completing the work and dealing with any active draft.
 
 ```sh
 angysync --local plan 1 "Persist the last confirmed offset" --mode Build
 angysync --local receive 1
-angysync --local answer 1 QUESTION_ID "Yes. Use the saved byte offset."
+angysync --local answer 1 1 "Yes. Use the saved byte offset."
 angysync --local finish 1
 ```
 

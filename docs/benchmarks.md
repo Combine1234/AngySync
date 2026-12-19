@@ -6,6 +6,7 @@ Run these commands from a clone of the revision you want to measure. They create
 uv sync --locked
 uv run --locked python scripts/benchmark_reservations.py --rounds 3
 uv run --locked python scripts/benchmark_reservations.py --reads --rounds 3
+uv run --locked python scripts/benchmark_loopback.py --rounds 3
 uv run --locked --with tiktoken==0.14.0 python scripts/benchmark_coordination.py
 ```
 
@@ -18,6 +19,10 @@ Two to five writers start at a barrier. Each participant uses a separate members
 ## Provider reads
 
 With 0, 500 and 2,000 live reservations, the meter counts provider requests and the bytes of their compact decoded JSON before the bridge adds task information. It reports the size of the compact MCP result separately. Neither size includes transport headers or compression. A warm-up collects sizes outside the timer. Each median covers 12 further reads.
+
+## Local HTTP and text processing
+
+The loopback test starts a fresh Core process on `127.0.0.1` for each round. One writer claims and releases either one or 128 files per cycle with 0, 500 and 2,000 other paths held. It verifies the count acquired, the count released and the number still held. Each round includes one warm-up per case, 60 measured cycles per batch size and load, 30 full-state reads and 60 check-ins. The last two cases time local filtering of a short repeated prompt and roughly 200 KB of generated Python. The `--quick` flag reduces sample counts for a smoke test.
 
 ## MCP responses
 

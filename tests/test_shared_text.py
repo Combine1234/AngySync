@@ -82,7 +82,19 @@ def test_credentials_are_still_withheld(text):
         as_source(text.encode())
 
 
-@pytest.mark.parametrize("name", ["client.py", "google_auth.py", "projects.py", "store.py"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "client.py",
+        "google_auth.py",
+        "projects.py",
+        "store.py",
+        "cli.py",
+        "devices.py",
+        "paths.py",
+        "flow_text.py",
+    ],
+)
 def test_a_draft_can_carry_source_that_handles_credentials(name):
     data = (Path(angysync.__file__).parent / name).read_bytes()
     assert as_source(data) == data.decode()
@@ -119,3 +131,40 @@ def test_source_named_after_credentials_is_allowed(name):
 def test_files_likely_to_hold_credentials_are_refused(name):
     with pytest.raises(ValueError):
         allowed_path(name)
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        'secret = os.getenv("MY_LOGIN") or getpass.getpass("Login key: ").strip()',
+        'secret = (\n    os.environ.get("MY_PASSWORD") or getpass.getpass("Password: ")\n)',
+        'secret: str = Field(pattern=r"^session_[A-Za-z0-9_-]{32}$")',
+        '_CREDENTIAL = re.compile(r"(?:api|user)_[A-Za-z0-9_-]{32}")',
+        '{"token": secret,\n}',
+        'open_url("/#token=" + client.binding.token)',
+    ],
+)
+def test_nonliteral_input_and_regex_forms_are_source_only(expression):
+    assert as_source(expression.encode()) == expression
+    assert shared_text(expression) == WITHHELD
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        'secret = os.getenv("MY_PASSWORD", "not-a-real-key") or getpass.getpass("Password: ")',
+        'secret = getpass.getpass("Password: not-a-real-key")',
+        'secret = getpass.getpass("Key: ") or "not-a-real-key"',
+        'secret = getpass.getpass("Key: ")\npassword = "not-a-real-key"',
+        'secret: str = Field(pattern=r"^session_[A-Za-z0-9_-]{32}$", default="not-a-real-key")',
+        'secret: str = Field(pattern=r"^a-specific-literal$")',
+        'secret = re.compile(r"literal-value")',
+        '{"token": "secret",\n}',
+        'open_url("/#token=" + "not-a-real-key")',
+        'open_url("/#token=" + client.binding.token + "extra")',
+        "-----BEGIN OPENSSH PRIVATE KEY-----",
+    ],
+)
+def test_draft_declarations_never_hide_literal_defaults_or_suffixes(expression):
+    with pytest.raises(ValueError, match="Sensitive"):
+        as_source(expression.encode())

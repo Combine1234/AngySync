@@ -77,7 +77,9 @@ def as_source(data: bytes) -> str:
         text = data.decode("utf-8")
     except UnicodeError:
         raise ValueError("Draft files must be UTF-8") from None
-    if text.strip() and (KEY_MATERIAL.search(text) or shared_text(text, len(text) + 1) == WITHHELD):
+    if text.strip() and (
+        KEY_MATERIAL.search(text) or shared_text(text, len(text) + 1, source=True) == WITHHELD
+    ):
         raise ValueError("Sensitive file withheld")
     return text
 

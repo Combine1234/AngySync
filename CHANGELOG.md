@@ -6,6 +6,7 @@
 
 ### Core and connected agents
 
+- [Connect a project](docs/auto-connect.md) or keep a new checkout private. [Assign public work](docs/assignments.md) to a specific task and link a draft to its accepted revision. An assignment alone grants no file access.
 - A paused or discarded draft releases only its own claims. The draft list checks folder overlaps, and a batch cannot contain both a file and a path beneath it.
 - Edit guards reuse the verified paired task. A confirmed finish retires that task’s local grant without removing a replacement session.
 - Read only the complete brief or a compact overview from MCP. Page changes, pending questions and shared files. Polls notice partial votes and visible handoff offers without flagging every lease renewal.

@@ -86,6 +86,10 @@ Configure the following workspace-only server in the reviewer's [Antigravity MCP
 
 Have the reviewer read `workspace_status`, accept with `report_progress` and return one short result using `finish_assignment`. The bridge exposes only this child and checks the workspace and parent on every operation. The worker cannot use this server to read other tasks, take reservations or finish the planner. Keep reviews read-only. Use a separate paired job for independent edits. The reviewer's access ends when the parent task closes. This MCP tool restriction does not isolate the client from its own local operating system permissions.
 
+## Link a draft to accepted work
+
+For native assignments, first check the recipient and accept the work. When starting a draft, use the assignment's current `id` and `revision` as `assignment` and `assignment_revision`. The recipient must own the task. Pending, declined, cancelled or finished work cannot be linked. A new revision invalidates the old draft link. Review it before resuming a paused draft or transferring files. See the [verified handoff guide](continuity.md).
+
 ## Older hosts
 
 Updated CLI and MCP clients detect servers without the assignment API. They send a labeled public question per worker and return IDs like `exchange-12`. Keep that entire ID when updating. Acceptance, progress and blockers appear as public plan updates. Completion and decline use the worker's reply. The client searches the recipient's activity across pages and ignores follow-up questions. The inbox lists open work first and keeps up to 100 recent results separately.
