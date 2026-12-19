@@ -91,6 +91,9 @@ def _launcher(entry):
         not isinstance(command, str)
         or not command.strip()
         or "\0" in command
+        or "url" in entry
+        or not isinstance(entry.get("env", {}), dict)
+        or not all(isinstance(value, str) for value in entry.get("env", {}).values())
         or not isinstance(args, list)
         or not all(isinstance(arg, str) and "\0" not in arg for arg in args)
         or not isinstance(entry.get("enabled", True), bool)
@@ -229,8 +232,10 @@ def pair(root, args):
         raise Problem("Choose a project outside the directory holding AngySync credentials.")
     link = args.link or _hidden("One-time agent link: ")
     url, name, code = parse_link(link)
-    if _file(root).is_file():
-        if json.loads(_file(root).read_text(encoding="utf-8")).get("device_grant"):
+    path = _file(root)
+    before = path.read_bytes() if path.is_file() else None
+    if before is not None:
+        if json.loads(before).get("device_grant"):
             raise Problem(
                 "This folder has a remembered device. Review or forget it before pairing again."
             )
@@ -246,7 +251,7 @@ def pair(root, args):
                     "Already paired. Use agent status, or agent finish before pairing again. "
                     "If finish reports a mismatch, use agent forget and end the task on the website."
                 )
-    from .device_client import check_member_binding, expected_room
+    from .device_client import _locked, check_member_binding, expected_room
 
     expected = expected_room(root, url)
     request = {
@@ -274,8 +279,13 @@ def pair(root, args):
     if result.get("room"):
         binding.update(room=safe_id(result["room"]), room_name=result.get("room_name"))
     try:
-        check_member_binding(root, binding)
-        private_write(_file(root), json.dumps(protect(binding)))
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with _locked(path):
+            # A second client can pair or finish while the provider redeems the link.
+            if (path.read_bytes() if path.is_file() else None) != before:
+                raise Problem("This folder's pairing changed. Check agent status before retrying.")
+            check_member_binding(root, binding)
+            private_write(path, json.dumps(protect(binding)))
     except (Problem, OSError, ValueError):
         # The link is spent, so end its task instead of leaving one nobody can reach.
         with (
@@ -321,6 +331,7 @@ def doctor(root):
     """Report local metadata only. Never reveal addresses, identifiers, paths or tokens."""
     from . import __version__
     from .credentials import binding_format
+    from .device_client import check_member_binding
     from .tracking import _cached_package
 
     root = root.resolve(strict=True)
@@ -333,14 +344,22 @@ def doctor(root):
         state = "unverified_cli"
     elif task is None or binding_format(task) == "device_only":
         state = "no_task"
-    elif not task.get("room") or not task.get("server"):
+    elif binding_format(task) == "invalid" or not all(
+        task.get(k) for k in ("job", "room", "server")
+    ):
         state = "unverified_task"
     elif member is None:
         state = "task_only"
-    elif member["server"] != task["server"] or member["room"] != task["room"]:
-        state = "workspace_mismatch"
     else:
-        state = "matching_metadata"
+        try:
+            # Match the guard, including any logins between this folder and the paired root.
+            check_member_binding(found, task, cwd=root)
+        except Problem:
+            state = "workspace_mismatch"
+        except (OSError, KeyError, ValueError, TypeError):
+            state = "unverified_cli"
+        else:
+            state = "matching_metadata"
     config_state, revision = _project_mcp(found or member_root or root)
     return {
         "cli_version": __version__,

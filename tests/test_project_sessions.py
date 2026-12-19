@@ -139,3 +139,28 @@ def test_newer_pairing_survives_a_late_finish_response(api, team, project, monke
     monkeypatch.setattr(client, "post", new_pair)
     assert finish_task(client, job)["finished"] == job
     assert paired.paired_client(project)[1] != job
+
+
+def test_doctor_checks_enclosing_login_even_with_a_matching_child(api, team, project, monkeypatch):
+    pair(monkeypatch, Host(api), project, link(api, team[0]))
+    bind(project / "src", team[0])
+    assert paired.doctor(project / "src")["local_check"] == "matching_metadata"
+    bind(project, workspace(api, "Other room"))
+    assert paired.doctor(project / "src")["local_check"] == "workspace_mismatch"
+    with pytest.raises(Problem, match="mismatch"):
+        paired.paired_client(project / "src")
+
+
+def test_concurrent_pair_cannot_replace_a_newer_grant(api, team, project, monkeypatch):
+    class DelayedHost(Host):
+        def request(self, method, url, **kwargs):
+            response = super().request(method, url, **kwargs)
+            if url.endswith("/agent-pair"):
+                pair(monkeypatch, Host(api), project, link(api, team[1]))
+            return response
+
+    with pytest.raises(Problem, match="pairing changed"):
+        pair(monkeypatch, DelayedHost(api), project, link(api, team[0]))
+    client, active = paired.paired_client(project)
+    assert client.get("/state")["me"] == team[1]["id"]
+    assert [job["id"] for job in jobs(api, team[0])] == [active]

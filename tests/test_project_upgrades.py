@@ -40,6 +40,8 @@ def project(monkeypatch, tmp_path):
         ("mcp_servers = 4", "invalid"),
         ('[mcp_servers]\nangysync = "string"', "invalid"),
         ('[mcp_servers.angysync]\nurl="other"', "invalid"),
+        ('[mcp_servers.angysync]\ncommand="ok"\nurl="other"', "invalid"),
+        ('[mcp_servers.angysync]\ncommand="ok"\nenv={ FLAG = false }', "invalid"),
         ('[mcp_servers.angysync]\ncommand = "   "', "invalid"),
         ('[mcp_servers.angysync]\ncommand = "ok"\nargs=[1]', "invalid"),
         ('[mcp_servers.angysync]\ncommand = "ok"\nenabled="no"', "invalid"),
