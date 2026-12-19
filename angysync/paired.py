@@ -290,7 +290,7 @@ def doctor(root):
 
 
 def paired_command(root: Path, args):
-    from .cli import active_job, history, output, read_inbox, report_subagent
+    from .cli import active_job, history, output, read_inbox, release_command, report_subagent
 
     if args.action == "pair":
         return pair(root, args)
@@ -423,7 +423,7 @@ def paired_command(root: Path, args):
                 output(result)
                 return 3
         elif op == "release":
-            result = client.post(prefix + op, leases=args.leases)
+            return release_command(client, job, args.leases)
         elif op == "ask":
             result = client.post(
                 prefix + "ask",

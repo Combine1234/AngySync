@@ -204,7 +204,7 @@ def listing(
     access: Auth,
     path: str | None = None,
     limit: int = Query(100, ge=1, le=500),
-    skip: int = Query(0, ge=0),
+    skip: int = Query(0, ge=0, le=2**63 - 1),
 ):
     """Latest versions, or the immutable version history for a relative path."""
     with access.session() as s:
@@ -218,7 +218,7 @@ def listing(
                       SELECT 1 FROM files newer WHERE newer.room=f.room
                       AND newer.path_key=f.path_key AND newer.version>f.version)
                     ORDER BY f.created DESC,f.id LIMIT ? OFFSET ?""",
-                (s.role == "owner", s.member, s.room, limit, skip),
+                (s.role == "owner", s.member, s.room, limit + 1, skip),
             )
         else:
             try:
@@ -228,9 +228,14 @@ def listing(
             rows = s.db.execute(
                 f"""SELECT {_COLUMNS} FROM active_files f JOIN members m ON m.id=f.member
                     WHERE f.room=? AND f.path_key=? ORDER BY f.version DESC LIMIT ? OFFSET ?""",
-                (s.room, path_key, limit, skip),
+                (s.room, path_key, limit + 1, skip),
             )
-        result = {"files": list(map(dict, rows)), "storage": s.store.usage(s.db, s.room)}
+        page = rows.fetchall()
+        result = {
+            "files": list(map(dict, page[:limit])),
+            "next_skip": skip + limit if len(page) > limit else None,
+            "storage": s.store.usage(s.db, s.room),
+        }
         if path is None:
             result["trash_count"] = s.db.execute(
                 "SELECT count(DISTINCT trash) FROM trashed_files WHERE room=?", (s.room,)

@@ -6,8 +6,10 @@ import json
 import os
 import re
 import tempfile
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
@@ -171,3 +173,34 @@ class Client:
 
     def post(self, endpoint, **body):
         return self.request("POST", endpoint, json=body)
+
+
+def lease_batches(ids: list[str]) -> Iterator[tuple[int, list[str]]]:
+    from .coordination import MAX_LEASES_PER_REQUEST
+
+    # An empty heartbeat keeps a job present. An empty release still checks ownership.
+    for offset in range(0, max(1, len(ids)), MAX_LEASES_PER_REQUEST):
+        yield offset, ids[offset : offset + MAX_LEASES_PER_REQUEST]
+
+
+def release_leases(
+    client: Client, job: str, leases: list[str], *, confirmed=None
+) -> dict[str, Any]:
+    """Report confirmed counts and return every ID needing review after an interrupted batch."""
+    job = safe_id(job)
+    ids = list(dict.fromkeys(leases))
+    summary: dict[str, Any] = {"released": 0}
+    for offset, chunk in lease_batches(ids):
+        try:
+            result = client.post(f"/jobs/{job}/release", leases=chunk)
+            count = result.get("released") if isinstance(result, dict) else None
+            if type(count) is not int or not 0 <= count <= len(chunk):
+                raise Problem("Invalid release count from server")
+        except (Problem, ValueError, OSError) as exc:
+            # A lost reply can mean the server already committed this batch.
+            summary.update(error=str(exc), unconfirmed=ids[offset:])
+            break
+        summary["released"] += count
+        if confirmed is not None:
+            confirmed(job, chunk)
+    return summary

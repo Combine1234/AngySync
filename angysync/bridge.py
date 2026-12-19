@@ -8,8 +8,8 @@ import time
 from collections.abc import Iterable, Iterator
 from typing import Annotated, Any, Literal
 
-from .client import Client, Problem, job_origin, safe_id
-from .coordination import MAX_LEASES_PER_REQUEST, SubagentStatus
+from .client import Client, Problem, job_origin, lease_batches, release_leases, safe_id
+from .coordination import SubagentStatus
 from .paths import local_path
 from .tracking import flow_tools
 
@@ -41,12 +41,6 @@ def overview_state(state):
         "goal": {key: goal[key] for key in ("version", "title")} if goal else None,
         "jobs": [{k: job.get(k) for k in ("id", "seq", "agent", "title")} for job in state["jobs"]],
     }
-
-
-def _lease_batches(ids: list[str]) -> Iterator[tuple[int, list[str]]]:
-    # An empty heartbeat keeps a job present. An empty release still checks ownership.
-    for offset in range(0, max(1, len(ids)), MAX_LEASES_PER_REQUEST):
-        yield offset, ids[offset : offset + MAX_LEASES_PER_REQUEST]
 
 
 class Keeper:
@@ -142,7 +136,7 @@ class Keeper:
                     continue
                 try:
                     if now >= next_renewal.get(job, 0):
-                        for _, chunk in _lease_batches(ids):
+                        for _, chunk in lease_batches(ids):
                             result = self.client.post(f"/jobs/{job}/heartbeat", leases=chunk)
                             self.forget_leases(job, set(chunk) - set(result["renewed"]))
                         next_renewal[job] = now + 15
@@ -425,28 +419,14 @@ def make_bridge(client: Client, keeper: Keeper | None = None, paired_job: str | 
         return client.post("/messages", text=text, to=safe_id(to) if to else None)
 
     @server.tool()
-    def shared_files(path: str | None = None) -> dict[str, Any]:
-        """List shared file metadata only. Optionally inspect versions for a specific path."""
-        return client.get("/files", path=path)
+    def shared_files(path: str | None = None, limit: int = 100, skip: int = 0) -> dict[str, Any]:
+        """List files or versions of one path. Page with limit (1-500) and skip=next_skip."""
+        return client.get("/files", path=path, limit=limit, skip=skip)
 
     @server.tool()
     def release_files(job: str, leases: list[str]) -> Annotated[CallToolResult, dict[str, Any]]:
         """Release your job's lease IDs in batches. On error, check or retry the unconfirmed IDs."""
-        job = safe_id(job)
-        ids = list(dict.fromkeys(leases))
-        summary: dict[str, Any] = {"released": 0}
-        for offset, chunk in _lease_batches(ids):
-            try:
-                result = client.post(f"/jobs/{job}/release", leases=chunk)
-                count = result.get("released") if isinstance(result, dict) else None
-                if type(count) is not int or not 0 <= count <= len(chunk):
-                    raise Problem("Invalid release count from server")
-            except (Problem, ValueError, OSError) as exc:
-                # A lost reply can mean the server already committed this batch.
-                summary.update(error=str(exc), unconfirmed=ids[offset:])
-                break
-            summary["released"] += count
-            keeper.forget_leases(job, chunk)
+        summary = release_leases(client, job, leases, confirmed=keeper.forget_leases)
         return CallToolResult(
             isError="error" in summary,
             structuredContent=summary,

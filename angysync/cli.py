@@ -18,6 +18,7 @@ from .client import (
     config_path,
     job_origin,
     read_binding,
+    release_leases,
     safe_id,
     save_binding,
     server_url,
@@ -290,9 +291,10 @@ def parser() -> argparse.ArgumentParser:
     accept = command("accept", "Accept a handoff after verifying your local copy")
     accept.add_argument("offer")
     accept.add_argument("--checked", action="store_true", required=True)
-    command("files", "List latest files or one path's version history").add_argument(
-        "path", nargs="?"
-    )
+    files = command("files", "List latest files or one path's version history")
+    files.add_argument("path", nargs="?")
+    files.add_argument("--limit", type=int, default=100, help="Items per page (1-500)")
+    files.add_argument("--skip", type=int, default=0, help="Use next_skip from the previous page")
     put = command("put", "Upload one explicitly chosen file. Rerun to resume.")
     put.add_argument("source", type=Path)
     put.add_argument(
@@ -402,6 +404,12 @@ def active_job(client: Client, value: str) -> str:
             raise Problem("No active task with that number. Check workspace status.")
         return job["id"]
     return safe_id(value)
+
+
+def release_command(client, job, leases):
+    summary = release_leases(client, job, leases)
+    output(summary)
+    return 1 if "error" in summary else 0
 
 
 def read_inbox(client, job, *, after=None, wait=None, member=False):
@@ -561,7 +569,7 @@ def run(args, client: Client, root: Path):
         if not result["ok"]:
             return 3
     elif action == "release":
-        output(client.post(f"/jobs/{safe_id(args.job)}/release", leases=args.leases))
+        return release_command(client, args.job, args.leases)
     elif action == "finish":
         output(client.post(f"/jobs/{safe_id(args.job)}/finish"))
     elif action == "watch":
@@ -571,7 +579,7 @@ def run(args, client: Client, root: Path):
     elif action == "accept":
         output(client.post(f"/handoffs/{safe_id(args.offer)}/accept", checked=args.checked))
     elif action == "files":
-        output(client.get("/files", path=args.path))
+        output(client.get("/files", path=args.path, limit=args.limit, skip=args.skip))
     elif action == "uploads":
         output(client.get("/uploads"))
     elif action == "cancel-upload":
