@@ -286,3 +286,31 @@ def test_changed_account_cannot_use_old_approval(tmp_path, account, team, api):
         project.decide("add")
     assert len(rooms(api, team)) == 1
     assert not config_path(root).exists()
+
+
+def test_skill_resume_and_named_create(tmp_path, account, api, team, capsys):
+    root = checkout(tmp_path / "game", "https://github.com/team/game.git")
+    args = ["--root", str(root), "auto"]
+    assert main([*args, "--resume"]) == 0
+    assert "unlinked" in capsys.readouterr().out
+    assert not config_path(root).exists()
+    assert main([*args, "--create", "My Game"]) == 0
+    assert Project(root).inspect()["connection"] == "connected"
+    assert main([*args, "--create", "Other"]) != 0
+    clone = checkout(tmp_path / "clone", "https://github.com/team/game.git")
+    assert main(["--root", str(clone), "auto", "--resume"]) == 0
+    assert read_binding(clone).token == read_binding(root).token
+    assert len(rooms(api, team)) == 2
+
+
+def test_skill_never_joins_by_name_or_overrides_private(tmp_path, account, api, team):
+    api.post("/v1/projects", json={"name": "Moon"}, headers=auth(team[0]["token"]))
+    root = checkout(tmp_path / "Moon")
+    args = ["--root", str(root), "auto"]
+    assert main([*args, "--resume"]) == 0
+    assert main([*args, "--create", "Moon"]) != 0
+    assert not config_path(root).exists()
+    assert main([*args, "--private"]) == 0
+    assert main([*args, "--create", "Other"]) != 0
+    assert Project(root).inspect()["connection"] == "private"
+    assert len(rooms(api, team)) == 2

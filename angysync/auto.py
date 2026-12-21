@@ -121,7 +121,7 @@ class Project:
     def _open(self, client, room):
         return self._save(client.post(f"/projects/{safe_id(room)}/open"))
 
-    def _match(self, directory, known):
+    def _match(self, directory, known, *, trusted_only=False):
         _, _, source_repo = self.source
         entries = directory["projects"]
         primary = directory.get("account") or (entries[0] if entries else {})
@@ -135,6 +135,8 @@ class Project:
             raise Problem(
                 "Saved project unavailable or ambiguous. Select an active project with 'angysync auto --room ID'."
             )
+        if trusted_only:
+            return None
         matches = [p["room"] for p in entries if _key(p["name"]) == _key(self.name)]
         if len(matches) == 1 and not any(
             row["room"] in matches and row.get("repo") for row in known
@@ -156,7 +158,7 @@ class Project:
                 "This checkout has a task grant. Use 'angysync agent mcp' or finish it first."
             )
 
-    def inspect(self, room: str | None = None):
+    def inspect(self, room: str | None = None, *, trusted_only=False, create=None):
         self.check_member_scope()
         if local := self._local():
             return local
@@ -182,8 +184,18 @@ class Project:
                 for r in records.values()
                 if r.get("via") == via and r.get("server") == source.server
             ]
-            if match := self._match(directory, known):
+            if match := self._match(
+                directory, known, trusted_only=trusted_only or create is not None
+            ):
+                if create is not None:
+                    raise Problem("Repository already linked. Use auto --resume.")
                 return self._open(client, match)
+            if create is not None:
+                if not create.strip() or public_text(create) != create:
+                    raise Problem("Choose a nonempty public workspace name.")
+                if any(_key(entry["name"]) == _key(create) for entry in directory["projects"]):
+                    raise Problem("Workspace name already exists. Select it with auto --room ID.")
+                self.name = create
         self.pending = {
             "connection": "needs_choice",
             "project": self.name,
@@ -219,7 +231,13 @@ def auto_command(start, args):
     project = Project(start, args.account)
     if args.private:
         return project.decide("private")
-    result = project.inspect(args.room)
+    result = project.inspect(args.room, trusted_only=args.resume, create=args.create)
+    if args.create is not None:
+        if result["connection"] != "needs_choice":
+            raise Problem("Cannot create in a connected or private project.")
+        return project.decide("add")
+    if args.resume and result["connection"] == "needs_choice":
+        return {"connection": "unlinked", "share_prompts": False}
     if result["connection"] == "needs_choice":
         if args.add:
             return project.decide("add")

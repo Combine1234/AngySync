@@ -1,4 +1,4 @@
 interface:
   display_name: "AngySync"
-  short_description: "Coordinate coding agents and reserve files over MCP"
+  short_description: "Resume a trusted project or create a workspace"
   default_prompt: "Use $angysync to check who is editing my target files and coordinate the change."

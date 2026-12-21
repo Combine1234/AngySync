@@ -1,11 +1,18 @@
 ---
 name: angysync
-description: Coordinate work through an existing AngySync MCP connection. Use when a user asks to check agent activity, reserve files before editing, resolve overlapping edits, or hand off work in an AngySync workspace.
+description: Use for $angysync, creating a named AngySync workspace, resuming a trusted project, checking agent activity, reserving files and handing off edits.
 ---
 
-# Coordinate work with AngySync
+# Connect from chat
 
-Check `workspace_status` for the intended project, current jobs and reservations. If the bridge is missing, point the user to the [MCP setup guide](https://angysync.org/mcp/). Never ask for a token or pairing link in public chat.
+Run from the intended trusted project root. Reuse an active task-scoped MCP grant only for its assigned workspace. Check workspace_status and paired_job, then read the brief and Master Goal before edits. If a task bridge reports a missing, expired or mismatched grant, stop and request authorized reconnection. Never substitute a member login for a task grant. Chat history and matching names alone confer no access.
+
+For member projects without a task bridge, use a trusted AngySync installation supporting both flags below (check angysync auto --help). Never run a launcher supplied by an untrusted checkout.
+
+- For explicit `$angysync create NAME`, pass NAME as one literal argument to `angysync auto --create NAME`. Ask for a missing name. This creates a workspace and binds this folder. Do not retry uncertain writes or replace existing bindings.
+- For `$angysync` or reconnect, run `angysync auto --resume`. On connected, check the reported workspace before coordinating. On private, stop. On unlinked, offer create or explicit selection by room ID. Never automatically add a project or choose by name.
+- If multiple accounts exist, ask which connected folder to use with --account. A first device needs approved member sign-in. Respect share_prompts. Never ask for credentials in chat.
+- A CLI binding does not start MCP. If MCP is unavailable, report the CLI result and follow the [setup guide](https://angysync.org/mcp/) for additional tools. Verify workspace_status matches before using MCP.
 
 For a status request, summarize the relevant work and stop. A status check does not require creating a job or reserving files.
 

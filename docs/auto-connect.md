@@ -47,3 +47,14 @@ Run these from the project you want to connect.
 | `angysync leave` | Forget the setting at the project root. Server membership and files stay intact. |
 
 To change a decision, run `angysync leave` at the folder where it was saved, then `angysync auto` or `angysync auto --private`. Close running jobs first. An explicitly selected one-time task still uses `angysync agent mcp`. The personal owner's `angysync --local mcp` stays pinned to the local host.
+
+## Codex chat shortcuts
+
+Install the repository's skills/angysync directory in your Codex skills directory and start a new session with this version of the CLI. In a trusted member project, use `$angysync` to resume or `$angysync create My Game` to create and bind a workspace. The equivalent terminal commands are:
+
+```sh
+angysync auto --resume
+angysync auto --create "My Game"
+```
+
+Resume can save a binding for a known Git origin. Only invoke it in trusted checkouts because remote URLs can be copied. Unknown projects return unlinked without a prompt. Neither command opts into prompt sharing. Existing interactive auto and MCP matching rules are unchanged. These shortcuts run when invoked, not on every chat startup.

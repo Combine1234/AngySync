@@ -214,6 +214,14 @@ def parser() -> argparse.ArgumentParser:
     for cmd in (auto, mcp):
         cmd.add_argument("--account", type=Path, help="Already connected folder for project lookup")
     choice = auto.add_mutually_exclusive_group()
+    choice.add_argument(
+        "--resume",
+        action="store_true",
+        help="Reconnect only a known folder or repository without prompting",
+    )
+    choice.add_argument(
+        "--create", metavar="NAME", help="Create and bind a named workspace in an unbound project"
+    )
     choice.add_argument("--add", action="store_true", help="Approve creating a missing project")
     choice.add_argument("--private", action="store_true", help="Keep this project local")
     choice.add_argument("--room", help="Select an existing membership by workspace ID")
